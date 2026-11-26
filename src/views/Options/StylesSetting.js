@@ -7,6 +7,7 @@ import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import AddIcon from "@mui/icons-material/Add";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import SaveIcon from "@mui/icons-material/Save";
 import Box from "@mui/material/Box";
@@ -73,6 +74,7 @@ function StyleEditor({
   selectedStyle,
   formData,
   onFieldChange,
+  onDuplicate,
   deleteStyle,
   updateStyle,
 }) {
@@ -126,6 +128,24 @@ function StyleEditor({
 
   return (
     <Stack spacing={2.5}>
+      {isBuiltin && (
+        <div className="kt-detail-header">
+          <div className="kt-detail-header__copy">
+            <h3 className="kt-detail-header__title">{styleName}</h3>
+            <p className="kt-detail-header__meta">
+              {i18n("style_builtin_readonly_note")}
+            </p>
+          </div>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<ContentCopyIcon />}
+            onClick={() => onDuplicate?.({ styleName, styleCode })}
+          >
+            {i18n("duplicate_as_custom_style")}
+          </Button>
+        </div>
+      )}
       <TextField
         size="small"
         label={i18n("style_name")}
@@ -265,6 +285,11 @@ export default function StylesSetting() {
     addStyle();
   };
 
+  const handleDuplicateStyle = (template) => {
+    pendingSelectNewRef.current = true;
+    addStyle(template);
+  };
+
   const darkMode = setting.darkMode || "auto";
   const uiLang = normalizeUiLang(setting.uiLang);
   const previewColors = resolveM3Colors(previewBg);
@@ -392,6 +417,7 @@ export default function StylesSetting() {
                 selectedStyle={selectedStyle}
                 formData={activeDraft}
                 onFieldChange={handleFieldChange}
+                onDuplicate={handleDuplicateStyle}
                 deleteStyle={deleteStyle}
                 updateStyle={updateStyle}
               />

@@ -33,9 +33,11 @@ export default function OverviewHero() {
         ? getApiDisplayName(activeApi)
         : globalRule.apiSlug || emptyLabel;
   const sourceLanguage = globalRule
-    ? OPT_LANGS_FROM.find(([key]) => key === globalRule.fromLang)?.[1] ||
-      globalRule.fromLang ||
-      emptyLabel
+    ? globalRule.fromLang === "auto"
+      ? i18n("auto_detect")
+      : OPT_LANGS_FROM.find(([key]) => key === globalRule.fromLang)?.[1] ||
+        globalRule.fromLang ||
+        emptyLabel
     : emptyLabel;
   const targetLanguage = globalRule
     ? OPT_LANGS_TO.find(([key]) => key === globalRule.toLang)?.[1] ||

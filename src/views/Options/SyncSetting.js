@@ -611,21 +611,20 @@ export default function SyncSetting() {
           />
 
           <Box>
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <TextField
-                fullWidth
-                size="small"
-                type={showSyncEncryptKey ? "text" : "password"}
-                label={i18n("data_sync_encrypt_key")}
-                name="syncEncryptKey"
-                value={syncEncryptKey}
-                InputProps={{
-                  readOnly: true,
-                  endAdornment: (
-                    <InputAdornment position="end">
+            <TextField
+              fullWidth
+              size="small"
+              type={showSyncEncryptKey ? "text" : "password"}
+              label={i18n("data_sync_encrypt_key")}
+              name="syncEncryptKey"
+              value={syncEncryptKey}
+              InputProps={{
+                readOnly: true,
+                endAdornment: (
+                  <InputAdornment position="end">
+                    {syncEncryptKey && (
                       <IconButton
                         size="small"
-                        edge="end"
                         aria-label={`${i18n(
                           showSyncEncryptKey ? "hide" : "show"
                         )} ${i18n("data_sync_encrypt_key")}`}
@@ -633,30 +632,33 @@ export default function SyncSetting() {
                         onMouseDown={(e) => e.preventDefault()}
                       >
                         {showSyncEncryptKey ? (
-                          <VisibilityOffIcon />
+                          <VisibilityOffIcon fontSize="small" />
                         ) : (
-                          <VisibilityIcon />
+                          <VisibilityIcon fontSize="small" />
                         )}
                       </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              <IconButton
-                size="small"
-                aria-label={editEncryptKeyLabel}
-                title={editEncryptKeyLabel}
-                sx={{ flexShrink: 0 }}
-                onClick={() =>
-                  openEncryptKeyDialog(syncEncryptKey ? "change" : "set")
-                }
-              >
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Stack>
+                    )}
+                    <Button
+                      size="small"
+                      variant="text"
+                      aria-label={editEncryptKeyLabel}
+                      startIcon={<EditIcon fontSize="small" />}
+                      sx={{ minHeight: 28, px: 1, ml: 0.5 }}
+                      onClick={() =>
+                        openEncryptKeyDialog(syncEncryptKey ? "change" : "set")
+                      }
+                    >
+                      {i18n("edit")}
+                    </Button>
+                  </InputAdornment>
+                ),
+              }}
+            />
             {!syncEncryptKey && (
-              <FormHelperText error>
-                {i18n("sync_encrypt_key_not_set")}
+              <FormHelperText error={Boolean(syncUrlValue || syncKeyValue)}>
+                {syncUrlValue || syncKeyValue
+                  ? i18n("sync_encrypt_key_not_set")
+                  : i18n("sync_encrypt_key_hint")}
               </FormHelperText>
             )}
             {syncEncryptKey && (

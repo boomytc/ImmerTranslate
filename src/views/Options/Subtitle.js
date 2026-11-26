@@ -533,7 +533,7 @@ export default function SubtitleSetting() {
       </SettingsDisclosure>
 
       <Stack spacing={3}>
-        <SettingsSection>
+        <SettingsSection title={i18n("subtitle_general_section")}>
           <SettingsCard>
             <SettingsRow label={i18n("toggle_subtitle_translate")}>
               <SettingsSwitch
@@ -815,6 +815,23 @@ export default function SubtitleSetting() {
                         );
                       }}
                     />
+                    <output
+                      className="kt-subtitle-slider-row__value"
+                      style={{
+                        flex: 1,
+                        textAlign: "left",
+                        fontFamily: "var(--kt-font-mono)",
+                      }}
+                    >
+                      {windowBgHex}
+                    </output>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Box className="kt-subtitle-slider-row">
+                    <span className="kt-subtitle-slider-row__label">
+                      {i18n("opacity")}
+                    </span>
                     <Slider
                       size="small"
                       aria-label={i18n("opacity")}
@@ -832,28 +849,6 @@ export default function SubtitleSetting() {
                     />
                     <output className="kt-subtitle-slider-row__value">
                       {Math.round(windowBgRgba.a * 100)}%
-                    </output>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box className="kt-subtitle-slider-row">
-                    <span className="kt-subtitle-slider-row__label">
-                      {i18n("line_height")}
-                    </span>
-                    <Slider
-                      size="small"
-                      aria-label={i18n("line_height")}
-                      value={windowLineHeight}
-                      min={1}
-                      max={2.5}
-                      step={0.1}
-                      onChange={(_e, val) =>
-                        updateWindowCss("line-height", String(val))
-                      }
-                      sx={{ flex: 1 }}
-                    />
-                    <output className="kt-subtitle-slider-row__value">
-                      {windowLineHeight.toFixed(1)}
                     </output>
                   </Box>
                 </Grid>
@@ -904,6 +899,28 @@ export default function SubtitleSetting() {
                     />
                     <output className="kt-subtitle-slider-row__value">
                       {`${windowPadding.horizontal}${windowPadding.unit}`}
+                    </output>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Box className="kt-subtitle-slider-row">
+                    <span className="kt-subtitle-slider-row__label">
+                      {i18n("line_height")}
+                    </span>
+                    <Slider
+                      size="small"
+                      aria-label={i18n("line_height")}
+                      value={windowLineHeight}
+                      min={1}
+                      max={2.5}
+                      step={0.1}
+                      onChange={(_e, val) =>
+                        updateWindowCss("line-height", String(val))
+                      }
+                      sx={{ flex: 1 }}
+                    />
+                    <output className="kt-subtitle-slider-row__value">
+                      {windowLineHeight.toFixed(1)}
                     </output>
                   </Box>
                 </Grid>

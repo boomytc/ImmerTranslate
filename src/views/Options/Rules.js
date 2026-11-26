@@ -47,6 +47,7 @@ import { useConfirm } from "../../hooks/Confirm";
 import { useAllTextStyles } from "../../hooks/CustomStyles";
 import { sameRulePattern } from "../../libs/siteMatch";
 import {
+  SettingsAdvanced,
   SettingsCard,
   SettingsDisclosure,
   SettingsRow,
@@ -299,6 +300,17 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
     (!isGlobalRule && toLang === GLOBAL_KEY) ||
     OPT_LANGS_TO.some(([lang]) => lang === toLang);
 
+  const hasCustomSelectors = Boolean(
+    errors.selector ||
+      (!isGlobalRule &&
+        (rootsSelector ||
+          ignoreSelector ||
+          selector ||
+          keepSelector ||
+          blockSelector)) ||
+      (isGlobalRule && autoScan !== "true")
+  );
+
   return (
     <form onSubmit={handleSubmit}>
       <Stack spacing={2.5}>
@@ -315,55 +327,8 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             onFocus={handleFocus}
           />
         )}
-        <CodeField
-          size="small"
-          label={i18n("root_selector")}
-          helperText={i18n("root_selector_helper")}
-          name="rootsSelector"
-          value={rootsSelector}
-          disabled={disabled}
-          onChange={handleChange}
-        />
-        <CodeField
-          size="small"
-          label={i18n("ignore_selector")}
-          helperText={i18n("ignore_selector_helper")}
-          name="ignoreSelector"
-          value={ignoreSelector}
-          disabled={disabled}
-          onChange={handleChange}
-        />
-        <CodeField
-          size="small"
-          label={i18n("target_selector")}
-          error={!!errors.selector}
-          helperText={errors.selector || i18n("selector_helper")}
-          name="selector"
-          value={selector}
-          disabled={autoScan === "true" || disabled}
-          onChange={handleChange}
-          onFocus={handleFocus}
-        />
-        <CodeField
-          size="small"
-          label={i18n("keep_selector")}
-          helperText={i18n("keep_selector_helper")}
-          name="keepSelector"
-          value={keepSelector}
-          disabled={disabled}
-          onChange={handleChange}
-        />
-        <CodeField
-          size="small"
-          label={i18n("block_selector")}
-          helperText={i18n("block_selector_helper")}
-          name="blockSelector"
-          value={blockSelector}
-          disabled={disabled}
-          onChange={handleChange}
-        />
 
-        <Box className="kt-field-subgroup">
+        <Box>
           <Grid container spacing={2} columns={12}>
             {!isGlobalRule && (
               <Grid item xs={12} sm={12} md={6} lg={6}>
@@ -428,7 +393,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
                 )}
                 {OPT_LANGS_FROM.map(([lang, name]) => (
                   <MenuItem key={lang} value={lang}>
-                    {name}
+                    {lang === "auto" ? i18n("auto_detect") : name}
                   </MenuItem>
                 ))}
               </TextField>
@@ -652,6 +617,61 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             ))}
           </SettingsCard>
         )}
+
+        <SettingsAdvanced
+          label={i18n("rules_selectors_section")}
+          open={hasCustomSelectors}
+        >
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <CodeField
+              size="small"
+              label={i18n("root_selector")}
+              helperText={i18n("root_selector_helper")}
+              name="rootsSelector"
+              value={rootsSelector}
+              disabled={disabled}
+              onChange={handleChange}
+            />
+            <CodeField
+              size="small"
+              label={i18n("ignore_selector")}
+              helperText={i18n("ignore_selector_helper")}
+              name="ignoreSelector"
+              value={ignoreSelector}
+              disabled={disabled}
+              onChange={handleChange}
+            />
+            <CodeField
+              size="small"
+              label={i18n("target_selector")}
+              error={!!errors.selector}
+              helperText={errors.selector || i18n("selector_helper")}
+              name="selector"
+              value={selector}
+              disabled={autoScan === "true" || disabled}
+              onChange={handleChange}
+              onFocus={handleFocus}
+            />
+            <CodeField
+              size="small"
+              label={i18n("keep_selector")}
+              helperText={i18n("keep_selector_helper")}
+              name="keepSelector"
+              value={keepSelector}
+              disabled={disabled}
+              onChange={handleChange}
+            />
+            <CodeField
+              size="small"
+              label={i18n("block_selector")}
+              helperText={i18n("block_selector_helper")}
+              name="blockSelector"
+              value={blockSelector}
+              disabled={disabled}
+              onChange={handleChange}
+            />
+          </Stack>
+        </SettingsAdvanced>
 
         {showMore && (
           <>
@@ -986,66 +1006,73 @@ function UserRules({ rules }) {
       })
     : personalRules;
 
+  const showToolbar = personalRules.length > 0 || showAdd;
+
   return (
     <Stack spacing={2.5}>
-      <Box className="kt-toolbar-row" sx={{ mb: 0 }}>
-        <Box className="kt-toolbar-row__group">
-          <Button
-            size="small"
-            variant="contained"
-            disabled={showAdd}
-            onClick={(e) => {
-              e.preventDefault();
-              setShowAdd(true);
-            }}
-            startIcon={<AddIcon />}
-          >
-            {i18n("add")}
-          </Button>
+      {showToolbar && (
+        <Box className="kt-toolbar-row" sx={{ mb: 0 }}>
+          <Box className="kt-toolbar-row__group">
+            <Button
+              size="small"
+              variant="contained"
+              disabled={showAdd}
+              onClick={(e) => {
+                e.preventDefault();
+                setShowAdd(true);
+              }}
+              startIcon={<AddIcon />}
+            >
+              {i18n("add")}
+            </Button>
+          </Box>
+          <Box className="kt-toolbar-row__group">
+            <UploadButton
+              variant="text"
+              text={i18n("import")}
+              handleImport={handleImport}
+            />
+            <DownloadButton
+              variant="text"
+              handleData={() => JSON.stringify([...rules.list], null, 2)}
+              text={i18n("export")}
+              fileName={`immer-rules_v2_${Date.now()}.json`}
+            />
+            {personalRules.length > 0 && (
+              <Button
+                size="small"
+                variant="text"
+                color="error"
+                onClick={handleClearAll}
+                startIcon={<ClearAllIcon />}
+              >
+                {i18n("clear_all")}
+              </Button>
+            )}
+            <HelpButton url={URL_KISS_RULES_NEW_ISSUE} />
+          </Box>
         </Box>
-        <Box className="kt-toolbar-row__group">
-          <UploadButton
-            variant="text"
-            text={i18n("import")}
-            handleImport={handleImport}
-          />
-          <DownloadButton
-            variant="text"
-            handleData={() => JSON.stringify([...rules.list], null, 2)}
-            text={i18n("export")}
-            fileName={`immer-rules_v2_${Date.now()}.json`}
-          />
-          <Button
-            size="small"
-            variant="text"
-            color="error"
-            disabled={personalRules.length === 0}
-            onClick={handleClearAll}
-            startIcon={<ClearAllIcon />}
-          >
-            {i18n("clear_all")}
-          </Button>
-          <HelpButton url={URL_KISS_RULES_NEW_ISSUE} />
-        </Box>
-      </Box>
+      )}
 
-      <TextField
-        size="small"
-        hiddenLabel
-        fullWidth
-        type="search"
-        value={searchQuery}
-        onChange={(event) => setSearchQuery(event.target.value)}
-        placeholder={i18n("search_personal_rules")}
-        inputProps={{ "aria-label": i18n("search_personal_rules") }}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchRoundedIcon fontSize="small" />
-            </InputAdornment>
-          ),
-        }}
-      />
+      {personalRules.length > 0 && (
+        <TextField
+          size="small"
+          hiddenLabel
+          fullWidth
+          type="search"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder={i18n("search_personal_rules")}
+          inputProps={{ "aria-label": i18n("search_personal_rules") }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchRoundedIcon fontSize="small" />
+              </InputAdornment>
+            ),
+          }}
+        />
+      )}
 
       {showAdd && (
         <RuleFields
@@ -1060,11 +1087,47 @@ function UserRules({ rules }) {
           visibleRules.map((rule) => (
             <RuleAccordion key={rule.pattern} rule={rule} rules={rules} />
           ))
+        ) : personalRules.length === 0 ? (
+          !showAdd && (
+            <div className="kt-empty-state">
+              <p className="kt-empty-state__title">
+                {i18n("rules_personal_empty_title")}
+              </p>
+              <p className="kt-empty-state__desc">
+                {i18n("rules_personal_empty_desc")}
+              </p>
+              <div className="kt-empty-state__actions">
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<AddIcon />}
+                  onClick={() => setShowAdd(true)}
+                >
+                  {i18n("add")}
+                </Button>
+                <UploadButton
+                  variant="outlined"
+                  text={i18n("import")}
+                  handleImport={handleImport}
+                />
+                <HelpButton url={URL_KISS_RULES_NEW_ISSUE} />
+              </div>
+            </div>
+          )
         ) : (
           <div className="kt-empty-state">
-            {personalRules.length === 0
-              ? i18n("personal_rules_empty")
-              : i18n("options_no_results")}
+            <p className="kt-empty-state__desc">{i18n("options_no_results")}</p>
+            {searchQuery && (
+              <div className="kt-empty-state__actions">
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => setSearchQuery("")}
+                >
+                  {i18n("clear_search")}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </Box>

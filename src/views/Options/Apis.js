@@ -1131,7 +1131,8 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
             apiType={apiType}
             size={34}
             imageSize={20}
-            disabled={isBuiltinUnsupported || isDisabled}
+            lightSurface
+            disabled={isBuiltinUnsupported}
           />
           <Box sx={{ minWidth: 0 }}>
             <Typography
@@ -1251,8 +1252,18 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                     {i18n("api_key")}
                   </span>
                   {requiresKey && isKeyEmpty && (
-                    <span className="kt-inline-status kt-inline-status--err">
-                      {i18n("key_required")}
+                    <span
+                      className={`kt-inline-status ${
+                        isDisabled
+                          ? "kt-inline-status--warn"
+                          : "kt-inline-status--err"
+                      }`}
+                    >
+                      {i18n(
+                        isDisabled
+                          ? "api_key_needed_when_enabled"
+                          : "key_required"
+                      )}
                     </span>
                   )}
                 </Box>
@@ -1318,94 +1329,104 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       )}
 
       {(API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT) && (
-        <>
-          <Box>
-            <Box sx={apiFieldsGridSx}>
-              <Box>
-                <ReusableAutocomplete
-                  freeSolo
-                  size="small"
-                  fullWidth
-                  options={allModelOptions}
-                  name="model"
-                  label={i18n("api_model")}
-                  value={model}
-                  onChange={handleChange}
-                  onFocus={handleLoadModelList}
-                  loading={modelListStatus === "loading"}
-                  loadingText={i18n("model_list_loading")}
-                  noOptionsText={i18n("model_list_empty")}
-                  textFieldProps={{
-                    helperText: modelListHelperText,
-                    error: modelListStatus === "error",
-                  }}
-                />
-                {apiType !== OPT_TRANS_QWENMT && (
-                  <Button
-                    type="button"
-                    size="small"
-                    variant="text"
-                    sx={{ mt: 0.5 }}
-                    disabled={modelListStatus === "loading"}
-                    onClick={() => {
-                      void handleLoadModelList({ force: true });
-                    }}
-                  >
-                    {i18n("fetch_model_list")}
-                  </Button>
-                )}
-              </Box>
-              <Box>
-                <ReusableAutocomplete
-                  freeSolo
-                  size="small"
-                  fullWidth
-                  options={BUILTIN_STONES}
-                  name="tone"
-                  label={i18n("translation_style")}
-                  value={tone}
-                  onChange={handleChange}
-                />
-              </Box>
-              {apiType !== OPT_TRANS_QWENMT &&
-                apiType !== OPT_TRANS_GEMINI &&
-                apiType !== OPT_TRANS_GEMINI_2 && (
-                  <Box>
-                    <ValidationInput
-                      size="small"
-                      fullWidth
-                      label={i18n("api_temperature")}
-                      type="number"
-                      name="temperature"
-                      value={temperature}
-                      onChange={handleChange}
-                      min={0.0}
-                      max={2.0}
-                      isFloat={true}
-                      inputProps={{
-                        step: 0.1,
-                      }}
-                    />
-                  </Box>
-                )}
-              {apiType !== OPT_TRANS_QWENMT && (
+        <Box className="kt-field-subgroup">
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1,
+              mb: 1.5,
+            }}
+          >
+            <h3 className="kt-field-subgroup__title" style={{ margin: 0 }}>
+              {i18n("api_group_model")}
+            </h3>
+            {apiType !== OPT_TRANS_QWENMT && (
+              <Button
+                type="button"
+                size="small"
+                variant="text"
+                disabled={modelListStatus === "loading"}
+                onClick={() => {
+                  void handleLoadModelList({ force: true });
+                }}
+              >
+                {i18n("fetch_model_list")}
+              </Button>
+            )}
+          </Box>
+          <Box sx={apiFieldsGridSx}>
+            <Box>
+              <ReusableAutocomplete
+                freeSolo
+                size="small"
+                fullWidth
+                options={allModelOptions}
+                name="model"
+                label={i18n("api_model")}
+                value={model}
+                onChange={handleChange}
+                onFocus={handleLoadModelList}
+                loading={modelListStatus === "loading"}
+                loadingText={i18n("model_list_loading")}
+                noOptionsText={i18n("model_list_empty")}
+                textFieldProps={{
+                  helperText: modelListHelperText,
+                  error: modelListStatus === "error",
+                }}
+              />
+            </Box>
+            <Box>
+              <ReusableAutocomplete
+                freeSolo
+                size="small"
+                fullWidth
+                options={BUILTIN_STONES}
+                name="tone"
+                label={i18n("translation_style")}
+                value={tone}
+                onChange={handleChange}
+              />
+            </Box>
+            {apiType !== OPT_TRANS_QWENMT &&
+              apiType !== OPT_TRANS_GEMINI &&
+              apiType !== OPT_TRANS_GEMINI_2 && (
                 <Box>
                   <ValidationInput
                     size="small"
                     fullWidth
-                    label={i18n("api_max_tokens")}
+                    label={i18n("api_temperature")}
                     type="number"
-                    name="maxTokens"
-                    value={maxTokens}
+                    name="temperature"
+                    value={temperature}
                     onChange={handleChange}
-                    min={0}
-                    max={1000000}
+                    min={0.0}
+                    max={2.0}
+                    isFloat={true}
+                    inputProps={{
+                      step: 0.1,
+                    }}
                   />
                 </Box>
               )}
-            </Box>
+            {apiType !== OPT_TRANS_QWENMT && (
+              <Box>
+                <ValidationInput
+                  size="small"
+                  fullWidth
+                  label={i18n("api_max_tokens")}
+                  type="number"
+                  name="maxTokens"
+                  value={maxTokens}
+                  onChange={handleChange}
+                  min={0}
+                  max={1000000}
+                />
+              </Box>
+            )}
           </Box>
-        </>
+        </Box>
       )}
 
       {apiType === OPT_TRANS_CUSTOMIZE && (
@@ -1434,7 +1455,10 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       )}
 
       {hasRuntimeOptions && (
-        <Box className="kt-api-runtime-options">
+        <Box className="kt-api-runtime-options kt-field-subgroup">
+          <h3 className="kt-field-subgroup__title">
+            {i18n("api_group_runtime")}
+          </h3>
           <SettingsCard>
             {API_SPE_TYPES.stream.has(apiType) && (
               <SettingsRow label={i18n("use_stream")}>
@@ -1505,7 +1529,10 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       )}
 
       {API_SPE_TYPES.ai.has(apiType) && (
-        <Box>
+        <Box className="kt-field-subgroup">
+          <h3 className="kt-field-subgroup__title">
+            {i18n("api_group_prompts")}
+          </h3>
           <Box sx={apiFieldsGridSx}>
             <Box>
               <TextField
@@ -2098,13 +2125,14 @@ function ApiListItem({
           apiType={api.apiType}
           size={34}
           imageSize={20}
-          disabled={api.isDisabled}
+          lightSurface
+          disabled={false}
         />
         <Box
           sx={{
             minWidth: 0,
             flex: 1,
-            opacity: api.isDisabled ? 0.55 : 1,
+            opacity: api.isDisabled ? 0.76 : 1,
           }}
         >
           <span className="kt-master-row__title">{displayName}</span>
@@ -2117,6 +2145,16 @@ function ApiListItem({
             {missingKeyWarning ? i18n("key_required") : secondaryText}
           </span>
         </Box>
+        <span
+          className={`kt-master-row__dot ${
+            api.isDisabled
+              ? "kt-master-row__dot--off"
+              : missingKeyWarning
+                ? "kt-master-row__dot--warn"
+                : "kt-master-row__dot--ok"
+          }`}
+          aria-hidden="true"
+        />
       </ListItemButton>
     </ListItem>
   );
@@ -2697,6 +2735,7 @@ export default function Apis() {
                   apiType={apiOption.type}
                   size={34}
                   imageSize={20}
+                  lightSurface
                 />
                 <Box component="span" sx={{ flex: 1 }}>
                   {apiOption.label}

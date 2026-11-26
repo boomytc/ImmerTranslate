@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import EditIcon from "@mui/icons-material/Edit";
 import Stack from "@mui/material/Stack";
@@ -465,7 +466,8 @@ export default function Settings() {
               name="hiddenSites"
               value={hiddenSitesValue}
               label={i18n("fab_hidden_sites")}
-              helperText={i18n("fab_exception_list_helper")}
+              helperText={i18n("fab_hidden_sites_helper")}
+              sx={{ opacity: isHide ? 0.72 : 1 }}
               onChange={(e) => setHiddenSitesDraft(e.target.value)}
               onBlur={(e) => commitHiddenSites(e.target.value)}
             />
@@ -477,7 +479,8 @@ export default function Settings() {
               name="shownSites"
               value={shownSitesValue}
               label={i18n("fab_shown_sites")}
-              helperText={i18n("fab_exception_list_helper")}
+              helperText={i18n("fab_shown_sites_helper")}
+              sx={{ opacity: isHide ? 1 : 0.72 }}
               onChange={(e) => setShownSitesDraft(e.target.value)}
               onBlur={(e) => commitShownSites(e.target.value)}
             />
@@ -487,18 +490,7 @@ export default function Settings() {
         {/* 黑名单与缓存 */}
         <SettingsSection title={i18n("settings_group_blacklist_cache")}>
           <SettingsCard>
-            <SettingsRow
-              label={i18n("if_clear_cache")}
-              description={
-                <Link
-                  component="button"
-                  type="button"
-                  onClick={handleClearCache}
-                >
-                  {i18n("clear_all_cache_now")}
-                </Link>
-              }
-            >
+            <SettingsRow label={i18n("if_clear_cache")}>
               <SettingsSegmented
                 value={Boolean(clearCache)}
                 label={i18n("if_clear_cache")}
@@ -508,6 +500,18 @@ export default function Settings() {
                   { value: true, label: i18n("clear_cache_restart") },
                 ]}
               />
+            </SettingsRow>
+            <SettingsRow
+              label={i18n("clear_cache_action_label")}
+              description={i18n("clear_cache_action_helper")}
+            >
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={handleClearCache}
+              >
+                {i18n("clear_all_cache_now")}
+              </Button>
             </SettingsRow>
           </SettingsCard>
           <Box sx={{ mt: 2 }}>

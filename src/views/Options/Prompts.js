@@ -334,16 +334,43 @@ function PromptFields({
     }
   };
 
+  const categoryDisplayName = getPromptCategoryDisplayName(
+    formData.category,
+    i18n
+  );
+
   return (
-    <Stack spacing={3}>
-      <TextField
-        size="small"
-        label={i18n("prompt_name")}
-        name="name"
-        value={isPreset ? promptDisplayName : formData.name}
-        onChange={handleChange}
-        disabled={isPreset}
-      />
+    <Stack spacing={2.5}>
+      <div className="kt-detail-header">
+        <div className="kt-detail-header__copy">
+          <h2 className="kt-detail-header__title">{promptDisplayName}</h2>
+          <p className="kt-detail-header__meta">
+            {isPreset
+              ? `${categoryDisplayName} · ${i18n("prompt_preset_readonly_note")}`
+              : categoryDisplayName}
+          </p>
+        </div>
+        {isPreset && (
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => onCopy(formData, promptDisplayName)}
+            startIcon={<ContentCopyIcon />}
+          >
+            {i18n("copy_as_template")}
+          </Button>
+        )}
+      </div>
+
+      {!isPreset && (
+        <TextField
+          size="small"
+          label={i18n("prompt_name")}
+          name="name"
+          value={formData.name}
+          onChange={handleChange}
+        />
+      )}
 
       <Stack spacing={0.75}>
         <Box className="kt-prompt-field-header">
@@ -369,12 +396,15 @@ function PromptFields({
           size="small"
           name="systemPrompt"
           value={formData.systemPrompt}
+          placeholder={
+            isPreset && !formData.systemPrompt ? i18n("not_set") : undefined
+          }
           onChange={handleChange}
           onSelect={(event) => captureSelection("systemPrompt", event)}
           onKeyUp={(event) => captureSelection("systemPrompt", event)}
           onBlur={(event) => captureSelection("systemPrompt", event)}
           inputRef={systemPromptRef}
-          minRows={3}
+          minRows={isPreset && !formData.systemPrompt ? 1 : 3}
           maxRows={14}
           disabled={isPreset}
           inputProps={{
@@ -443,14 +473,14 @@ function PromptFields({
         </Stack>
       )}
 
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        useFlexGap
-        flexWrap="wrap"
-      >
-        {!isPreset && (
+      {!isPreset && (
+        <Stack
+          direction="row"
+          alignItems="center"
+          spacing={1}
+          useFlexGap
+          flexWrap="wrap"
+        >
           <Button
             size="small"
             variant="contained"
@@ -460,26 +490,24 @@ function PromptFields({
           >
             {i18n("save")}
           </Button>
-        )}
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={() => onCopy(formData, promptDisplayName)}
-          startIcon={<ContentCopyIcon />}
-        >
-          {i18n("copy_as_template")}
-        </Button>
-        {isModified && (
           <Button
             size="small"
-            variant="text"
-            onClick={handleDiscard}
-            startIcon={<RestoreIcon />}
+            variant="outlined"
+            onClick={() => onCopy(formData, promptDisplayName)}
+            startIcon={<ContentCopyIcon />}
           >
-            {i18n("discard_changes")}
+            {i18n("copy_as_template")}
           </Button>
-        )}
-        {!isPreset && (
+          {isModified && (
+            <Button
+              size="small"
+              variant="text"
+              onClick={handleDiscard}
+              startIcon={<RestoreIcon />}
+            >
+              {i18n("discard_changes")}
+            </Button>
+          )}
           <Button
             size="small"
             variant="text"
@@ -489,8 +517,8 @@ function PromptFields({
           >
             {i18n("delete")}
           </Button>
-        )}
-      </Stack>
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -604,24 +632,26 @@ export default function Prompts() {
 
   return (
     <Box>
+      <Box className="kt-toolbar-row">
+        <Box className="kt-toolbar-row__group">
+          <Button
+            size="small"
+            id="add-prompt-button"
+            variant="contained"
+            onClick={handleClick}
+            aria-controls={addMenuOpen ? "add-prompt-menu" : undefined}
+            aria-haspopup="true"
+            aria-expanded={addMenuOpen ? "true" : undefined}
+            startIcon={<AddIcon />}
+            endIcon={<KeyboardArrowDownIcon />}
+          >
+            {i18n("add_prompt")}
+          </Button>
+        </Box>
+      </Box>
+
       <Box className="kt-prompt-editor kt-master-detail">
         <Box className="kt-master-rail kt-prompt-editor__list-panel">
-          <Box className="kt-master-rail__header">
-            <Button
-              size="small"
-              fullWidth
-              id="add-prompt-button"
-              variant="outlined"
-              onClick={handleClick}
-              aria-controls={addMenuOpen ? "add-prompt-menu" : undefined}
-              aria-haspopup="true"
-              aria-expanded={addMenuOpen ? "true" : undefined}
-              startIcon={<AddIcon />}
-              endIcon={<KeyboardArrowDownIcon />}
-            >
-              {i18n("add_prompt")}
-            </Button>
-          </Box>
           <List
             className="kt-master-rail__list kt-prompt-editor__list"
             disablePadding
