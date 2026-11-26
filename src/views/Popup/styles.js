@@ -308,12 +308,14 @@ export const POPUP_STYLES = String.raw`
 }
 
 .kt-popup-language {
+  position: relative;
   min-width: 0;
-  padding: 6px 10px;
+  padding: 0;
   border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-sf0);
   text-align: left;
+  overflow: hidden;
   transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
 @media (hover: hover) {
@@ -335,7 +337,15 @@ export const POPUP_STYLES = String.raw`
 }
 
 .kt-popup-language > span {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  right: 28px;
+  z-index: 1;
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--kt-onv);
   font-size: var(--kt-text-sm, 0.8125rem);
   font-weight: 500;
@@ -345,19 +355,19 @@ export const POPUP_STYLES = String.raw`
 
 .kt-popup-language .kt-popup-language-select {
   width: 100%;
-  margin-top: 2px;
+  display: block;
   color: var(--kt-on);
   font-size: var(--kt-text-body, 0.875rem);
   font-weight: 600;
 }
 
 .kt-popup-language-select {
-  border-radius: var(--kt-radius-sm, 6px);
+  border-radius: var(--kt-radius-control, 10px);
 }
 
 .kt-popup-language .kt-popup-language-select .MuiSelect-select.MuiInputBase-input {
   min-height: 0;
-  padding: 0 22px 0 0;
+  padding: 25px 28px 6px 10px;
   border-radius: inherit;
   color: var(--kt-on);
   cursor: pointer;
@@ -389,7 +399,9 @@ export const POPUP_STYLES = String.raw`
   white-space: nowrap;
 }
 .kt-popup-language-select .MuiSelect-icon {
-  right: 0;
+  right: 6px;
+  top: auto;
+  bottom: 4px;
   color: var(--kt-onv);
 }
 
@@ -808,8 +820,14 @@ export const POPUP_STYLES = String.raw`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 2px;
-  cursor: pointer;
+  margin-inline: -6px;
+  padding: 4px 6px;
+  border-radius: var(--kt-radius-sm, 6px);
+  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+label.kt-popup-toggle-row { cursor: pointer; }
+@media (hover: hover) {
+  label.kt-popup-toggle-row:hover { background: var(--kt-sf1); }
 }
 .kt-popup-toggle-row__label-wrap {
   min-width: 0;
@@ -1010,7 +1028,10 @@ export const POPUP_STYLES = String.raw`
 }
 .kt-popup-advanced-row:last-child { border-bottom: 0; }
 @media (hover: hover) {
-  .kt-popup-advanced-row:hover { background: var(--kt-sf1); }
+  .kt-popup-advanced-row:hover {
+    background: var(--kt-sf1);
+    border-radius: var(--kt-radius-sm, 6px);
+  }
 }
 
 .kt-popup-footer {

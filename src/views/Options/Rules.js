@@ -315,7 +315,10 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <Stack spacing={2.5}>
+      <Stack
+        spacing={2.5}
+        className={disabled ? "kt-readonly-field" : undefined}
+      >
         {!isGlobalRule && (
           <CodeField
             size="small"
@@ -619,6 +622,11 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               onChange={handleChange}
             />
             <CodeField
+              className={
+                autoScan === "true" || disabled
+                  ? "kt-readonly-field"
+                  : undefined
+              }
               size="small"
               label={i18n("target_selector")}
               error={!!errors.selector}

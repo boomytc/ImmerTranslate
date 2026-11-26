@@ -357,7 +357,8 @@ export default function TranCont({
   const hasCopyBtn = Boolean(trText);
   const hasTtsBtn = Boolean(trText?.trim() && canSpeak());
   const hasActions = hasCopyBtn || hasTtsBtn;
-  const showHeaderBar = showServiceLabel || (loading && Boolean(trText));
+  const showHeaderBar = showServiceLabel;
+  const isStreamingText = loading && Boolean(trText);
 
   return (
     <Box
@@ -375,20 +376,18 @@ export default function TranCont({
         </Alert>
       ) : (
         <>
-          {(showHeaderBar || hasActions) && (
+          {(showHeaderBar || hasActions || isStreamingText) && (
             <div
               className={`kt-translation-result__bar${
                 !showHeaderBar ? " kt-translation-result__bar--floating" : ""
               }`}
             >
-              {showHeaderBar && (
+              {showHeaderBar ? (
                 <span className="kt-translation-result__meta">
-                  {showServiceLabel && (
-                    <span className="kt-translation-result__label">
-                      {displayName}
-                    </span>
-                  )}
-                  {loading && trText && (
+                  <span className="kt-translation-result__label">
+                    {displayName}
+                  </span>
+                  {isStreamingText && (
                     <span
                       className="kt-translation-result__streaming"
                       role="status"
@@ -398,6 +397,16 @@ export default function TranCont({
                     </span>
                   )}
                 </span>
+              ) : (
+                isStreamingText && (
+                  <span
+                    className="kt-translation-result__streaming"
+                    role="status"
+                  >
+                    <span className="kt-ai-pulse-dot" aria-hidden="true" />
+                    {i18n("ai_streaming_status")}
+                  </span>
+                )
               )}
               {hasActions && (
                 <Stack

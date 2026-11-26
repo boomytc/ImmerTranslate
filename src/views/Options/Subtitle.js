@@ -446,7 +446,7 @@ export default function SubtitleSetting() {
         ? fontSize.raw
         : fontSize.mode === "unit"
           ? `${fontSize.preferred}${fontSize.unit}`
-          : String(fontSize.preferred);
+          : `${fontSize.preferred}${fontSize.preferredUnit || ""}`;
       return (
         <Box>
           <h4 className="kt-subtitle-group__title">{label}</h4>
@@ -930,6 +930,7 @@ export default function SubtitleSetting() {
                   name="originStyle"
                   value={localOriginStyle}
                   onChange={handleChange}
+                  minRows={4}
                   maxRows={10}
                   fullWidth
                 />
@@ -939,6 +940,7 @@ export default function SubtitleSetting() {
                   name="translationStyle"
                   value={localTransStyle}
                   onChange={handleChange}
+                  minRows={4}
                   maxRows={10}
                   fullWidth
                 />
@@ -948,6 +950,7 @@ export default function SubtitleSetting() {
                   name="windowStyle"
                   value={localWindowStyle}
                   onChange={handleChange}
+                  minRows={4}
                   maxRows={10}
                   fullWidth
                 />

@@ -359,6 +359,8 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 }
 .kt-translation-result__bar--floating {
   display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 0;
   justify-content: flex-end;
   float: right;
@@ -407,7 +409,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 .kt-translation-result__hint {
   margin: 4px 0 0;
   color: var(--kt-onv);
-  opacity: 0.78;
   font-size: var(--kt-text-sm, 13px);
   line-height: 1.45;
 }

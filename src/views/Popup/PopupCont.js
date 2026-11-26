@@ -165,6 +165,8 @@ export default function PopupCont({
 }) {
   const i18n = useI18n();
   const advancedPanelId = useId();
+  const fromLangLabelId = `${advancedPanelId}-from-lang`;
+  const toLangLabelId = `${advancedPanelId}-to-lang`;
   const modelSelectId = `${advancedPanelId}-model`;
   const selectionSwitchId = `${advancedPanelId}-selection`;
   const inputDotSwitchId = `${advancedPanelId}-input-dot`;
@@ -1225,8 +1227,9 @@ export default function PopupCont({
       {canTranslatePage && (
         <div className="kt-popup-language-row">
           <div className="kt-popup-language">
-            <span>{i18n("from_lang")}</span>
+            <span id={fromLangLabelId}>{i18n("from_lang")}</span>
             <CompactLanguageSelect
+              labelId={fromLangLabelId}
               value={fromLang}
               ariaLabel={i18n("from_lang")}
               options={OPT_LANGS_FROM}
@@ -1242,8 +1245,9 @@ export default function PopupCont({
             <SwapHorizRoundedIcon />
           </IconButton>
           <div className="kt-popup-language">
-            <span>{i18n("to_lang")}</span>
+            <span id={toLangLabelId}>{i18n("to_lang")}</span>
             <CompactLanguageSelect
+              labelId={toLangLabelId}
               value={toLang}
               ariaLabel={i18n("to_lang")}
               options={OPT_LANGS_TO}

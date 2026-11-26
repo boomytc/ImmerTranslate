@@ -902,7 +902,7 @@ export const I18N = {
   },
   site_trans_off: {
     zh: `不自动翻译`,
-    en: `Don't auto-translate`,
+    en: `Manual only`,
   },
   clear_all_cache_now: {
     zh: `立即清除全部缓存`,

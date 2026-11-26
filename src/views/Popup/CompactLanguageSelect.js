@@ -21,6 +21,7 @@ function splitLanguageName(name, key, i18n) {
 
 export default function CompactLanguageSelect({
   ariaLabel,
+  labelId,
   value,
   options = [],
   onChange,
@@ -40,7 +41,8 @@ export default function CompactLanguageSelect({
       value={normalizedValue}
       variant="standard"
       disableUnderline
-      inputProps={{ "aria-label": ariaLabel }}
+      SelectDisplayProps={labelId ? { "aria-labelledby": labelId } : undefined}
+      inputProps={labelId ? undefined : { "aria-label": ariaLabel }}
       renderValue={(selectedValue) => {
         const selectedName =
           safeOptions.find(([key]) => key === selectedValue)?.[1] ??

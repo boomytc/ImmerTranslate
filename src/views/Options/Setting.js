@@ -467,7 +467,11 @@ export default function Settings() {
               value={hiddenSitesValue}
               label={i18n("fab_hidden_sites")}
               helperText={i18n("fab_hidden_sites_helper")}
-              sx={{ opacity: isHide ? 0.72 : 1 }}
+              sx={
+                isHide
+                  ? { "& .MuiFilledInput-root": { bgcolor: "var(--kt-sf1)" } }
+                  : undefined
+              }
               onChange={(e) => setHiddenSitesDraft(e.target.value)}
               onBlur={(e) => commitHiddenSites(e.target.value)}
             />
@@ -480,7 +484,11 @@ export default function Settings() {
               value={shownSitesValue}
               label={i18n("fab_shown_sites")}
               helperText={i18n("fab_shown_sites_helper")}
-              sx={{ opacity: isHide ? 1 : 0.72 }}
+              sx={
+                isHide
+                  ? undefined
+                  : { "& .MuiFilledInput-root": { bgcolor: "var(--kt-sf1)" } }
+              }
               onChange={(e) => setShownSitesDraft(e.target.value)}
               onBlur={(e) => commitShownSites(e.target.value)}
             />

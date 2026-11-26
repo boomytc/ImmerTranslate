@@ -262,7 +262,23 @@ export default function M3Theme({
               minHeight: 32,
               paddingInline: 12,
             },
-            contained: { boxShadow: "none" },
+            contained: {
+              boxShadow: "none",
+              "&.Mui-disabled": {
+                backgroundColor: color.surfaceContainer,
+                color: color.onSurfaceVariant,
+              },
+            },
+            containedSecondary: {
+              border: `1px solid ${color.primary}`,
+              "&:hover": {
+                backgroundColor: `color-mix(in oklab, ${color.onPrimaryContainer} 7%, ${color.primaryContainer})`,
+                borderColor: color.primary,
+              },
+              "&.Mui-disabled": {
+                borderColor: color.outlineVariant,
+              },
+            },
             outlined: {
               borderColor: color.outline,
               backgroundColor: color.surface,
@@ -610,6 +626,8 @@ export default function M3Theme({
         MuiMenu: {
           styleOverrides: {
             paper: {
+              maxHeight: "min(340px, calc(100vh - 32px))",
+              overscrollBehavior: "contain",
               border: `1px solid ${color.outlineVariant}`,
               borderRadius: M3_RADIUS_SURFACE,
               backgroundColor: overlaySurface,
