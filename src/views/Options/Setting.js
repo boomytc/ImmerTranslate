@@ -319,7 +319,7 @@ export default function Settings() {
   return (
     <Box>
       <OverviewHero />
-      <Stack spacing={3}>
+      <Box>
         {/* 通用设置 */}
         <SettingsSection title={i18n("general")}>
           <SettingsCard>
@@ -593,7 +593,7 @@ export default function Settings() {
         </SettingsSection>
 
         <ExtCommands />
-      </Stack>
+      </Box>
     </Box>
   );
 }

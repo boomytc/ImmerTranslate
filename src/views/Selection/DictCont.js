@@ -1,7 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo } from "react";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
 import CopyBtn from "./CopyBtn";
@@ -39,11 +38,21 @@ function DictBody({ text, setCopyText, setRealWord, dict, i18n }) {
   const uiTrans = useMemo(() => dict.uiTrans(data, i18n), [data, dict, i18n]);
 
   if (loading) {
-    return <CircularProgress size={16} />;
+    return (
+      <div
+        className="kt-shimmer-lines"
+        role="status"
+        aria-label={i18n("popup_loading")}
+      >
+        <span className="kt-shimmer-line kt-shimmer-line--lg" />
+        <span className="kt-shimmer-line kt-shimmer-line--md" />
+        <span className="kt-shimmer-line kt-shimmer-line--sm" />
+      </div>
+    );
   }
 
   if (error) {
-    return <Alert severity="error">{error}</Alert>;
+    return <Alert severity="error">{i18n("dict_lookup_failed")}</Alert>;
   }
 
   if (!data) {

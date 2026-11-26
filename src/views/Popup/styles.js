@@ -48,8 +48,6 @@ export const POPUP_STYLES = String.raw`
 }
 .kt-popup-shell--window .kt-translation-result {
   flex: 1;
-  display: flex;
-  flex-direction: column;
   min-height: 160px;
 }
 .kt-popup-shell--window .kt-translation-result--error {
@@ -59,10 +57,6 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-shell--window .kt-tranbox-content:has(.kt-translation-dict) .kt-translation-result {
   flex: 0 0 auto;
   min-height: 76px;
-}
-.kt-popup-shell--window .kt-translation-result__text {
-  flex: 1;
-  overflow-y: auto;
 }
 
 .kt-popup-chrome {
@@ -221,8 +215,14 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-hero--disabled,
 .kt-popup-hero[aria-disabled="true"] { cursor: default; }
 .kt-popup-hero--off {
-  border-color: var(--kt-linev);
+  border-color: var(--kt-line);
   background: var(--kt-sf0);
+}
+@media (hover: hover) {
+  .kt-popup-hero--off:not(.kt-popup-hero--disabled):not([aria-disabled="true"]):hover {
+    border-color: var(--kt-on);
+    background: var(--kt-sf1);
+  }
 }
 
 .kt-popup-hero__icon {
@@ -310,10 +310,28 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-language {
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-sf0);
   text-align: left;
+  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+@media (hover: hover) {
+  .kt-popup-language:hover {
+    border-color: var(--kt-on);
+    background: var(--kt-sf1);
+  }
+}
+.kt-popup-language:focus-within {
+  border-color: var(--kt-pri);
+  background: var(--kt-sf0);
+  box-shadow: 0 0 0 1px var(--kt-pri);
+}
+@media (forced-colors: active) {
+  .kt-popup-language:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
 }
 
 .kt-popup-language > span {
@@ -345,18 +363,15 @@ export const POPUP_STYLES = String.raw`
   cursor: pointer;
 }
 
-/* Keep the rounded focus ring without clipping edge glyphs. */
+/* Outer .kt-popup-language:focus-within owns the rounded focus ring. */
 .kt-popup-language .kt-popup-language-select .MuiSelect-select { overflow: visible; }
 .kt-popup-language-select .MuiSelect-select.MuiInputBase-input:focus {
-  outline: 2px solid var(--kt-pri);
-  outline-offset: 2px;
+  outline: none;
   background: transparent;
 }
 @supports selector(:focus-visible) {
-  .kt-popup-language-select .MuiSelect-select.MuiInputBase-input:focus { outline: none; }
   .kt-popup-language-select .MuiSelect-select.MuiInputBase-input:focus-visible {
-    outline: 2px solid var(--kt-pri);
-    outline-offset: 2px;
+    outline: none;
   }
 }
 
@@ -447,7 +462,7 @@ export const POPUP_STYLES = String.raw`
   align-items: center;
   gap: 7px;
   padding: 4px 10px 4px 6px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-sf0);
   color: var(--kt-on);
@@ -461,7 +476,7 @@ export const POPUP_STYLES = String.raw`
 @media (hover: hover) {
   .kt-popup-service:hover {
     background: var(--kt-sf1);
-    border-color: var(--kt-line);
+    border-color: var(--kt-on);
   }
 }
 .kt-popup-service[aria-pressed="true"] {
@@ -496,8 +511,8 @@ export const POPUP_STYLES = String.raw`
   min-width: max-content;
   flex: 0 0 auto;
   padding-inline: 10px;
-  border-color: transparent;
-  background: var(--kt-sf2);
+  border-color: var(--kt-line);
+  background: var(--kt-sf1);
   color: var(--kt-onv);
 }
 .kt-popup-services--open .kt-popup-service { flex: 0 1 auto; }
@@ -516,9 +531,28 @@ export const POPUP_STYLES = String.raw`
   margin-top: 8px;
   padding: 2px 10px;
   min-height: 36px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-sf0);
+  cursor: pointer;
+  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+@media (hover: hover) {
+  .kt-popup-model-row:hover {
+    border-color: var(--kt-on);
+    background: var(--kt-sf1);
+  }
+}
+.kt-popup-model-row:focus-within {
+  border-color: var(--kt-pri);
+  background: var(--kt-sf0);
+  box-shadow: 0 0 0 1px var(--kt-pri);
+}
+@media (forced-colors: active) {
+  .kt-popup-model-row:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
 }
 .kt-popup-model-label {
   flex: none;
@@ -526,12 +560,20 @@ export const POPUP_STYLES = String.raw`
   font-weight: 500;
   color: var(--kt-onv);
 }
-.kt-popup-model-select {
+.kt-popup-model-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
   flex: 1;
+  min-width: 0;
+  color: var(--kt-on);
+}
+.kt-popup-model-select {
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   height: 30px;
-  padding: 0 4px;
+  padding: 0 24px 0 4px;
   border: 0;
   border-radius: var(--kt-radius-sm, 6px);
   background: transparent;
@@ -542,6 +584,20 @@ export const POPUP_STYLES = String.raw`
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.kt-m3-root .kt-popup-model-select:focus { outline: none; }
+@supports selector(:focus-visible) {
+  .kt-m3-root .kt-popup-model-select:focus-visible { outline: none; }
+}
+.kt-popup-model-chevron {
+  position: absolute;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--kt-onv);
+  pointer-events: none;
 }
 
 .kt-popup-site {
@@ -569,7 +625,7 @@ export const POPUP_STYLES = String.raw`
   min-width: 0;
   min-height: 32px;
   padding: 4px 30px 4px 10px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-sf0);
   color: var(--kt-on);
@@ -582,12 +638,23 @@ export const POPUP_STYLES = String.raw`
   white-space: nowrap;
   appearance: none;
   -webkit-appearance: none;
-  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
 @media (hover: hover) {
   .kt-popup-site__select:hover {
-    border-color: var(--kt-line);
+    border-color: var(--kt-on);
     background: var(--kt-sf1);
+  }
+}
+.kt-popup-site__select:focus-visible {
+  outline: none;
+  border-color: var(--kt-pri);
+  box-shadow: 0 0 0 1px var(--kt-pri);
+}
+@media (forced-colors: active) {
+  .kt-popup-site__select:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
   }
 }
 .kt-popup-site__chevron {
@@ -861,7 +928,7 @@ export const POPUP_STYLES = String.raw`
   justify-content: center;
   gap: 2px;
   padding: 6px 10px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-sf0);
   color: var(--kt-on);
@@ -874,7 +941,7 @@ export const POPUP_STYLES = String.raw`
 @media (hover: hover) {
   .kt-popup-style-chip:hover {
     background: var(--kt-sf1);
-    border-color: var(--kt-line);
+    border-color: var(--kt-on);
   }
 }
 .kt-popup-style-chip[aria-pressed="true"] {
@@ -902,15 +969,15 @@ export const POPUP_STYLES = String.raw`
   justify-content: center;
   gap: 4px;
   padding: 6px 10px;
-  border-color: transparent;
-  background: var(--kt-sf2);
+  border-color: var(--kt-line);
+  background: var(--kt-sf1);
   color: var(--kt-pri);
   font-size: var(--kt-text-sm, 0.8125rem);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 @media (hover: hover) {
-  .kt-popup-style-more:hover { background: var(--kt-sf3); border-color: transparent; }
+  .kt-popup-style-more:hover { background: var(--kt-sf2); border-color: var(--kt-on); }
 }
 .kt-popup-style-more svg { width: 18px; height: 18px; flex: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -938,8 +1005,10 @@ export const POPUP_STYLES = String.raw`
   color: var(--kt-on);
   font-size: var(--kt-text-body, 0.875rem);
   font-weight: 500;
+  cursor: pointer;
   transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
+.kt-popup-advanced-row:last-child { border-bottom: 0; }
 @media (hover: hover) {
   .kt-popup-advanced-row:hover { background: var(--kt-sf1); }
 }
@@ -967,8 +1036,8 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-footer kbd {
   min-width: 24px;
   padding: 2px 6px;
-  border: 1px solid var(--kt-linev);
-  border-bottom: 2px solid var(--kt-line);
+  border: 1px solid var(--kt-line);
+  border-bottom-width: 2px;
   border-radius: var(--kt-radius-sm, 6px);
   background: var(--kt-sf0);
   color: var(--kt-on);

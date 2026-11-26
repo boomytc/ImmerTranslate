@@ -165,6 +165,9 @@ export default function PopupCont({
 }) {
   const i18n = useI18n();
   const advancedPanelId = useId();
+  const modelSelectId = `${advancedPanelId}-model`;
+  const selectionSwitchId = `${advancedPanelId}-selection`;
+  const inputDotSwitchId = `${advancedPanelId}-input-dot`;
   const { setting: contextSetting, updateSetting } = useSetting();
   const shortcutMap = useOverviewShortcuts(setting);
   const [domainOptions, setDomainOptions] = useState([]);
@@ -1302,27 +1305,34 @@ export default function PopupCont({
             </div>
           )}
           {supportsModel && (
-            <div className="kt-popup-model-row">
+            <label className="kt-popup-model-row" htmlFor={modelSelectId}>
               <span className="kt-popup-model-label">{i18n("fab_model")}</span>
-              <select
-                className="kt-popup-model-select"
-                aria-label={i18n("fab_model")}
-                title={selectedModel}
-                value={
-                  modelOptions.includes(selectedModel) ? selectedModel : ""
-                }
-                onChange={(event) => handleSelectModel(event.target.value)}
-              >
-                {!selectedModel && (
-                  <option value="">{i18n("fab_model")}</option>
-                )}
-                {modelOptions.map((model) => (
-                  <option key={model} value={model} title={model}>
-                    {model}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <span className="kt-popup-model-select-wrap">
+                <select
+                  id={modelSelectId}
+                  className="kt-popup-model-select"
+                  aria-label={i18n("fab_model")}
+                  title={selectedModel}
+                  value={
+                    modelOptions.includes(selectedModel) ? selectedModel : ""
+                  }
+                  onChange={(event) => handleSelectModel(event.target.value)}
+                >
+                  {!selectedModel && (
+                    <option value="">{i18n("fab_model")}</option>
+                  )}
+                  {modelOptions.map((model) => (
+                    <option key={model} value={model} title={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+                <ExpandMoreRoundedIcon
+                  className="kt-popup-model-chevron"
+                  aria-hidden="true"
+                />
+              </span>
+            </label>
           )}
         </div>
       )}
@@ -1479,7 +1489,7 @@ export default function PopupCont({
               inputProps={{ "aria-label": i18n("fab_global_switch") }}
             />
           </div>
-          <label className="kt-popup-toggle-row">
+          <label className="kt-popup-toggle-row" htmlFor={selectionSwitchId}>
             <span className="kt-popup-toggle-row__label">
               {i18n("selection_translate")}
               {selectionBlockedOnSite ? (
@@ -1489,6 +1499,7 @@ export default function PopupCont({
               ) : null}
             </span>
             <Switch
+              id={selectionSwitchId}
               size="small"
               checked={selectionTranslateOpen}
               onChange={(_event, checked) =>
@@ -1497,7 +1508,7 @@ export default function PopupCont({
               inputProps={{ "aria-label": i18n("selection_translate") }}
             />
           </label>
-          <label className="kt-popup-toggle-row">
+          <label className="kt-popup-toggle-row" htmlFor={inputDotSwitchId}>
             <span className="kt-popup-toggle-row__label">
               {i18n("input_dot_switch")}
               {inputBlockedOnSite ? (
@@ -1507,6 +1518,7 @@ export default function PopupCont({
               ) : null}
             </span>
             <Switch
+              id={inputDotSwitchId}
               size="small"
               checked={inputDotVisible}
               onChange={(_event, checked) => void handleToggleInputDot(checked)}
@@ -1562,22 +1574,30 @@ export default function PopupCont({
                   </div>
                 </div>
                 <div className="kt-popup-advanced-grid">
-                  {advancedRows.map(([name, label, checked]) => (
-                    <div className="kt-popup-advanced-row" key={name}>
-                      <span>{label}</span>
-                      <Switch
-                        size="small"
-                        checked={checked}
-                        onChange={(event) =>
-                          putRuleValue(
-                            name,
-                            event.target.checked ? "true" : "false"
-                          )
-                        }
-                        inputProps={{ "aria-label": label }}
-                      />
-                    </div>
-                  ))}
+                  {advancedRows.map(([name, label, checked]) => {
+                    const rowId = `${advancedPanelId}-${name}`;
+                    return (
+                      <label
+                        className="kt-popup-advanced-row"
+                        htmlFor={rowId}
+                        key={name}
+                      >
+                        <span>{label}</span>
+                        <Switch
+                          id={rowId}
+                          size="small"
+                          checked={checked}
+                          onChange={(event) =>
+                            putRuleValue(
+                              name,
+                              event.target.checked ? "true" : "false"
+                            )
+                          }
+                          inputProps={{ "aria-label": label }}
+                        />
+                      </label>
+                    );
+                  })}
                 </div>
               </>
             )}

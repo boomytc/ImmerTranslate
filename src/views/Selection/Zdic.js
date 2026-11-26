@@ -1,11 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Typography,
-  Stack,
-  Divider,
-  CircularProgress,
-  Box,
-} from "@mui/material";
+import { Typography, Stack, Divider, Alert, Box } from "@mui/material";
 import { apiZdic } from "../../apis/zdic";
 import { useI18n } from "../../hooks/I18n";
 import { kissLog } from "../../libs/log";
@@ -21,9 +15,11 @@ export default function Zdic({ text }) {
   const i18n = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setData(null);
+    setFailed(false);
     if (!text) {
       setLoading(false);
       return undefined;
@@ -42,6 +38,7 @@ export default function Zdic({ text }) {
       .catch((err) => {
         if (active) {
           kissLog("zdic lookup", err);
+          setFailed(true);
           setLoading(false);
         }
       });
@@ -53,8 +50,46 @@ export default function Zdic({ text }) {
 
   if (loading) {
     return (
-      <Stack alignItems="center" justifyContent="center" py={2}>
-        <CircularProgress size={20} />
+      <Stack spacing={1}>
+        <Typography
+          variant="subtitle1"
+          sx={{
+            fontSize: "var(--kt-text-heading, 15px)",
+            fontWeight: 600,
+            lineHeight: 1.35,
+          }}
+        >
+          {text}
+        </Typography>
+        <Divider />
+        <div
+          className="kt-shimmer-lines"
+          role="status"
+          aria-label={i18n("popup_loading")}
+        >
+          <span className="kt-shimmer-line kt-shimmer-line--lg" />
+          <span className="kt-shimmer-line kt-shimmer-line--md" />
+          <span className="kt-shimmer-line kt-shimmer-line--sm" />
+        </div>
+      </Stack>
+    );
+  }
+
+  if (failed) {
+    return (
+      <Stack spacing={1}>
+        <Typography
+          variant="subtitle1"
+          sx={{
+            fontSize: "var(--kt-text-heading, 15px)",
+            fontWeight: 600,
+            lineHeight: 1.35,
+          }}
+        >
+          {text}
+        </Typography>
+        <Divider />
+        <Alert severity="error">{i18n("dict_lookup_failed")}</Alert>
       </Stack>
     );
   }

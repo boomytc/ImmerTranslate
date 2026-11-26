@@ -25,7 +25,6 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { useRules } from "../../hooks/Rules";
 import MenuItem from "@mui/material/MenuItem";
-import Grid from "@mui/material/Grid";
 import Switch from "@mui/material/Switch";
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
@@ -331,276 +330,243 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
           />
         )}
 
-        <Box>
-          <Grid container spacing={2} columns={12}>
-            {!isGlobalRule && (
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <TextField
-                  select
-                  size="small"
-                  fullWidth
-                  name="transOpen"
-                  value={transOpen}
-                  label={i18n("translate_alt")}
-                  disabled={disabled}
-                  onChange={handleChange}
-                >
-                  {GlobalItem}
-                  <MenuItem value={"true"}>{i18n("default_enabled")}</MenuItem>
-                  <MenuItem value={"false"}>
-                    {i18n("default_disabled")}
-                  </MenuItem>
-                </TextField>
-              </Grid>
-            )}
-            <Grid item xs={12} sm={12} md={6} lg={6}>
-              <TextField
-                select
-                size="small"
-                fullWidth
-                name="apiSlug"
-                value={apiSlug}
-                label={i18n("translate_service")}
-                disabled={disabled}
-                onChange={handleChange}
-              >
-                {GlobalItem}
-                {!hasApiOption && apiSlug && (
-                  <MenuItem value={apiSlug} disabled>
-                    {`${apiSlug} (${i18n("unavailable_option")})`}
-                  </MenuItem>
-                )}
-                {enabledApis.map((api) => (
-                  <MenuItem key={api.apiSlug} value={api.apiSlug}>
-                    {getApiDisplayName(api)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid item xs={12} sm={12} md={6} lg={6}>
-              <TextField
-                select
-                size="small"
-                fullWidth
-                name="fromLang"
-                value={fromLang}
-                label={i18n("from_lang")}
-                disabled={disabled}
-                onChange={handleChange}
-              >
-                {GlobalItem}
-                {!hasFromLangOption && fromLang && (
-                  <MenuItem value={fromLang} disabled>
-                    {fromLang}
-                  </MenuItem>
-                )}
-                {OPT_LANGS_FROM.map(([lang, name]) => (
-                  <MenuItem key={lang} value={lang}>
-                    {lang === "auto"
-                      ? i18n("auto_detect")
-                      : formatLanguageOptionName(name)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid item xs={12} sm={12} md={6} lg={6}>
-              <TextField
-                select
-                size="small"
-                fullWidth
-                name="toLang"
-                value={toLang}
-                label={i18n("to_lang")}
-                disabled={disabled}
-                onChange={handleChange}
-              >
-                {GlobalItem}
-                {!hasToLangOption && toLang && (
-                  <MenuItem value={toLang} disabled>
-                    {toLang}
-                  </MenuItem>
-                )}
-                {OPT_LANGS_TO.map(([lang, name]) => (
-                  <MenuItem key={lang} value={lang}>
-                    {formatLanguageOptionName(name)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-
-            {!isGlobalRule &&
-              BOOLEAN_RULE_FIELDS.map(({ name, labelKey }) => (
-                <Grid item xs={12} sm={12} md={6} lg={6} key={name}>
-                  <TextField
-                    select
-                    size="small"
-                    fullWidth
-                    name={name}
-                    value={formValues[name] ?? "false"}
-                    label={i18n(labelKey)}
-                    disabled={disabled}
-                    onChange={handleChange}
-                  >
-                    {GlobalItem}
-                    <MenuItem value={"false"}>{i18n("disable")}</MenuItem>
-                    <MenuItem value={"true"}>{i18n("enable")}</MenuItem>
-                  </TextField>
-                </Grid>
-              ))}
-
-            <Grid item xs={12} sm={12} md={6} lg={6}>
-              <TextField
-                select
-                size="small"
-                fullWidth
-                name="transOrder"
-                value={transOrder}
-                label={i18n("trans_order")}
-                disabled={disabled}
-                onChange={handleChange}
-              >
-                {GlobalItem}
-                <MenuItem value="original-first">
-                  {i18n("original_first")}
-                </MenuItem>
-                <MenuItem value="translation-first">
-                  {i18n("translation_first")}
-                </MenuItem>
-              </TextField>
-            </Grid>
-
-            {isGlobalRule && (
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <ValidationInput
-                  size="small"
-                  fullWidth
-                  isFloat
-                  min={0}
-                  name="transOnlyRevertDelay"
-                  value={revertDelayValue}
-                  label={i18n("transonly_revert_delay")}
-                  disabled={disabled}
-                  onChange={(e) =>
-                    updateFormValue(
-                      "transOnlyRevertDelay",
-                      String(e.target.value)
-                    )
-                  }
-                  inputProps={{ step: 0.1 }}
-                />
-              </Grid>
-            )}
-
-            <Grid item xs={12} sm={12} md={6} lg={6}>
-              <TextField
-                select
-                size="small"
-                fullWidth
-                name="splitParagraph"
-                value={splitParagraph}
-                label={i18n("split_paragraph")}
-                disabled={disabled}
-                onChange={handleChange}
-              >
-                {GlobalItem}
-                {OPT_SPLIT_PARAGRAPH_ALL.map((item) => (
-                  <MenuItem key={item} value={item}>
-                    {i18n(item)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid item xs={12} sm={12} md={6} lg={6}>
-              <ValidationInput
-                fullWidth
-                size="small"
-                label={i18n("split_length")}
-                type="number"
-                name="splitLength"
-                value={splitLength}
-                disabled={disabled}
-                onChange={handleChange}
-                min={0}
-                max={1000}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={12} md={6} lg={6}>
-              <TextField
-                select
-                size="small"
-                fullWidth
-                name="transTag"
-                value={transTag}
-                label={i18n("translation_element_tag")}
-                disabled={disabled}
-                onChange={handleChange}
-              >
-                {GlobalItem}
-                <MenuItem value={"span"}>{`<span>`}</MenuItem>
-                <MenuItem value={"font"}>{`<font>`}</MenuItem>
-              </TextField>
-            </Grid>
-
-            <Grid
-              item
-              xs={12}
-              sm={12}
-              md={isGlobalRule && !effectiveWrapOriginal ? 12 : 6}
-              lg={isGlobalRule && !effectiveWrapOriginal ? 12 : 6}
+        <div className="kt-form-grid">
+          {!isGlobalRule && (
+            <TextField
+              select
+              size="small"
+              fullWidth
+              name="transOpen"
+              value={transOpen}
+              label={i18n("translate_alt")}
+              disabled={disabled}
+              onChange={handleChange}
             >
+              {GlobalItem}
+              <MenuItem value={"true"}>{i18n("default_enabled")}</MenuItem>
+              <MenuItem value={"false"}>{i18n("default_disabled")}</MenuItem>
+            </TextField>
+          )}
+          <TextField
+            select
+            size="small"
+            fullWidth
+            name="apiSlug"
+            value={apiSlug}
+            label={i18n("translate_service")}
+            disabled={disabled}
+            onChange={handleChange}
+          >
+            {GlobalItem}
+            {!hasApiOption && apiSlug && (
+              <MenuItem value={apiSlug} disabled>
+                {`${apiSlug} (${i18n("unavailable_option")})`}
+              </MenuItem>
+            )}
+            {enabledApis.map((api) => (
+              <MenuItem key={api.apiSlug} value={api.apiSlug}>
+                {getApiDisplayName(api)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            fullWidth
+            name="fromLang"
+            value={fromLang}
+            label={i18n("from_lang")}
+            disabled={disabled}
+            onChange={handleChange}
+          >
+            {GlobalItem}
+            {!hasFromLangOption && fromLang && (
+              <MenuItem value={fromLang} disabled>
+                {fromLang}
+              </MenuItem>
+            )}
+            {OPT_LANGS_FROM.map(([lang, name]) => (
+              <MenuItem key={lang} value={lang}>
+                {lang === "auto"
+                  ? i18n("auto_detect")
+                  : formatLanguageOptionName(name)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            fullWidth
+            name="toLang"
+            value={toLang}
+            label={i18n("to_lang")}
+            disabled={disabled}
+            onChange={handleChange}
+          >
+            {GlobalItem}
+            {!hasToLangOption && toLang && (
+              <MenuItem value={toLang} disabled>
+                {toLang}
+              </MenuItem>
+            )}
+            {OPT_LANGS_TO.map(([lang, name]) => (
+              <MenuItem key={lang} value={lang}>
+                {formatLanguageOptionName(name)}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          {!isGlobalRule &&
+            BOOLEAN_RULE_FIELDS.map(({ name, labelKey }) => (
               <TextField
+                key={name}
                 select
                 size="small"
                 fullWidth
-                name="textStyle"
-                value={textStyle}
-                label={i18n("text_style")}
+                name={name}
+                value={formValues[name] ?? "false"}
+                label={i18n(labelKey)}
                 disabled={disabled}
                 onChange={handleChange}
               >
                 {GlobalItem}
-                {!hasTextStyleOption && textStyle && (
-                  <MenuItem value={textStyle} disabled>
-                    {`${textStyle} (${i18n("unavailable_option")})`}
-                  </MenuItem>
-                )}
-                {allTextStyles.map((item) => (
-                  <MenuItem key={item.styleSlug} value={item.styleSlug}>
-                    {item.styleName}
-                  </MenuItem>
-                ))}
+                <MenuItem value={"false"}>{i18n("disable")}</MenuItem>
+                <MenuItem value={"true"}>{i18n("enable")}</MenuItem>
               </TextField>
-            </Grid>
+            ))}
 
-            {effectiveWrapOriginal && (
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <TextField
-                  select
-                  size="small"
-                  fullWidth
-                  name="originalTextStyle"
-                  value={originalTextStyle}
-                  label={i18n("original_text_style")}
-                  disabled={disabled}
-                  onChange={handleChange}
-                >
-                  {GlobalItem}
-                  {!hasOriginalStyleOption && originalTextStyle && (
-                    <MenuItem value={originalTextStyle} disabled>
-                      {`${originalTextStyle} (${i18n("unavailable_option")})`}
-                    </MenuItem>
-                  )}
-                  {allTextStyles.map((item) => (
-                    <MenuItem key={item.styleSlug} value={item.styleSlug}>
-                      {item.styleName}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
+          <TextField
+            select
+            size="small"
+            fullWidth
+            name="transOrder"
+            value={transOrder}
+            label={i18n("trans_order")}
+            disabled={disabled}
+            onChange={handleChange}
+          >
+            {GlobalItem}
+            <MenuItem value="original-first">{i18n("original_first")}</MenuItem>
+            <MenuItem value="translation-first">
+              {i18n("translation_first")}
+            </MenuItem>
+          </TextField>
+
+          {isGlobalRule && (
+            <ValidationInput
+              size="small"
+              fullWidth
+              isFloat
+              min={0}
+              name="transOnlyRevertDelay"
+              value={revertDelayValue}
+              label={i18n("transonly_revert_delay")}
+              disabled={disabled}
+              onChange={(e) =>
+                updateFormValue("transOnlyRevertDelay", String(e.target.value))
+              }
+              inputProps={{ step: 0.1 }}
+            />
+          )}
+
+          <TextField
+            select
+            size="small"
+            fullWidth
+            name="splitParagraph"
+            value={splitParagraph}
+            label={i18n("split_paragraph")}
+            disabled={disabled}
+            onChange={handleChange}
+          >
+            {GlobalItem}
+            {OPT_SPLIT_PARAGRAPH_ALL.map((item) => (
+              <MenuItem key={item} value={item}>
+                {i18n(item)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <ValidationInput
+            fullWidth
+            size="small"
+            label={i18n("split_length")}
+            type="number"
+            name="splitLength"
+            value={splitLength}
+            disabled={disabled}
+            onChange={handleChange}
+            min={0}
+            max={1000}
+          />
+
+          <TextField
+            select
+            size="small"
+            fullWidth
+            name="transTag"
+            value={transTag}
+            label={i18n("translation_element_tag")}
+            disabled={disabled}
+            onChange={handleChange}
+          >
+            {GlobalItem}
+            <MenuItem value={"span"}>{`<span>`}</MenuItem>
+            <MenuItem value={"font"}>{`<font>`}</MenuItem>
+          </TextField>
+
+          <TextField
+            className={
+              isGlobalRule && !effectiveWrapOriginal
+                ? "kt-form-grid__full"
+                : undefined
+            }
+            select
+            size="small"
+            fullWidth
+            name="textStyle"
+            value={textStyle}
+            label={i18n("text_style")}
+            disabled={disabled}
+            onChange={handleChange}
+          >
+            {GlobalItem}
+            {!hasTextStyleOption && textStyle && (
+              <MenuItem value={textStyle} disabled>
+                {`${textStyle} (${i18n("unavailable_option")})`}
+              </MenuItem>
             )}
-          </Grid>
-        </Box>
+            {allTextStyles.map((item) => (
+              <MenuItem key={item.styleSlug} value={item.styleSlug}>
+                {item.styleName}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          {effectiveWrapOriginal && (
+            <TextField
+              select
+              size="small"
+              fullWidth
+              name="originalTextStyle"
+              value={originalTextStyle}
+              label={i18n("original_text_style")}
+              disabled={disabled}
+              onChange={handleChange}
+            >
+              {GlobalItem}
+              {!hasOriginalStyleOption && originalTextStyle && (
+                <MenuItem value={originalTextStyle} disabled>
+                  {`${originalTextStyle} (${i18n("unavailable_option")})`}
+                </MenuItem>
+              )}
+              {allTextStyles.map((item) => (
+                <MenuItem key={item.styleSlug} value={item.styleSlug}>
+                  {item.styleName}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+        </div>
 
         {isGlobalRule && (
           <SettingsCard>

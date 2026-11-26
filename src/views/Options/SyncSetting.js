@@ -514,7 +514,7 @@ export default function SyncSetting() {
         </ul>
       </SettingsDisclosure>
 
-      <Stack spacing={3}>
+      <Box>
         <SettingsSection title={i18n("data_sync_type")}>
           <div
             className="kt-sync-methods"
@@ -560,161 +560,168 @@ export default function SyncSetting() {
           )}
         </SettingsSection>
 
-        <Stack spacing={2}>
-          {!isGistSync && (
+        <SettingsSection>
+          <Stack spacing={2}>
+            {!isGistSync && (
+              <TextField
+                size="small"
+                label={i18n("data_sync_url")}
+                name="syncUrl"
+                value={syncUrlValue}
+                onChange={handleFieldChange}
+                onBlur={(e) => void commitField("syncUrl", e.target.value)}
+              />
+            )}
+
+            {syncType === OPT_SYNCTYPE_WEBDAV && (
+              <TextField
+                size="small"
+                label={i18n("data_sync_user")}
+                name="syncUser"
+                value={syncUserValue}
+                onChange={handleFieldChange}
+                onBlur={(e) => void commitField("syncUser", e.target.value)}
+              />
+            )}
+
             <TextField
               size="small"
-              label={i18n("data_sync_url")}
-              name="syncUrl"
-              value={syncUrlValue}
+              type={showSyncKey ? "text" : "password"}
+              label={i18n("data_sync_key")}
+              name="syncKey"
+              value={syncKeyValue}
               onChange={handleFieldChange}
-              onBlur={(e) => void commitField("syncUrl", e.target.value)}
-            />
-          )}
-
-          {syncType === OPT_SYNCTYPE_WEBDAV && (
-            <TextField
-              size="small"
-              label={i18n("data_sync_user")}
-              name="syncUser"
-              value={syncUserValue}
-              onChange={handleFieldChange}
-              onBlur={(e) => void commitField("syncUser", e.target.value)}
-            />
-          )}
-
-          <TextField
-            size="small"
-            type={showSyncKey ? "text" : "password"}
-            label={i18n("data_sync_key")}
-            name="syncKey"
-            value={syncKeyValue}
-            onChange={handleFieldChange}
-            onBlur={(e) => void commitField("syncKey", e.target.value)}
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    size="small"
-                    edge="end"
-                    aria-label={`${i18n(showSyncKey ? "hide" : "show")} ${i18n(
-                      "data_sync_key"
-                    )}`}
-                    onClick={() => setShowSyncKey((value) => !value)}
-                    onMouseDown={(e) => e.preventDefault()}
-                  >
-                    {showSyncKey ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
-          />
-
-          <Box>
-            <TextField
-              fullWidth
-              size="small"
-              type={showSyncEncryptKey ? "text" : "password"}
-              label={i18n("data_sync_encrypt_key")}
-              name="syncEncryptKey"
-              value={syncEncryptKey}
+              onBlur={(e) => void commitField("syncKey", e.target.value)}
               InputProps={{
-                readOnly: true,
                 endAdornment: (
                   <InputAdornment position="end">
-                    {syncEncryptKey && (
-                      <IconButton
-                        size="small"
-                        aria-label={`${i18n(
-                          showSyncEncryptKey ? "hide" : "show"
-                        )} ${i18n("data_sync_encrypt_key")}`}
-                        onClick={() => setShowSyncEncryptKey((value) => !value)}
-                        onMouseDown={(e) => e.preventDefault()}
-                      >
-                        {showSyncEncryptKey ? (
-                          <VisibilityOffIcon fontSize="small" />
-                        ) : (
-                          <VisibilityIcon fontSize="small" />
-                        )}
-                      </IconButton>
-                    )}
-                    <Button
+                    <IconButton
                       size="small"
-                      variant="text"
-                      aria-label={editEncryptKeyLabel}
-                      startIcon={<EditIcon fontSize="small" />}
-                      sx={{ minHeight: 28, px: 1, ml: 0.5 }}
-                      onClick={() =>
-                        openEncryptKeyDialog(syncEncryptKey ? "change" : "set")
-                      }
+                      edge="end"
+                      aria-label={`${i18n(showSyncKey ? "hide" : "show")} ${i18n(
+                        "data_sync_key"
+                      )}`}
+                      onClick={() => setShowSyncKey((value) => !value)}
+                      onMouseDown={(e) => e.preventDefault()}
                     >
-                      {i18n("edit")}
-                    </Button>
+                      {showSyncKey ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                    </IconButton>
                   </InputAdornment>
                 ),
               }}
             />
-            {!syncEncryptKey && (
-              <FormHelperText error={Boolean(syncUrlValue || syncKeyValue)}>
-                {syncUrlValue || syncKeyValue
-                  ? i18n("sync_encrypt_key_not_set")
-                  : i18n("sync_encrypt_key_hint")}
-              </FormHelperText>
-            )}
-            {syncEncryptKey && (
-              <Button
-                size="small"
-                variant="text"
-                color="error"
-                onClick={handleClearLocalEncryptKey}
-                sx={{ mt: 0.75 }}
-              >
-                {i18n("clear_sync_encrypt_key")}
-              </Button>
-            )}
-          </Box>
-        </Stack>
 
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={1.5}
-          useFlexGap
-          flexWrap="wrap"
-        >
-          <LoadingButton
-            size="small"
-            variant="contained"
-            disabled={
-              (!isGistSync && !syncUrlValue) ||
-              !syncKeyValue ||
-              !syncEncryptKey ||
-              loading
-            }
-            onClick={handleSyncTest}
-            startIcon={<SyncIcon />}
-            loading={loading}
+            <Box>
+              <TextField
+                fullWidth
+                size="small"
+                type={showSyncEncryptKey ? "text" : "password"}
+                label={i18n("data_sync_encrypt_key")}
+                name="syncEncryptKey"
+                value={syncEncryptKey}
+                InputProps={{
+                  readOnly: true,
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      {syncEncryptKey && (
+                        <IconButton
+                          size="small"
+                          aria-label={`${i18n(
+                            showSyncEncryptKey ? "hide" : "show"
+                          )} ${i18n("data_sync_encrypt_key")}`}
+                          onClick={() =>
+                            setShowSyncEncryptKey((value) => !value)
+                          }
+                          onMouseDown={(e) => e.preventDefault()}
+                        >
+                          {showSyncEncryptKey ? (
+                            <VisibilityOffIcon fontSize="small" />
+                          ) : (
+                            <VisibilityIcon fontSize="small" />
+                          )}
+                        </IconButton>
+                      )}
+                      <Button
+                        size="small"
+                        variant="text"
+                        aria-label={editEncryptKeyLabel}
+                        startIcon={<EditIcon fontSize="small" />}
+                        sx={{ minHeight: 28, px: 1, ml: 0.5 }}
+                        onClick={() =>
+                          openEncryptKeyDialog(
+                            syncEncryptKey ? "change" : "set"
+                          )
+                        }
+                      >
+                        {i18n("edit")}
+                      </Button>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+              {!syncEncryptKey && (
+                <FormHelperText error={Boolean(syncUrlValue || syncKeyValue)}>
+                  {syncUrlValue || syncKeyValue
+                    ? i18n("sync_encrypt_key_not_set")
+                    : i18n("sync_encrypt_key_hint")}
+                </FormHelperText>
+              )}
+              {syncEncryptKey && (
+                <Button
+                  size="small"
+                  variant="text"
+                  color="error"
+                  onClick={handleClearLocalEncryptKey}
+                  sx={{ mt: 0.75 }}
+                >
+                  {i18n("clear_sync_encrypt_key")}
+                </Button>
+              )}
+            </Box>
+          </Stack>
+
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1.5}
+            useFlexGap
+            flexWrap="wrap"
+            sx={{ mt: 2.5 }}
           >
-            {i18n("sync_now")}
-          </LoadingButton>
-          <Button
-            size="small"
-            variant="text"
-            onClick={handleGenerateShareString}
-            startIcon={<ContentCopyIcon />}
-          >
-            {i18n("copy")}
-          </Button>
-          <Button
-            onClick={handleImportFromClipboard}
-            size="small"
-            variant="text"
-            startIcon={<ContentPasteIcon />}
-          >
-            {i18n("import")}
-          </Button>
-        </Stack>
-      </Stack>
+            <LoadingButton
+              size="small"
+              variant="contained"
+              disabled={
+                (!isGistSync && !syncUrlValue) ||
+                !syncKeyValue ||
+                !syncEncryptKey ||
+                loading
+              }
+              onClick={handleSyncTest}
+              startIcon={<SyncIcon />}
+              loading={loading}
+            >
+              {i18n("sync_now")}
+            </LoadingButton>
+            <Button
+              size="small"
+              variant="text"
+              onClick={handleGenerateShareString}
+              startIcon={<ContentCopyIcon />}
+            >
+              {i18n("copy")}
+            </Button>
+            <Button
+              onClick={handleImportFromClipboard}
+              size="small"
+              variant="text"
+              startIcon={<ContentPasteIcon />}
+            >
+              {i18n("import")}
+            </Button>
+          </Stack>
+        </SettingsSection>
+      </Box>
       <Dialog
         open={!!encryptKeyDialogMode}
         onClose={savingEncryptKey ? undefined : closeEncryptKeyDialog}

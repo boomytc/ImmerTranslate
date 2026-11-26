@@ -152,6 +152,7 @@ function StyleEditor({
         </div>
       )}
       <TextField
+        className={isBuiltin ? "kt-readonly-field" : undefined}
         size="small"
         label={i18n("style_name")}
         name="styleName"
@@ -160,6 +161,7 @@ function StyleEditor({
         disabled={isBuiltin}
       />
       <CodeField
+        className={isBuiltin ? "kt-readonly-field" : "kt-resizable-text-field"}
         size="small"
         label={i18n("style_code")}
         name="styleCode"
@@ -168,6 +170,18 @@ function StyleEditor({
         minRows={4}
         maxRows={12}
         disabled={isBuiltin}
+        inputProps={{
+          className: isBuiltin ? undefined : "kt-resizable-textarea",
+          style: { resize: isBuiltin ? "none" : "vertical" },
+        }}
+        sx={{
+          "& .MuiInputBase-root": {
+            overflow: isBuiltin ? "hidden" : "visible",
+          },
+          '& textarea:not([aria-hidden="true"])': {
+            resize: isBuiltin ? "none" : "vertical",
+          },
+        }}
       />
 
       {!isBuiltin && (

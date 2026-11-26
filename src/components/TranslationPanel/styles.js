@@ -205,8 +205,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 }
 .kt-translation-panel:not(.kt-translation-panel--embedded) .kt-translation-result:not(.kt-translation-result--error) {
   flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
   min-height: 96px;
 }
 .kt-translation-panel:not(.kt-translation-panel--embedded) .kt-tranbox-content:has(.kt-translation-dict) .kt-translation-result {
@@ -252,7 +250,7 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   width: 100%;
   min-width: 0;
   height: 36px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-sf0);
   color: var(--kt-on);
@@ -262,7 +260,7 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 }
 @media (hover: hover) {
   .kt-translation-toolbar__select.MuiInputBase-root:hover {
-    border-color: var(--kt-line);
+    border-color: var(--kt-on);
     background: var(--kt-sf1);
   }
 }
@@ -360,6 +358,7 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   margin-bottom: 6px;
 }
 .kt-translation-result__bar--floating {
+  display: inline-flex;
   margin-bottom: 0;
   justify-content: flex-end;
   float: right;

@@ -1,5 +1,4 @@
 import Typography from "@mui/material/Typography";
-import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
 import { apiBaiduSuggest, apiYoudaoSuggest } from "../../apis";
@@ -23,18 +22,27 @@ function SugList({ items }) {
   );
 }
 
+function SugShimmer({ label }) {
+  return (
+    <div className="kt-shimmer-lines" role="status" aria-label={label}>
+      <span className="kt-shimmer-line kt-shimmer-line--md" />
+      <span className="kt-shimmer-line kt-shimmer-line--sm" />
+    </div>
+  );
+}
+
 /**
  * 百度输入建议/联想词列表组件
  */
-function SugBaidu({ text }) {
+function SugBaidu({ text, i18n }) {
   const { loading, error, data } = useAsyncNow(apiBaiduSuggest, text);
 
   if (loading) {
-    return <CircularProgress size={16} />;
+    return <SugShimmer label={i18n("popup_loading")} />;
   }
 
   if (error) {
-    return <Alert severity="error">{error}</Alert>;
+    return <Alert severity="error">{i18n("sug_lookup_failed")}</Alert>;
   }
 
   if (!data) {
@@ -47,15 +55,15 @@ function SugBaidu({ text }) {
 /**
  * 有道输入建议/联想词列表组件
  */
-function SugYoudao({ text }) {
+function SugYoudao({ text, i18n }) {
   const { loading, error, data } = useAsyncNow(apiYoudaoSuggest, text);
 
   if (loading) {
-    return <CircularProgress size={16} />;
+    return <SugShimmer label={i18n("popup_loading")} />;
   }
 
   if (error) {
-    return <Alert severity="error">{error}</Alert>;
+    return <Alert severity="error">{i18n("sug_lookup_failed")}</Alert>;
   }
 
   if (!data) {
@@ -83,9 +91,9 @@ export default function SugCont({ text, enSug }) {
     <Stack spacing={1}>
       <Divider />
       {enSug === OPT_SUG_BAIDU ? (
-        <SugBaidu text={text} />
+        <SugBaidu text={text} i18n={i18n} />
       ) : enSug === OPT_SUG_YOUDAO ? (
-        <SugYoudao text={text} />
+        <SugYoudao text={text} i18n={i18n} />
       ) : (
         <Typography
           variant="body2"

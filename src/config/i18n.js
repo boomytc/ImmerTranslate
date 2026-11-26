@@ -2356,9 +2356,17 @@ export const I18N = {
     zh: `暂无字典数据或查询失败`,
     en: `No dictionary data or lookup failed`,
   },
+  dict_lookup_failed: {
+    zh: `词典查询失败，请检查网络或稍后重试`,
+    en: `Dictionary lookup failed. Check your network or try again later.`,
+  },
   sug_not_supported: {
     zh: `不支持该联想服务`,
     en: `Suggestion service not supported`,
+  },
+  sug_lookup_failed: {
+    zh: `联想词加载失败，请检查网络或稍后重试`,
+    en: `Failed to load suggestions. Check your network or try again later.`,
   },
   zdic_radical: {
     zh: `部首`,

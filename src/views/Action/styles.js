@@ -66,7 +66,7 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
 .kt-content-fab-menu__item.MuiMenuItem-root:first-child {
   min-height: 40px;
   background: var(--kt-seg-active, var(--kt-sf1));
-  border-color: var(--kt-seg-active-border, var(--kt-linev));
+  border-color: var(--kt-line);
   box-shadow: var(--kt-seg-active-shadow, none);
   font-weight: 600;
 }
@@ -140,7 +140,7 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   min-height: 32px;
   box-sizing: border-box;
 }
-:lang(zh) .kt-content-fab-menu__row {
+.kt-content-fab-menu__row:lang(zh) {
   grid-template-columns: 64px minmax(0, 1fr);
 }
 .kt-content-fab-menu__row--stacked {

@@ -3,7 +3,6 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import CodeField from "./CodeField";
 import MenuItem from "@mui/material/MenuItem";
-import Grid from "@mui/material/Grid";
 import Slider from "@mui/material/Slider";
 import { useI18n } from "../../hooks/I18n";
 import {
@@ -14,6 +13,7 @@ import {
   getPromptDisplayName,
   getSubtitlePromptOptions,
 } from "../../config";
+import { formatLanguageOptionName } from "../../libs/language";
 import { useSubtitle } from "../../hooks/Subtitle";
 import { useApiList, getApiDisplayName } from "../../hooks/Api";
 import { usePromptList } from "../../hooks/Prompt";
@@ -532,7 +532,7 @@ export default function SubtitleSetting() {
         </ul>
       </SettingsDisclosure>
 
-      <Stack spacing={3}>
+      <Box>
         <SettingsSection title={i18n("subtitle_general_section")}>
           <SettingsCard>
             <SettingsRow label={i18n("toggle_subtitle_translate")}>
@@ -647,117 +647,103 @@ export default function SubtitleSetting() {
               </SettingsRow>
             </SettingsCard>
 
-            <Grid container spacing={2} columns={12}>
+            <div className="kt-form-grid">
               {safeSegSlug !== "-" && (
-                <Grid item xs={12} sm={12} md={6} lg={6}>
-                  <TextField
-                    select
-                    fullWidth
-                    size="small"
-                    name="segPromptSlug"
-                    value={segPromptValue}
-                    label={i18n("seg_prompt_mode")}
-                    onChange={handleSegPromptChange}
-                  >
-                    <MenuItem value={PROMPT_MODE_FOLLOW_API}>
-                      {i18n("follow_api_prompt")}
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  name="segPromptSlug"
+                  value={segPromptValue}
+                  label={i18n("seg_prompt_mode")}
+                  onChange={handleSegPromptChange}
+                >
+                  <MenuItem value={PROMPT_MODE_FOLLOW_API}>
+                    {i18n("follow_api_prompt")}
+                  </MenuItem>
+                  {subtitlePromptOptions.map((prompt) => (
+                    <MenuItem key={prompt.slug} value={prompt.slug}>
+                      {getPromptDisplayName(prompt, i18n)}
                     </MenuItem>
-                    {subtitlePromptOptions.map((prompt) => (
-                      <MenuItem key={prompt.slug} value={prompt.slug}>
-                        {getPromptDisplayName(prompt, i18n)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Grid>
+                  ))}
+                </TextField>
               )}
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  name="aiContextSlug"
-                  value={safeAiContextSlug}
-                  label={i18n("ai_enhanced_context")}
-                  onChange={handleChange}
-                >
-                  <MenuItem value={"-"}>{i18n("disable")}</MenuItem>
-                  {aiEnabledApis.map((api) => (
-                    <MenuItem key={api.apiSlug} value={api.apiSlug}>
-                      {getApiDisplayName(api)}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <TextField
-                  fullWidth
-                  select
-                  size="small"
-                  name="toLang"
-                  value={safeToLang}
-                  label={i18n("to_lang")}
-                  onChange={handleChange}
-                >
-                  {OPT_LANGS_TO.map(([lang, name]) => (
-                    <MenuItem key={lang} value={lang}>
-                      {name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <ValidationInput
-                  fullWidth
-                  size="small"
-                  label={i18n("ai_chunk_length")}
-                  type="number"
-                  name="chunkLength"
-                  value={chunkLength}
-                  onChange={handleChange}
-                  min={200}
-                  max={20000}
-                />
-              </Grid>
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <ValidationInput
-                  fullWidth
-                  size="small"
-                  label={i18n("long_sentence_threshold")}
-                  type="number"
-                  name="longSentenceThreshold"
-                  value={longSentenceThreshold}
-                  onChange={handleChange}
-                  min={20}
-                  max={500}
-                />
-              </Grid>
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <ValidationInput
-                  fullWidth
-                  size="small"
-                  label={i18n("pre_trans_seconds")}
-                  type="number"
-                  name="preTrans"
-                  value={preTrans}
-                  onChange={handleChange}
-                  min={10}
-                  max={36000}
-                />
-              </Grid>
-              <Grid item xs={12} sm={12} md={6} lg={6}>
-                <ValidationInput
-                  fullWidth
-                  size="small"
-                  label={i18n("throttle_trans_interval")}
-                  type="number"
-                  name="throttleTrans"
-                  value={throttleTrans}
-                  onChange={handleChange}
-                  min={1}
-                  max={3600}
-                />
-              </Grid>
-            </Grid>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                name="aiContextSlug"
+                value={safeAiContextSlug}
+                label={i18n("ai_enhanced_context")}
+                onChange={handleChange}
+              >
+                <MenuItem value={"-"}>{i18n("disable")}</MenuItem>
+                {aiEnabledApis.map((api) => (
+                  <MenuItem key={api.apiSlug} value={api.apiSlug}>
+                    {getApiDisplayName(api)}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                fullWidth
+                select
+                size="small"
+                name="toLang"
+                value={safeToLang}
+                label={i18n("to_lang")}
+                onChange={handleChange}
+              >
+                {OPT_LANGS_TO.map(([lang, name]) => (
+                  <MenuItem key={lang} value={lang}>
+                    {formatLanguageOptionName(name)}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <ValidationInput
+                fullWidth
+                size="small"
+                label={i18n("ai_chunk_length")}
+                type="number"
+                name="chunkLength"
+                value={chunkLength}
+                onChange={handleChange}
+                min={200}
+                max={20000}
+              />
+              <ValidationInput
+                fullWidth
+                size="small"
+                label={i18n("long_sentence_threshold")}
+                type="number"
+                name="longSentenceThreshold"
+                value={longSentenceThreshold}
+                onChange={handleChange}
+                min={20}
+                max={500}
+              />
+              <ValidationInput
+                fullWidth
+                size="small"
+                label={i18n("pre_trans_seconds")}
+                type="number"
+                name="preTrans"
+                value={preTrans}
+                onChange={handleChange}
+                min={10}
+                max={36000}
+              />
+              <ValidationInput
+                fullWidth
+                size="small"
+                label={i18n("throttle_trans_interval")}
+                type="number"
+                name="throttleTrans"
+                value={throttleTrans}
+                onChange={handleChange}
+                min={1}
+                max={3600}
+              />
+            </div>
           </Stack>
         </SettingsAdvanced>
 
@@ -937,45 +923,39 @@ export default function SubtitleSetting() {
             </Box>
 
             <SettingsAdvanced label={i18n("advanced_css")}>
-              <Grid container spacing={2} sx={{ pt: 1 }}>
-                <Grid item xs={12} sm={4}>
-                  <CodeField
-                    size="small"
-                    label={i18n("origin_styles")}
-                    name="originStyle"
-                    value={localOriginStyle}
-                    onChange={handleChange}
-                    maxRows={10}
-                    fullWidth
-                  />
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <CodeField
-                    size="small"
-                    label={i18n("translation_styles")}
-                    name="translationStyle"
-                    value={localTransStyle}
-                    onChange={handleChange}
-                    maxRows={10}
-                    fullWidth
-                  />
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <CodeField
-                    size="small"
-                    label={i18n("background_styles")}
-                    name="windowStyle"
-                    value={localWindowStyle}
-                    onChange={handleChange}
-                    maxRows={10}
-                    fullWidth
-                  />
-                </Grid>
-              </Grid>
+              <Box className="kt-form-grid kt-form-grid--3" sx={{ pt: 1 }}>
+                <CodeField
+                  size="small"
+                  label={i18n("origin_styles")}
+                  name="originStyle"
+                  value={localOriginStyle}
+                  onChange={handleChange}
+                  maxRows={10}
+                  fullWidth
+                />
+                <CodeField
+                  size="small"
+                  label={i18n("translation_styles")}
+                  name="translationStyle"
+                  value={localTransStyle}
+                  onChange={handleChange}
+                  maxRows={10}
+                  fullWidth
+                />
+                <CodeField
+                  size="small"
+                  label={i18n("background_styles")}
+                  name="windowStyle"
+                  value={localWindowStyle}
+                  onChange={handleChange}
+                  maxRows={10}
+                  fullWidth
+                />
+              </Box>
             </SettingsAdvanced>
           </Box>
         </SettingsSection>
-      </Stack>
+      </Box>
     </Box>
   );
 }

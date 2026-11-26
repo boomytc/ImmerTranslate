@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { kissLog } from "../libs/log";
 
 /**
  * 立即执行异步任务的 Hook
@@ -28,11 +29,12 @@ export const useAsyncNow = (fn, arg) => {
         const data = await fn(arg);
         if (active) setState({ data, loading: false, error: null });
       } catch (err) {
+        kissLog("async fetch error", err);
         if (active) {
           setState({
             data: null,
             loading: false,
-            error: err?.message || "An unknown error occurred",
+            error: err || new Error("An unknown error occurred"),
           });
         }
       }

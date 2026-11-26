@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo } from "react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { CssBaseline, GlobalStyles } from "@mui/material";
 import { useDarkMode } from "./ColorMode";
+import { getDocumentLang } from "./I18n";
+import { useSetting } from "./Setting";
 import { THEME_DARK, THEME_LIGHT } from "../config";
 import {
   createM3CssVariables,
@@ -67,6 +69,10 @@ export default function M3Theme({
   isolateRem = false,
 }) {
   const { darkMode } = useDarkMode();
+  const {
+    setting: { uiLang },
+  } = useSetting();
+  const resolvedLang = getDocumentLang(uiLang);
   const systemPrefersDark = useSystemDarkPreference();
 
   const previewMode =
@@ -507,12 +513,13 @@ export default function M3Theme({
             root: {
               minHeight: 34,
               borderRadius: M3_RADIUS_CONTROL,
-              borderColor: color.outlineVariant,
+              borderColor: color.outline,
               color: color.onSurfaceVariant,
               fontSize: bodySize,
               fontWeight: 500,
               transition: stateMotion,
               "&:hover": {
+                borderColor: color.onSurface,
                 backgroundColor: color.surfaceLow,
                 color: color.onSurface,
               },
@@ -669,6 +676,7 @@ export default function M3Theme({
       <GlobalStyles styles={styles} />
       <div
         className="kt-m3-root"
+        lang={resolvedLang}
         data-theme={resolvedMode}
         data-isolate-rem={isolateRem ? "true" : undefined}
         style={{

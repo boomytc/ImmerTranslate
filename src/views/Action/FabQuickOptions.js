@@ -16,6 +16,7 @@ import { useAllTextStyles } from "../../hooks/CustomStyles";
 import { getApiDisplayName } from "../../hooks/Api";
 import ApiKeyEmptyState from "../../components/ApiKeyEmptyState";
 import { configuredByokApis, isMissingRequiredApiKey } from "../../libs/apiKey";
+import { formatLanguageOptionName } from "../../libs/language";
 import { kissLog } from "../../libs/log";
 import { fetchModelCatalog } from "../../libs/modelList";
 import {
@@ -432,7 +433,11 @@ export default function FabQuickOptions({
             >
               {!toLang && <option value="">{i18n("to_lang")}</option>}
               {toLangOptions.map(([code, name]) => (
-                <option key={code} value={code} title={name}>
+                <option
+                  key={code}
+                  value={code}
+                  title={formatLanguageOptionName(name)}
+                >
                   {String(name || code).split(" - ")[0]}
                 </option>
               ))}

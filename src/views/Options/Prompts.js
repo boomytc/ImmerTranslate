@@ -185,9 +185,9 @@ function PromptListItem({ prompt, selected, isPreset, onSelect }) {
         onClick={onSelect}
       >
         {isPreset ? (
-          <LockIcon fontSize="small" color="action" />
+          <LockIcon fontSize="small" className="kt-master-row__icon" />
         ) : (
-          <TextSnippetIcon fontSize="small" color="action" />
+          <TextSnippetIcon fontSize="small" className="kt-master-row__icon" />
         )}
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <span className="kt-master-row__title">
@@ -753,7 +753,7 @@ export default function Prompts() {
                 onClick={() => void handleAddPromptFromTemplate(template)}
                 sx={{ gap: 1 }}
               >
-                <LockIcon fontSize="small" color="action" />
+                <LockIcon fontSize="small" sx={{ color: "var(--kt-onv)" }} />
                 <Box component="span" sx={{ flex: 1 }}>
                   {getPromptDisplayName(template, i18n)}
                 </Box>
