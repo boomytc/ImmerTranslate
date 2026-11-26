@@ -386,7 +386,7 @@ export function Editor({ session }) {
                     minHeight: 36,
                     px: 1.25,
                     py: 0.5,
-                    border: "1px solid var(--kt-linev)",
+                    border: "1px solid var(--kt-line)",
                     borderRadius: "var(--kt-radius-control, 10px)",
                     bgcolor: "var(--kt-sf0)",
                     color: "var(--kt-on)",
@@ -399,7 +399,7 @@ export function Editor({ session }) {
                     "@media (hover: hover)": {
                       "&:hover": {
                         bgcolor: "var(--kt-sf1)",
-                        borderColor: "var(--kt-line)",
+                        borderColor: "var(--kt-on)",
                       },
                     },
                     "&.Mui-disabled": { borderColor: "var(--kt-linev)" },

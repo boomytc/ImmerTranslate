@@ -40,21 +40,14 @@ import Zdic from "./Zdic";
 import { isValidWord, isSingleChineseChar } from "../../libs/utils";
 import { kissLog } from "../../libs/log";
 import { tryDetectLang } from "../../libs/detect";
-import { isSameTranslationLanguage } from "../../libs/language";
+import {
+  formatLanguageOptionName,
+  isSameTranslationLanguage,
+} from "../../libs/language";
 import { createMenuKeyDownHandler } from "../../libs/menuFocus";
 import { isShadowHostMoving } from "../../libs/shadowHost";
 
-export const formatLanguageOptionName = (name) => {
-  const parts = String(name || "")
-    .split(" - ")
-    .map((part) => part.trim());
-
-  if (parts.length === 2 && parts[0].toLowerCase() === parts[1].toLowerCase()) {
-    return parts[0];
-  }
-
-  return parts.join(" - ");
-};
+export { formatLanguageOptionName };
 
 const getPrimaryLanguageName = (name) => {
   const formatted = formatLanguageOptionName(name);
@@ -807,20 +800,21 @@ export default function TranForm({
 
       {/* 2. Show the default and AI dictionaries according to availability. */}
       {(defaultDictAvailable || aiDictAvailable) && (
-        <Box>
+        <Box className="kt-translation-dict">
           {aiDictAvailable ? (
             <>
-              <Tabs
-                value={defaultDictAvailable ? dictTab : "ai"}
-                onChange={(_, value) => {
-                  hasUserChangedDictTabRef.current = true;
-                  setDictTab(value);
-                }}
-                variant="scrollable"
-                aria-label={i18n("dictionary")}
-                sx={{ minHeight: 36, mb: 1 }}
-              >
-                {defaultDictAvailable && (
+              {defaultDictAvailable ? (
+                <Tabs
+                  className="kt-translation-dict__tabs"
+                  value={dictTab}
+                  onChange={(_, value) => {
+                    hasUserChangedDictTabRef.current = true;
+                    setDictTab(value);
+                  }}
+                  variant="scrollable"
+                  aria-label={i18n("dictionary")}
+                  sx={{ minHeight: 36, mb: 1 }}
+                >
                   <Tab
                     id={defaultDictionaryTabId}
                     aria-controls={defaultDictionaryPanelId}
@@ -828,15 +822,19 @@ export default function TranForm({
                     label={i18n("default_dict")}
                     sx={{ minHeight: 30, py: 0.5 }}
                   />
-                )}
-                <Tab
-                  id={aiDictionaryTabId}
-                  aria-controls={aiDictionaryPanelId}
-                  value="ai"
-                  label={i18n("ai_dict")}
-                  sx={{ minHeight: 30, py: 0.5 }}
-                />
-              </Tabs>
+                  <Tab
+                    id={aiDictionaryTabId}
+                    aria-controls={aiDictionaryPanelId}
+                    value="ai"
+                    label={i18n("ai_dict")}
+                    sx={{ minHeight: 30, py: 0.5 }}
+                  />
+                </Tabs>
+              ) : (
+                <div className="kt-translation-dict__heading">
+                  {i18n("ai_dict")}
+                </div>
+              )}
               {defaultDictAvailable && dictTab === "default" && (
                 <Box
                   id={defaultDictionaryPanelId}
@@ -852,8 +850,10 @@ export default function TranForm({
               {(!defaultDictAvailable || dictTab === "ai") && (
                 <Box
                   id={aiDictionaryPanelId}
-                  role="tabpanel"
-                  aria-labelledby={aiDictionaryTabId}
+                  role={defaultDictAvailable ? "tabpanel" : undefined}
+                  aria-labelledby={
+                    defaultDictAvailable ? aiDictionaryTabId : undefined
+                  }
                 >
                   <AiDictCont
                     text={text}

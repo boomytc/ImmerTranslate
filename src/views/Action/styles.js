@@ -15,8 +15,8 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
 }
 
 .kt-content-fab-menu {
-  min-width: 272px;
-  max-width: min(336px, calc(100vw - 24px));
+  min-width: 296px;
+  max-width: min(344px, calc(100vw - 24px));
   max-height: min(520px, calc(100vh - 24px));
   box-sizing: border-box;
   overflow-x: hidden;
@@ -134,11 +134,14 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
 
 .kt-content-fab-menu__row {
   display: grid;
-  grid-template-columns: minmax(76px, auto) minmax(136px, 1fr);
+  grid-template-columns: 122px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   min-height: 32px;
   box-sizing: border-box;
+}
+:lang(zh) .kt-content-fab-menu__row {
+  grid-template-columns: 64px minmax(0, 1fr);
 }
 .kt-content-fab-menu__row--stacked {
   display: flex;
@@ -179,7 +182,7 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   height: 32px;
   line-height: 30px;
   padding: 0 28px 0 10px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   border-radius: var(--kt-radius-control, 10px);
   background-color: var(--kt-sf0);
   color: var(--kt-on);

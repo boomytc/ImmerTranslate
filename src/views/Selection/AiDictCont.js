@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { apiDict } from "../../apis";
 import { useI18n } from "../../hooks/I18n";
+import { kissLog } from "../../libs/log";
+import { selectionTranslateFailureKey } from "../../libs/pageTranslateError";
 import { BrowserTtsBtn } from "./AudioBtn";
 import CopyBtn from "./CopyBtn";
 
@@ -43,14 +45,17 @@ export default function AiDictCont({
   const i18n = useI18n();
   const [markdown, setMarkdown] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState(null);
   const apiSettingKey = JSON.stringify(apiSetting || {});
+  const errorText = failure
+    ? i18n(selectionTranslateFailureKey(failure, apiSetting))
+    : "";
 
   useEffect(() => {
     if (!text?.trim() || !apiSetting?.apiSlug) {
       setMarkdown("");
       setLoading(false);
-      setError("");
+      setFailure(null);
       return;
     }
 
@@ -73,7 +78,7 @@ export default function AiDictCont({
       try {
         setLoading(true);
         setMarkdown("");
-        setError("");
+        setFailure(null);
 
         // Identical component instances share an in-flight request to avoid duplicate API calls.
         let pending = pendingRequests.get(requestKey);
@@ -114,7 +119,8 @@ export default function AiDictCont({
         }
 
         if (active) {
-          setError(err.message);
+          kissLog("ai dictionary error: ", err);
+          setFailure(err);
         }
       } finally {
         if (active) {
@@ -135,8 +141,8 @@ export default function AiDictCont({
     };
   }, [text, fromLang, toLang, apiSettingKey, context]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (error) {
-    return <Alert severity="error">{error}</Alert>;
+  if (errorText) {
+    return <Alert severity="error">{errorText}</Alert>;
   }
 
   if (loading && !markdown) {
@@ -204,11 +210,13 @@ export default function AiDictCont({
       >
         {loading && (
           <span
-            className="kt-ai-pulse-dot"
+            className="kt-translation-result__streaming"
             role="status"
-            aria-label={i18n("ai_streaming_status")}
-            style={{ marginInlineEnd: 6 }}
-          />
+            style={{ marginInlineEnd: 4 }}
+          >
+            <span className="kt-ai-pulse-dot" aria-hidden="true" />
+            {i18n("ai_streaming_status")}
+          </span>
         )}
         <BrowserTtsBtn
           text={text}

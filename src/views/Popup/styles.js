@@ -52,6 +52,14 @@ export const POPUP_STYLES = String.raw`
   flex-direction: column;
   min-height: 160px;
 }
+.kt-popup-shell--window .kt-translation-result--error {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+.kt-popup-shell--window .kt-tranbox-content:has(.kt-translation-dict) .kt-translation-result {
+  flex: 0 0 auto;
+  min-height: 76px;
+}
 .kt-popup-shell--window .kt-translation-result__text {
   flex: 1;
   overflow-y: auto;

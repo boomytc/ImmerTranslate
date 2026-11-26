@@ -203,11 +203,19 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   flex: 1 0 auto;
   min-width: 0;
 }
-.kt-translation-panel:not(.kt-translation-panel--embedded) .kt-translation-result {
+.kt-translation-panel:not(.kt-translation-panel--embedded) .kt-translation-result:not(.kt-translation-result--error) {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   min-height: 96px;
+}
+.kt-translation-panel:not(.kt-translation-panel--embedded) .kt-tranbox-content:has(.kt-translation-dict) .kt-translation-result {
+  flex: 0 0 auto;
+  min-height: 76px;
+}
+.kt-translation-result--error {
+  flex: 0 0 auto;
+  min-height: 0;
 }
 .kt-translation-source textarea:not([aria-hidden="true"]) {
   min-height: 52px;
@@ -418,6 +426,21 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   display: flex;
   flex-direction: column;
   align-items: stretch;
+}
+.kt-translation-dict {
+  padding-top: 10px;
+  border-top: 1px solid var(--kt-linev);
+}
+.kt-translation-dict__tabs.MuiTabs-root {
+  width: fit-content;
+  max-width: 100%;
+}
+.kt-translation-dict__heading {
+  margin: 0 0 8px;
+  color: var(--kt-onv);
+  font-size: var(--kt-text-sm, 13px);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 /* Dictionary and suggestion panes locked to 15 / 14 / 13px. */
