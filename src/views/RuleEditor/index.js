@@ -111,6 +111,8 @@ const rowActionSx = {
 
 const countMetaSx = (selected, invalid = false) => ({
   flex: "none",
+  minWidth: 24,
+  textAlign: "right",
   fontVariantNumeric: "tabular-nums",
   fontSize: "var(--kt-text-sm, 13px)",
   fontWeight: 600,
@@ -262,7 +264,6 @@ export function Editor({ session }) {
     y: viewport.y + 24,
   };
   const mainWidth = Math.min(MAIN_WIDTH, viewport.w - 24);
-  const compactFooter = mainWidth < 400;
   const inspectorWidth = Math.min(380, viewport.w - 24);
   const mainX = limitNumber(
     position.x,
@@ -370,92 +371,96 @@ export function Editor({ session }) {
         }
         footer={
           <Stack spacing={1}>
-            <Stack
-              direction={compactFooter ? "column" : "row"}
-              gap={1}
-              alignItems="stretch"
-            >
-              {rule && (
-                <Stack
-                  component="section"
-                  aria-label={t("pagePreview")}
-                  direction="row"
-                  spacing={0.5}
-                  sx={{
+            {rule && (
+              <Stack
+                component="section"
+                aria-label={t("pagePreview")}
+                direction="row"
+                spacing={1}
+                sx={{
+                  width: "100%",
+                  minWidth: 0,
+                  "& .MuiToggleButton-root": {
                     flex: 1,
                     minWidth: 0,
-                    p: 0.375,
+                    minHeight: 36,
+                    px: 1.25,
+                    py: 0.5,
+                    border: "1px solid var(--kt-linev)",
                     borderRadius: "var(--kt-radius-control, 10px)",
-                    bgcolor: "var(--kt-sf2)",
-                    "& .MuiToggleButton-root": {
-                      flex: 1,
-                      minWidth: 0,
-                      minHeight: 34,
-                      px: 1,
-                      py: 0.5,
-                      border: 0,
-                      borderRadius: "8px",
-                      fontSize: "var(--kt-text-sm, 13px)",
-                      lineHeight: 1.35,
-                      "&:first-of-type": { flex: 1.35 },
-                      "&.Mui-disabled": { border: 0 },
-                      "&.Mui-selected": {
-                        bgcolor: "var(--kt-pric)",
-                        color: "var(--kt-onpric)",
-                        fontWeight: 600,
-                      },
-                      "&.Mui-selected:hover": {
-                        bgcolor: "var(--kt-pric)",
+                    bgcolor: "var(--kt-sf0)",
+                    color: "var(--kt-on)",
+                    fontSize: "var(--kt-text-sm, 13px)",
+                    fontWeight: 500,
+                    lineHeight: 1.3,
+                    whiteSpace: "nowrap",
+                    textTransform: "none",
+                    "&:first-of-type": { flex: 1.25 },
+                    "@media (hover: hover)": {
+                      "&:hover": {
+                        bgcolor: "var(--kt-sf1)",
+                        borderColor: "var(--kt-line)",
                       },
                     },
-                  }}
-                >
-                  <ToggleButton
-                    value="scope"
-                    size="small"
-                    color="primary"
-                    selected={!!state.whole}
-                    disabled={busy}
-                    title={t("pagePreviewHelp")}
-                    onClick={() => session.showWhole()}
-                  >
-                    {t("whole")}
-                  </ToggleButton>
-                  <ToggleButton
-                    value="translation"
-                    size="small"
-                    color="primary"
-                    selected={!!state.translated}
-                    disabled={busy}
-                    onClick={() => session.showTranslation(!state.translated)}
-                  >
-                    {t(state.translated ? "original" : "translation")}
-                  </ToggleButton>
-                </Stack>
-              )}
-              <LoadingButton
-                variant="contained"
-                fullWidth={compactFooter || !rule}
-                loading={state.saving}
-                loadingPosition="start"
-                loadingIndicator={
-                  <CircularProgress
-                    size={16}
-                    color="inherit"
-                    aria-label={t("saving")}
-                  />
-                }
-                disabled={busy || !state.canSave}
-                aria-label={t("save")}
-                aria-busy={state.saving}
-                title={state.dirty ? t("unsaved") : undefined}
-                onClick={() => session.save()}
-                startIcon={<SaveRoundedIcon />}
-                sx={{ flexShrink: 0, minHeight: 40 }}
+                    "&.Mui-disabled": { borderColor: "var(--kt-linev)" },
+                    "&.Mui-selected": {
+                      bgcolor: "var(--kt-pric)",
+                      borderColor: "var(--kt-pri)",
+                      color: "var(--kt-onpric)",
+                      fontWeight: 600,
+                    },
+                    "&.Mui-selected:hover": {
+                      bgcolor: "var(--kt-pric)",
+                      borderColor: "var(--kt-pri)",
+                    },
+                  },
+                }}
               >
-                {t("save")}
-              </LoadingButton>
-            </Stack>
+                <ToggleButton
+                  value="scope"
+                  size="small"
+                  color="primary"
+                  selected={!!state.whole}
+                  disabled={busy}
+                  title={t("pagePreviewHelp")}
+                  onClick={() => session.showWhole()}
+                >
+                  {t("whole")}
+                </ToggleButton>
+                <ToggleButton
+                  value="translation"
+                  size="small"
+                  color="primary"
+                  selected={!!state.translated}
+                  disabled={busy}
+                  onClick={() => session.showTranslation(!state.translated)}
+                >
+                  {t(state.translated ? "original" : "translation")}
+                </ToggleButton>
+              </Stack>
+            )}
+            <LoadingButton
+              variant="contained"
+              fullWidth
+              loading={state.saving}
+              loadingPosition="start"
+              loadingIndicator={
+                <CircularProgress
+                  size={16}
+                  color="inherit"
+                  aria-label={t("saving")}
+                />
+              }
+              disabled={busy || !state.canSave}
+              aria-label={t("save")}
+              aria-busy={state.saving}
+              title={state.dirty ? t("unsaved") : undefined}
+              onClick={() => session.save()}
+              startIcon={<SaveRoundedIcon />}
+              sx={{ minHeight: 38 }}
+            >
+              {t("save")}
+            </LoadingButton>
             {state.error && (
               <Alert
                 severity="error"
@@ -668,11 +673,14 @@ export function Editor({ session }) {
                 )}
                 <Box
                   sx={{
-                    maxHeight: 280,
+                    maxHeight: 268,
                     minHeight: 80,
                     flexShrink: 1,
                     overflowY: "auto",
                     overscrollBehavior: "contain",
+                    border: "1px solid var(--kt-linev)",
+                    borderRadius: "var(--kt-radius-control, 10px)",
+                    bgcolor: "var(--kt-sf0)",
                     scrollbarWidth: "auto",
                     scrollbarColor: "var(--kt-scrollbar-thumb) transparent",
                   }}
@@ -684,8 +692,6 @@ export function Editor({ session }) {
                       spacing={0.75}
                       sx={{
                         p: 2.5,
-                        borderTop: "1px solid var(--kt-linev)",
-                        borderBottom: "1px solid var(--kt-linev)",
                         color: "var(--kt-onv)",
                       }}
                     >
@@ -693,7 +699,10 @@ export function Editor({ session }) {
                       <Typography variant="caption">{t("empty")}</Typography>
                     </Stack>
                   ) : (
-                    <Box component="ul" sx={flatListSx}>
+                    <Box
+                      component="ul"
+                      sx={{ ...flatListSx, borderTop: 0, borderBottom: 0 }}
+                    >
                       {state.entries.map((entry) => {
                         const selected = state.editing === entry.selector;
                         return (
@@ -712,42 +721,41 @@ export function Editor({ session }) {
                               sx={{
                                 ...rowActionSx,
                                 flex: 1,
+                                py: 0.75,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 1.25,
                               }}
                             >
-                              <Stack
-                                direction="row"
-                                alignItems="start"
-                                justifyContent="space-between"
-                                gap={1}
-                              >
+                              <Box sx={{ minWidth: 0, flex: 1 }}>
                                 <Typography
                                   component="code"
                                   sx={{
                                     ...codeStyle,
-                                    flex: 1,
-                                    minWidth: 0,
+                                    display: "block",
                                   }}
                                 >
                                   {entry.selector}
                                 </Typography>
                                 <Typography
-                                  component="span"
-                                  sx={countMetaSx(selected, entry.invalid)}
+                                  variant="caption"
+                                  component="div"
+                                  sx={{
+                                    mt: 0.25,
+                                    color: selected
+                                      ? "var(--kt-onpric)"
+                                      : "var(--kt-onv)",
+                                  }}
                                 >
-                                  {entry.invalid ? "!" : entry.count}
+                                  {t(entry.source)}
                                 </Typography>
-                              </Stack>
+                              </Box>
                               <Typography
-                                variant="caption"
-                                component="div"
-                                sx={{
-                                  mt: 0.5,
-                                  color: selected
-                                    ? "var(--kt-onpric)"
-                                    : "var(--kt-onv)",
-                                }}
+                                component="span"
+                                sx={countMetaSx(selected, entry.invalid)}
                               >
-                                {t(entry.source)}
+                                {entry.invalid ? "!" : entry.count}
                               </Typography>
                             </ButtonBase>
                             <IconButton

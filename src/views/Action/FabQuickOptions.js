@@ -432,8 +432,8 @@ export default function FabQuickOptions({
             >
               {!toLang && <option value="">{i18n("to_lang")}</option>}
               {toLangOptions.map(([code, name]) => (
-                <option key={code} value={code}>
-                  {name}
+                <option key={code} value={code} title={name}>
+                  {String(name || code).split(" - ")[0]}
                 </option>
               ))}
             </select>

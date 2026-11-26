@@ -51,9 +51,9 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   min-height: 36px;
   gap: 8px;
   padding: 6px 10px;
-  border: 1px solid var(--kt-linev);
+  border: 1px solid transparent;
   border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf0);
+  background: transparent;
   color: var(--kt-on);
   font-size: var(--kt-text-body, 14px);
   font-weight: 500;
@@ -65,6 +65,9 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
 .kt-content-fab-menu__item--hero.MuiMenuItem-root,
 .kt-content-fab-menu__item.MuiMenuItem-root:first-child {
   min-height: 40px;
+  background: var(--kt-seg-active, var(--kt-sf1));
+  border-color: var(--kt-seg-active-border, var(--kt-linev));
+  box-shadow: var(--kt-seg-active-shadow, none);
   font-weight: 600;
 }
 .kt-content-fab-menu__item .MuiListItemText-root {
@@ -83,8 +86,11 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
 @media (hover: hover) {
   .kt-content-fab-menu__item.MuiMenuItem-root:hover {
     background: var(--kt-sf1);
-    border-color: var(--kt-line);
     color: var(--kt-on);
+  }
+  .kt-content-fab-menu__item--hero.MuiMenuItem-root:hover {
+    background: var(--kt-sf2);
+    border-color: var(--kt-line);
   }
   .kt-content-fab-menu__item.MuiMenuItem-root[aria-checked="true"]:hover {
     background: var(--kt-pric);
@@ -173,7 +179,7 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   height: 32px;
   line-height: 30px;
   padding: 0 28px 0 10px;
-  border: 1px solid var(--kt-line);
+  border: 1px solid var(--kt-linev);
   border-radius: var(--kt-radius-control, 10px);
   background-color: var(--kt-sf0);
   color: var(--kt-on);
@@ -238,7 +244,7 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   gap: 2px;
   padding: 3px;
   border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf2);
+  background: var(--kt-seg-track, var(--kt-sf2));
 }
 .kt-fab-segmented__item {
   min-width: 0;
@@ -261,19 +267,19 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
 }
 @media (hover: hover) {
   .kt-fab-segmented__item:hover {
-    background: var(--kt-sf1);
+    background: color-mix(in oklab, var(--kt-on) 5%, transparent);
     color: var(--kt-on);
   }
 }
 .kt-fab-segmented__item--active {
-  background: var(--kt-sf0);
+  background: var(--kt-seg-active, var(--kt-sf0));
   color: var(--kt-on);
   font-weight: 600;
-  box-shadow: var(--kt-shadow-card);
+  box-shadow: 0 0 0 1px var(--kt-seg-active-border, transparent), var(--kt-seg-active-shadow, var(--kt-shadow-card));
 }
 @media (hover: hover) {
   .kt-fab-segmented__item--active:hover {
-    background: var(--kt-sf0);
+    background: var(--kt-seg-active, var(--kt-sf0));
   }
 }
 @media (forced-colors: active) {

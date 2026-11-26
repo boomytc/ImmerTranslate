@@ -1277,6 +1277,7 @@ export default function PopupCont({
                   <ApiProviderIcon
                     apiType={service.type}
                     className="kt-service-logo"
+                    lightSurface
                   />
                   <span className="kt-popup-service__name">{service.name}</span>
                 </button>
@@ -1328,6 +1329,9 @@ export default function PopupCont({
 
       {(domainOptions.length > 0 || pageBlocked) && (
         <div className="kt-popup-site">
+          <div className="kt-popup-section-label">
+            {i18n("popup_current_site")}
+          </div>
           {domainOptions.length > 0 && (
             <>
               <div className="kt-popup-site__top">
@@ -1439,28 +1443,33 @@ export default function PopupCont({
       <div className="kt-popup-quick-toggles">
         <div className="kt-popup-quick-toggles__head">
           <div className="kt-popup-section-label">{i18n("quick_toggles")}</div>
-          {canTranslatePage && domainOptions.length > 0 && (
-            <Button
-              variant="text"
-              size="small"
-              className="kt-popup-quick-toggles__site-btn"
-              disabled={fabLoading || !fabPageReady}
-              onClick={() => void handleToggleSiteFab()}
-            >
-              {i18n(
-                isCurrentSiteFabVisible
-                  ? "hide_fab_on_site"
-                  : "show_fab_on_site"
-              )}
-            </Button>
-          )}
         </div>
         <div className="kt-popup-quick-toggles__list">
-          <label className="kt-popup-toggle-row">
-            <span className="kt-popup-toggle-row__label">
-              {i18n("fab_global_switch")}
+          <div className="kt-popup-toggle-row">
+            <span className="kt-popup-toggle-row__label-wrap">
+              <label
+                htmlFor="kt-popup-fab-global-switch"
+                className="kt-popup-toggle-row__label"
+              >
+                {i18n("fab_global_switch")}
+              </label>
+              {canTranslatePage && domainOptions.length > 0 && (
+                <button
+                  type="button"
+                  className="kt-popup-toggle-row__inline-action"
+                  disabled={fabLoading || !fabPageReady}
+                  onClick={() => void handleToggleSiteFab()}
+                >
+                  {i18n(
+                    isCurrentSiteFabVisible
+                      ? "hide_fab_on_site"
+                      : "show_fab_on_site"
+                  )}
+                </button>
+              )}
             </span>
             <Switch
+              id="kt-popup-fab-global-switch"
               size="small"
               checked={!fabLoading && !fabData?.isHide}
               disabled={fabLoading || !fabPageReady}
@@ -1469,7 +1478,7 @@ export default function PopupCont({
               }
               inputProps={{ "aria-label": i18n("fab_global_switch") }}
             />
-          </label>
+          </div>
           <label className="kt-popup-toggle-row">
             <span className="kt-popup-toggle-row__label">
               {i18n("selection_translate")}
@@ -1600,22 +1609,25 @@ export default function PopupCont({
           {
             key: "page",
             keys: shortcutMap.page,
+            shortLabel: i18n("popup_shortcut_page_short"),
             label: i18n("toggle_translate_shortcut"),
           },
           {
             key: "selection",
             keys: shortcutMap.selection,
+            shortLabel: i18n("popup_shortcut_selection_short"),
             label: i18n("trigger_tranbox_shortcut"),
           },
         ]
           .filter(({ keys }) => keys.length > 0)
-          .map(({ key, keys, label }) => (
+          .map(({ key, keys, shortLabel, label }) => (
             <span
               className="kt-popup-footer__keys"
               key={key}
               title={`${label}: ${keys.join("+")}`}
               aria-label={`${label}: ${keys.join("+")}`}
             >
+              <span className="kt-popup-footer__key-label">{shortLabel}</span>
               {keys.map((k) => (
                 <kbd key={k}>{k}</kbd>
               ))}

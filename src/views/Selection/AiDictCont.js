@@ -1,6 +1,5 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -141,7 +140,17 @@ export default function AiDictCont({
   }
 
   if (loading && !markdown) {
-    return <CircularProgress size={16} />;
+    return (
+      <div
+        className="kt-shimmer-lines"
+        role="status"
+        aria-label={i18n("popup_translating")}
+      >
+        <span className="kt-shimmer-line kt-shimmer-line--lg" />
+        <span className="kt-shimmer-line kt-shimmer-line--md" />
+        <span className="kt-shimmer-line kt-shimmer-line--sm" />
+      </div>
+    );
   }
 
   if (!markdown) {
@@ -194,7 +203,12 @@ export default function AiDictCont({
         }}
       >
         {loading && (
-          <CircularProgress size={14} sx={{ mr: 0.5, flexShrink: 0 }} />
+          <span
+            className="kt-ai-pulse-dot"
+            role="status"
+            aria-label={i18n("ai_streaming_status")}
+            style={{ marginInlineEnd: 6 }}
+          />
         )}
         <BrowserTtsBtn
           text={text}

@@ -1,8 +1,12 @@
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 import { useRef } from "react";
+import { useI18n } from "../../hooks/I18n";
 
-function splitLanguageName(name) {
+function splitLanguageName(name, key, i18n) {
+  if (key === "auto") {
+    return { primary: i18n("auto_detect"), secondary: "" };
+  }
   const normalized = String(name || "");
   const [primary, ...secondaryParts] = normalized.split(" - ");
   const secondary = secondaryParts.join(" - ").trim();
@@ -21,6 +25,7 @@ export default function CompactLanguageSelect({
   options = [],
   onChange,
 }) {
+  const i18n = useI18n();
   const selectRef = useRef(null);
   const normalizedValue = value ?? "";
   const safeOptions =
@@ -40,7 +45,11 @@ export default function CompactLanguageSelect({
         const selectedName =
           safeOptions.find(([key]) => key === selectedValue)?.[1] ??
           selectedValue;
-        const { primary, secondary } = splitLanguageName(selectedName);
+        const { primary, secondary } = splitLanguageName(
+          selectedName,
+          selectedValue,
+          i18n
+        );
         const displayName = secondary ? `${primary} - ${secondary}` : primary;
         return (
           <span className="kt-popup-language-value" title={displayName}>
@@ -63,7 +72,7 @@ export default function CompactLanguageSelect({
       onChange={onChange}
     >
       {safeOptions.map(([key, name]) => {
-        const { primary, secondary } = splitLanguageName(name);
+        const { primary, secondary } = splitLanguageName(name, key, i18n);
         return (
           <MenuItem key={key} value={key}>
             {secondary ? `${primary} - ${secondary}` : primary}

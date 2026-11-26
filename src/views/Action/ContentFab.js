@@ -113,6 +113,7 @@ export function ContentFabContent({
   const anchorRef = useRef(null);
   const menuRef = useRef(null);
   const popperRef = useRef(null);
+  const openedByKeyboardRef = useRef(false);
   const undoTimerRef = useRef(null);
   const suppressDragClickRef = useRef(false);
   const suppressDragClickTimerRef = useRef(null);
@@ -438,6 +439,7 @@ export function ContentFabContent({
         runAction(MSG_TRANS_TOGGLE);
         return;
       }
+      openedByKeyboardRef.current = event?.detail === 0;
       setOpen((current) => !current);
     },
     [clearDragClickSuppression, opensMenu, runAction]
@@ -455,14 +457,18 @@ export function ContentFabContent({
   );
 
   // Close the menu when keyboard focus leaves both the panel and the FAB anchor.
+  // Check the persistent `.kt-fab-draggable` host because MenuList's layout-effect
+  // autofocus can blur the button before Popper's child Paper attaches `menuRef`.
   const handlePanelBlur = useCallback(
     (event) => {
       if (!open) return;
       const nextTarget = event.relatedTarget;
+      const draggableHost = anchorRef.current?.closest?.(".kt-fab-draggable");
       if (
         !nextTarget ||
         menuRef.current?.contains(nextTarget) ||
-        anchorRef.current?.contains(nextTarget)
+        anchorRef.current?.contains(nextTarget) ||
+        draggableHost?.contains(nextTarget)
       ) {
         return;
       }
@@ -555,7 +561,7 @@ export function ContentFabContent({
               id="kt-content-fab-menu"
               className="kt-content-fab-menu__list"
               aria-labelledby="kt-content-fab-button"
-              autoFocusItem
+              autoFocusItem={openedByKeyboardRef.current}
               onKeyDownCapture={handleMenuNavigation}
             >
               {items.map(

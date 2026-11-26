@@ -621,6 +621,10 @@ export default function TranForm({
                   inputProps={{ "aria-label": i18n("from_lang") }}
                   MenuProps={selectMenuProps}
                   renderValue={(selected) => {
+                    if (selected === "auto") {
+                      const autoLabel = i18n("auto_detect");
+                      return <span title={autoLabel}>{autoLabel}</span>;
+                    }
                     const entry = OPT_LANGS_FROM.find(
                       ([lang]) => lang === selected
                     );
@@ -639,7 +643,9 @@ export default function TranForm({
                 >
                   {OPT_LANGS_FROM.map(([lang, name]) => (
                     <MenuItem key={lang} value={lang}>
-                      {formatLanguageOptionName(name)}
+                      {lang === "auto"
+                        ? i18n("auto_detect")
+                        : formatLanguageOptionName(name)}
                     </MenuItem>
                   ))}
                 </Select>
@@ -704,14 +710,14 @@ export default function TranForm({
               fullWidth
               multiline
               inputRef={setInputRef}
-              minRows={1}
+              minRows={2}
               maxRows={10}
               inputProps={{
                 className: "kt-resizable-textarea",
                 style: {
                   resize: "vertical",
                   boxSizing: "border-box",
-                  paddingInlineEnd: text && editText.trim() === text ? 64 : 36,
+                  paddingInlineEnd: text && editText.trim() === text ? 68 : 40,
                 },
               }}
               sx={{
@@ -740,10 +746,11 @@ export default function TranForm({
                 endAdornment: (
                   <Stack
                     direction="row"
+                    spacing={0.25}
                     sx={{
                       position: "absolute",
-                      right: 0,
-                      top: 0,
+                      right: 4,
+                      top: 4,
                     }}
                   >
                     {editMode && editText !== text ? (

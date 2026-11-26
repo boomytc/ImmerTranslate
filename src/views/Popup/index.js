@@ -256,7 +256,17 @@ export function Trantab({ isSeparate = false }) {
   );
 
   const separateWindowHeading = isSeparate ? (
-    <h1 className="kt-popup-window-title">{i18n("popup_text_translation")}</h1>
+    <div className="kt-popup-window-header">
+      <h1 className="kt-popup-window-title">
+        {i18n("popup_text_translation")}
+      </h1>
+      <TranslationPanelHeader
+        compact
+        simpleStyle={simpleStyle}
+        setSimpleStyle={setSimpleStyle}
+        simpleStyleDisabled={!text.trim()}
+      />
+    </div>
   ) : null;
 
   if (!setting?.tranboxSetting) {
@@ -300,16 +310,6 @@ export function Trantab({ isSeparate = false }) {
       {separateWindowHeading}
       <TranslationPanelSurface embedded>
         <TranslationPanelContent
-          configActions={
-            isSeparate ? (
-              <TranslationPanelHeader
-                compact
-                simpleStyle={simpleStyle}
-                setSimpleStyle={setSimpleStyle}
-                simpleStyleDisabled={!text.trim()}
-              />
-            ) : null
-          }
           text={text}
           setText={setText}
           apiSlugs={apiSlugs}
@@ -488,7 +488,14 @@ export default function Popup() {
           <div className="kt-popup-empty">
             <span>{i18n("popup_page_unavailable")}</span>
             <div className="kt-popup-empty__actions">
-              <Button variant="text" onClick={handleOpenSetting}>
+              <Button
+                size="small"
+                variant="contained"
+                onClick={() => setActiveTab("text")}
+              >
+                {i18n("popup_use_text_translation")}
+              </Button>
+              <Button size="small" variant="text" onClick={handleOpenSetting}>
                 {i18n("setting")}
               </Button>
             </div>

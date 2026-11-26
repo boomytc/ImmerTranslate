@@ -1,6 +1,5 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiTranslate } from "../../apis";
@@ -325,19 +324,24 @@ export default function TranCont({
         ) : trText ? (
           <Stack direction="row" spacing={1} alignItems="flex-start">
             {loading && (
-              <Box
-                sx={{ width: 14, height: 14, flex: "0 0 auto", mt: "0.35em" }}
-              >
-                <CircularProgress
-                  size={14}
-                  aria-label={i18n("popup_translating")}
-                />
-              </Box>
+              <span
+                className="kt-ai-pulse-dot"
+                role="status"
+                aria-label={i18n("popup_translating")}
+                style={{ marginTop: "0.45em" }}
+              />
             )}
             <div className="kt-translation-result__text">{trText}</div>
           </Stack>
         ) : loading ? (
-          <CircularProgress size={16} aria-label={i18n("popup_translating")} />
+          <div
+            className="kt-shimmer-lines"
+            role="status"
+            aria-label={i18n("popup_translating")}
+          >
+            <span className="kt-shimmer-line kt-shimmer-line--lg" />
+            <span className="kt-shimmer-line kt-shimmer-line--md" />
+          </div>
         ) : null}
       </Box>
     );
@@ -353,7 +357,7 @@ export default function TranCont({
   const hasCopyBtn = Boolean(trText);
   const hasTtsBtn = Boolean(trText?.trim() && canSpeak());
   const hasActions = hasCopyBtn || hasTtsBtn;
-  const showHeaderBar = showServiceLabel || loading;
+  const showHeaderBar = showServiceLabel || (loading && Boolean(trText));
 
   return (
     <Box
@@ -384,11 +388,14 @@ export default function TranCont({
                       {displayName}
                     </span>
                   )}
-                  {loading && (
-                    <CircularProgress
-                      size={14}
-                      aria-label={i18n("popup_translating")}
-                    />
+                  {loading && trText && (
+                    <span
+                      className="kt-translation-result__streaming"
+                      role="status"
+                    >
+                      <span className="kt-ai-pulse-dot" aria-hidden="true" />
+                      {i18n("ai_streaming_status")}
+                    </span>
                   )}
                 </span>
               )}
@@ -423,11 +430,28 @@ export default function TranCont({
             >
               {trText}
             </div>
-          ) : !loading ? (
-            <p className="kt-translation-result__placeholder">
-              {i18n("translated_text")}
-            </p>
-          ) : null}
+          ) : loading ? (
+            <div
+              className="kt-shimmer-lines"
+              role="status"
+              aria-label={i18n("popup_translating")}
+            >
+              <span className="kt-shimmer-line kt-shimmer-line--lg" />
+              <span className="kt-shimmer-line kt-shimmer-line--md" />
+              <span className="kt-shimmer-line kt-shimmer-line--sm" />
+            </div>
+          ) : (
+            <>
+              <p className="kt-translation-result__placeholder">
+                {i18n("translated_text")}
+              </p>
+              {!showServiceLabel && (
+                <p className="kt-translation-result__hint">
+                  {i18n("tranbox_empty_hint")}
+                </p>
+              )}
+            </>
+          )}
         </>
       )}
       {/* Announce completed results without repeating every streaming chunk. */}

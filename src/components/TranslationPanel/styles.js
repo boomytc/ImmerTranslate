@@ -11,6 +11,8 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 }
 .kt-translation-panel__body {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   border-radius: 0 0 var(--kt-radius-panel, 16px) var(--kt-radius-panel, 16px);
   background: transparent;
   overflow-x: hidden;
@@ -188,11 +190,27 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 .kt-tranbox-content {
   container-type: inline-size;
   container-name: kt-translation-content;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   padding: 12px 14px 14px;
   background: transparent;
   color: var(--kt-on);
   font-size: var(--kt-text-body, 14px);
   line-height: 1.5;
+}
+.kt-tranbox-content > .MuiStack-root {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.kt-translation-panel:not(.kt-translation-panel--embedded) .kt-translation-result {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 96px;
+}
+.kt-translation-source textarea:not([aria-hidden="true"]) {
+  min-height: 52px;
 }
 
 /* Flat 36px config toolbar separated from content by a 1px hairline. */
@@ -379,8 +397,24 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   font-size: var(--kt-text-sm, 13px);
   line-height: 1.5;
 }
+.kt-translation-result__hint {
+  margin: 4px 0 0;
+  color: var(--kt-onv);
+  opacity: 0.78;
+  font-size: var(--kt-text-sm, 13px);
+  line-height: 1.45;
+}
+.kt-translation-result__streaming {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kt-pri);
+  font-size: var(--kt-text-sm, 13px);
+  font-weight: 500;
+  line-height: 1.35;
+}
 .kt-translation-result--empty {
-  min-height: 60px;
+  min-height: 84px;
   display: flex;
   flex-direction: column;
   align-items: stretch;

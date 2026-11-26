@@ -119,14 +119,28 @@ export const POPUP_STYLES = String.raw`
   color: var(--kt-onv);
 }
 
-.kt-popup-shell--window .kt-popup-window-title {
+.kt-popup-shell--window .kt-popup-window-header {
   flex: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 6px 16px;
+  border-bottom: 1px solid var(--kt-linev);
+  background: var(--kt-sf0);
+}
+.kt-popup-shell--window .kt-popup-window-title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  padding: 14px 16px 2px;
   color: var(--kt-on);
   font-size: var(--kt-text-heading, 0.9375rem);
   font-weight: 600;
   line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Connected 10px segmented tabs matching Options SettingsSegmented. */
@@ -137,7 +151,7 @@ export const POPUP_STYLES = String.raw`
   min-height: 36px;
   padding: 3px;
   border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf2);
+  background: var(--kt-seg-track, var(--kt-sf2));
 }
 .kt-popup-tabs .MuiTab-root {
   min-height: 30px;
@@ -148,10 +162,10 @@ export const POPUP_STYLES = String.raw`
   font-weight: 500;
 }
 .kt-popup-tabs .MuiTab-root.Mui-selected {
-  background: var(--kt-sf0);
+  background: var(--kt-seg-active, var(--kt-sf0));
   color: var(--kt-on);
   font-weight: 600;
-  box-shadow: var(--kt-shadow-card);
+  box-shadow: 0 0 0 1px var(--kt-seg-active-border, transparent), var(--kt-seg-active-shadow, var(--kt-shadow-card));
 }
 
 .kt-popup-scroll { height: auto; overflow: visible; }
@@ -465,7 +479,8 @@ export const POPUP_STYLES = String.raw`
   background: var(--kt-sf1);
 }
 .kt-m3-root[data-theme="dark"] .kt-service-logo {
-  background: var(--kt-sf2);
+  background: #F4F6FA;
+  border-color: rgb(255 255 255 / 0.16);
 }
 .kt-service-logo img { width: 14px; height: 14px; object-fit: contain; }
 
@@ -644,7 +659,7 @@ export const POPUP_STYLES = String.raw`
   gap: 2px;
   padding: 3px;
   border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf2);
+  background: var(--kt-seg-track, var(--kt-sf2));
 }
 .kt-popup-policy-mode {
   min-width: 0;
@@ -666,21 +681,21 @@ export const POPUP_STYLES = String.raw`
 }
 @media (hover: hover) {
   .kt-popup-policy-mode:hover {
-    background: var(--kt-sf1);
+    background: color-mix(in oklab, var(--kt-on) 5%, transparent);
     color: var(--kt-on);
   }
 }
 .kt-popup-policy-mode--active,
 .kt-popup-policy-mode[aria-pressed="true"] {
-  background: var(--kt-sf0);
+  background: var(--kt-seg-active, var(--kt-sf0));
   color: var(--kt-on);
   font-weight: 600;
-  box-shadow: var(--kt-shadow-card);
+  box-shadow: 0 0 0 1px var(--kt-seg-active-border, transparent), var(--kt-seg-active-shadow, var(--kt-shadow-card));
 }
 @media (hover: hover) {
   .kt-popup-policy-mode--active:hover,
   .kt-popup-policy-mode[aria-pressed="true"]:hover {
-    background: var(--kt-sf0);
+    background: var(--kt-seg-active, var(--kt-sf0));
   }
 }
 @media (forced-colors: active) {
@@ -708,14 +723,6 @@ export const POPUP_STYLES = String.raw`
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kt-popup-quick-toggles__site-btn.MuiButton-root {
-  flex: none;
-  min-height: 28px;
-  padding: 2px 8px;
-  font-size: var(--kt-text-sm, 0.8125rem);
-  font-weight: 600;
-  border-radius: var(--kt-radius-sm, 6px);
-}
 .kt-popup-quick-toggles__list {
   display: flex;
   flex-direction: column;
@@ -729,12 +736,44 @@ export const POPUP_STYLES = String.raw`
   padding: 4px 2px;
   cursor: pointer;
 }
+.kt-popup-toggle-row__label-wrap {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
 .kt-popup-toggle-row__label {
   min-width: 0;
   font-size: var(--kt-text-body, 0.875rem);
   font-weight: 500;
   color: var(--kt-on);
   line-height: 1.35;
+  cursor: pointer;
+}
+.kt-popup-toggle-row__inline-action {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--kt-radius-sm, 6px);
+  background: transparent;
+  color: var(--kt-pri);
+  font: inherit;
+  font-size: var(--kt-text-sm, 0.8125rem);
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+@media (hover: hover) {
+  .kt-popup-toggle-row__inline-action:not(:disabled):hover {
+    background: var(--kt-pric);
+    color: var(--kt-onpric);
+  }
+}
+.kt-popup-toggle-row__inline-action:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .kt-popup-toggle-row__meta {
   color: var(--kt-onv);
@@ -744,30 +783,28 @@ export const POPUP_STYLES = String.raw`
 
 .kt-popup-disclosure-row { display: flex; align-items: center; }
 .kt-popup-disclosure {
-  width: 100%;
+  width: calc(100% + 12px);
   min-height: 34px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 0 2px;
+  margin-inline: -6px;
+  padding: 4px 6px;
   border: 0;
-  border-radius: var(--kt-radius-sm, 6px);
+  border-radius: var(--kt-radius-control, 10px);
   background: transparent;
   color: var(--kt-onv);
   cursor: pointer;
   font-size: var(--kt-text-sm, 0.8125rem);
   font-weight: 600;
-  transition: color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
 @media (hover: hover) {
-  .kt-popup-disclosure:hover { color: var(--kt-on); }
-}
-.kt-popup-disclosure::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  order: -1;
-  background: var(--kt-linev);
+  .kt-popup-disclosure:hover {
+    background: var(--kt-sf1);
+    color: var(--kt-on);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .kt-popup-disclosure svg {
@@ -902,22 +939,28 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-footer {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-top: 2px;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--kt-linev);
   color: var(--kt-onv);
   font-size: var(--kt-text-sm, 0.8125rem);
 }
 .kt-popup-footer__keys {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-variant-numeric: tabular-nums;
+}
+.kt-popup-footer__key-label {
+  color: var(--kt-onv);
+  font-size: var(--kt-text-sm, 0.8125rem);
+  font-weight: 500;
 }
 .kt-popup-footer kbd {
   min-width: 24px;
   padding: 2px 6px;
-  border: 1px solid var(--kt-line);
-  border-bottom-width: 2px;
+  border: 1px solid var(--kt-linev);
+  border-bottom: 2px solid var(--kt-line);
   border-radius: var(--kt-radius-sm, 6px);
   background: var(--kt-sf0);
   color: var(--kt-on);
