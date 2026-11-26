@@ -38,22 +38,30 @@ function useStyleState() {
 export function useStyleList() {
   const { customStyles, updateSetting } = useStyleState();
 
-  // 添加新的自定义 CSS 样式项，预设为样式模版中的第一个样式并生成新的 UUID 作为标识
-  const addStyle = useCallback(() => {
-    const defaultStyle = DEFAULT_CUSTOM_STYLES[0];
-    const uuid = crypto.randomUUID();
-    const styleSlug = `custom_${crypto.randomUUID()}`;
-    const styleName = `Style_${uuid.slice(0, 8)}`;
-    const newStyle = cloneStorageValue({
-      ...defaultStyle,
-      styleSlug,
-      styleName,
-    });
-    return updateSetting((prev) => ({
-      ...prev,
-      customStyles: [...(prev?.customStyles || []), newStyle],
-    }));
-  }, [updateSetting]);
+  // 添加新的自定义 CSS 样式项，可选基于现有内置/自定义样式复制生成新的 UUID 标识
+  const addStyle = useCallback(
+    (template = null) => {
+      const defaultStyle = DEFAULT_CUSTOM_STYLES[0];
+      const uuid = crypto.randomUUID();
+      const styleSlug = `custom_${crypto.randomUUID()}`;
+      const styleName = template?.styleName
+        ? `${template.styleName} (${uuid.slice(0, 4)})`
+        : `Style_${uuid.slice(0, 8)}`;
+      const newStyle = cloneStorageValue({
+        ...defaultStyle,
+        ...(template?.styleCode !== undefined
+          ? { styleCode: template.styleCode }
+          : {}),
+        styleSlug,
+        styleName,
+      });
+      return updateSetting((prev) => ({
+        ...prev,
+        customStyles: [...(prev?.customStyles || []), newStyle],
+      }));
+    },
+    [updateSetting]
+  );
 
   // 删除特定的自定义 CSS 样式项
   const deleteStyle = useCallback(

@@ -1,4 +1,4 @@
-import BrightnessAutoRoundedIcon from "@mui/icons-material/BrightnessAutoRounded";
+import ContrastRoundedIcon from "@mui/icons-material/ContrastRounded";
 import DarkModeRoundedIcon from "@mui/icons-material/DarkModeRounded";
 import LightModeRoundedIcon from "@mui/icons-material/LightModeRounded";
 import IconButton from "@mui/material/IconButton";
@@ -32,7 +32,7 @@ export default function DarkModeButton() {
       ? DarkModeRoundedIcon
       : normalizedMode === "light"
         ? LightModeRoundedIcon
-        : BrightnessAutoRoundedIcon;
+        : ContrastRoundedIcon;
 
   return (
     <IconButton

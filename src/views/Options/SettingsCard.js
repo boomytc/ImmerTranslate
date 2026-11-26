@@ -230,8 +230,15 @@ export function SettingsSelect({
   label,
   multiple = false,
   disabled = false,
+  emptyLabel,
 }) {
+  const i18n = useI18n();
   const rowContext = useContext(SettingsRowContext);
+  const normalizedOptions = options.map((option) =>
+    Array.isArray(option) ? { value: option[0], label: option[1] } : option
+  );
+  const placeholderText = emptyLabel ?? i18n("not_set");
+
   return (
     <TextField
       select
@@ -243,6 +250,27 @@ export function SettingsSelect({
       disabled={disabled}
       SelectProps={{
         multiple,
+        displayEmpty: multiple,
+        renderValue: multiple
+          ? (selected) => {
+              const list = Array.isArray(selected) ? selected : [];
+              if (list.length === 0) {
+                return (
+                  <span className="kt-settings-select__placeholder">
+                    {placeholderText}
+                  </span>
+                );
+              }
+              return list
+                .map((item) => {
+                  const found = normalizedOptions.find(
+                    (opt) => opt.value === item
+                  );
+                  return (found?.label || String(item)).split(" - ")[0];
+                })
+                .join(", ");
+            }
+          : undefined,
         SelectDisplayProps: {
           "aria-labelledby": rowContext?.labelId,
           "aria-describedby": rowContext?.descId,
@@ -251,16 +279,11 @@ export function SettingsSelect({
       inputProps={{ "aria-label": rowContext ? undefined : label }}
       onChange={(event) => onChange(event.target.value)}
     >
-      {options.map((option) => {
-        const normalized = Array.isArray(option)
-          ? { value: option[0], label: option[1] }
-          : option;
-        return (
-          <MenuItem key={normalized.value} value={normalized.value}>
-            {normalized.label}
-          </MenuItem>
-        );
-      })}
+      {normalizedOptions.map((normalized) => (
+        <MenuItem key={normalized.value} value={normalized.value}>
+          {normalized.label}
+        </MenuItem>
+      ))}
     </TextField>
   );
 }

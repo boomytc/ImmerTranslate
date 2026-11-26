@@ -9,7 +9,7 @@ import LockOpenRoundedIcon from "@mui/icons-material/LockOpenRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import LightModeRoundedIcon from "@mui/icons-material/LightModeRounded";
 import DarkModeRoundedIcon from "@mui/icons-material/DarkModeRounded";
-import BrightnessAutoRoundedIcon from "@mui/icons-material/BrightnessAutoRounded";
+import ContrastRoundedIcon from "@mui/icons-material/ContrastRounded";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
 import {
@@ -297,7 +297,7 @@ export default function TranslationPanelHeader({
             {darkMode === "dark" ? (
               <DarkModeRoundedIcon />
             ) : darkMode === "auto" ? (
-              <BrightnessAutoRoundedIcon />
+              <ContrastRoundedIcon />
             ) : (
               <LightModeRoundedIcon />
             )}

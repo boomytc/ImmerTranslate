@@ -287,4 +287,104 @@ export const SETTINGS_I18N = {
     zh: `拖拽排序`,
     en: `Drag to reorder`,
   },
+  auto_detect: {
+    zh: `自动检测`,
+    en: `Auto-detect`,
+  },
+  fab_hidden_sites_helper: {
+    zh: `悬浮球全局显示时生效：填入此处的网址将隐藏悬浮球。每行或逗号分隔，支持 *.example.com。`,
+    en: `Active while shown globally: hides the floating button on these sites. Separate by newline or comma; *.example.com matches subdomains.`,
+  },
+  fab_shown_sites_helper: {
+    zh: `仅关闭全局悬浮球时生效：填入此处的网址仍保持显示。每行或逗号分隔，支持 *.example.com。`,
+    en: `Active only while hidden globally: keeps the floating button visible on these sites. Separate by newline or comma.`,
+  },
+  clear_cache_action_label: {
+    zh: `手动清理缓存`,
+    en: `Clear translation cache`,
+  },
+  clear_cache_action_helper: {
+    zh: `立即清空本机已缓存的翻译结果，后续翻译将重新请求接口`,
+    en: `Remove all locally cached translations immediately`,
+  },
+  rules_core_section: {
+    zh: `默认翻译行为`,
+    en: `Translation defaults`,
+  },
+  rules_selectors_section: {
+    zh: `CSS 选择器与节点匹配`,
+    en: `CSS selectors & DOM matching`,
+  },
+  rules_personal_empty_title: {
+    zh: `还没有个人网站规则`,
+    en: `No personal rules yet`,
+  },
+  rules_personal_empty_desc: {
+    zh: `为特定网站单独指定翻译服务、语言、样式或匹配选择器，覆盖全局规则。`,
+    en: `Override the global rule for specific sites with custom services, languages, styles, or CSS selectors.`,
+  },
+  clear_search: {
+    zh: `清除搜索`,
+    en: `Clear search`,
+  },
+  api_group_model: {
+    zh: `模型与生成`,
+    en: `Model & generation`,
+  },
+  api_group_runtime: {
+    zh: `传输与上下文`,
+    en: `Streaming & context`,
+  },
+  api_group_prompts: {
+    zh: `提示词模板`,
+    en: `Prompt templates`,
+  },
+  api_key_needed_when_enabled: {
+    zh: `启用前需配置密钥`,
+    en: `Key needed to enable`,
+  },
+  style_builtin_readonly_note: {
+    zh: `内置样式为只读模板，复制后可自由编辑 CSS。`,
+    en: `Built-in styles are read-only. Duplicate to customize its CSS.`,
+  },
+  duplicate_as_custom_style: {
+    zh: `复制为自定义样式`,
+    en: `Duplicate as custom style`,
+  },
+  prompt_preset_readonly_note: {
+    zh: `内置预设为只读模板，复制后可自由修改。`,
+    en: `Preset prompts are read-only. Duplicate to customize.`,
+  },
+  subtitle_general_section: {
+    zh: `基本设置`,
+    en: `General`,
+  },
+  sync_encrypt_key_hint: {
+    zh: `同步前请先设置本地加密口令，用于加密云端数据。`,
+    en: `Set a local encryption passphrase before syncing data.`,
+  },
+  popup_current_site: {
+    zh: `当前网站`,
+    en: `Current site`,
+  },
+  popup_use_text_translation: {
+    zh: `前往文本翻译`,
+    en: `Use text translation`,
+  },
+  popup_shortcut_page_short: {
+    zh: `网页`,
+    en: `Page`,
+  },
+  popup_shortcut_selection_short: {
+    zh: `划词`,
+    en: `Select`,
+  },
+  tranbox_empty_hint: {
+    zh: `输入或粘贴文本开始翻译，按 Ctrl/⌘ + Enter 立即提交`,
+    en: `Type or paste text to translate. Press Ctrl/⌘ + Enter to submit.`,
+  },
+  ai_streaming_status: {
+    zh: `正在生成…`,
+    en: `Generating…`,
+  },
 };

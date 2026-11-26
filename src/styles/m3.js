@@ -2,10 +2,10 @@ export const M3_COLORS = {
   light: {
     primary: "#0F5C9E",
     onPrimary: "#FFFFFF",
-    primaryContainer: "#DFEEFA",
+    primaryContainer: "#E3F0FC",
     onPrimaryContainer: "#093257",
     // Keep secondaryContainer aliased to primaryContainer to avoid competing active accents.
-    secondaryContainer: "#DFEEFA",
+    secondaryContainer: "#E3F0FC",
     onSecondaryContainer: "#093257",
     tertiaryContainer: "#DCFCE7",
     onTertiaryContainer: "#14532D",
@@ -19,19 +19,19 @@ export const M3_COLORS = {
     success: "#166534",
     successContainer: "#DCFCE7",
     onSuccessContainer: "#14532D",
-    background: "#F5F6F8",
+    background: "#F4F5F7",
     surface: "#FFFFFF",
-    surfaceLow: "#ECEFF3",
-    surfaceContainer: "#E8ECF1",
-    surfaceHigh: "#DFE5EC",
-    surfaceHighest: "#D2DAE3",
-    onSurface: "#11161D",
-    onSurfaceVariant: "#4E5866",
-    outline: "#727C8A",
-    outlineVariant: "#D5DCE4",
-    scrollbarThumb: "#768190",
-    inverseSurface: "#171B21",
-    onInverseSurface: "#E8EDF3",
+    surfaceLow: "#EFF1F5",
+    surfaceContainer: "#E8ECF2",
+    surfaceHigh: "#DEE4EC",
+    surfaceHighest: "#D0D8E3",
+    onSurface: "#14181F",
+    onSurfaceVariant: "#525B69",
+    outline: "#8A94A3",
+    outlineVariant: "#DCE2EA",
+    scrollbarThumb: "#8690A0",
+    inverseSurface: "#171B22",
+    onInverseSurface: "#EDF1F7",
   },
   dark: {
     primary: "#72BEF8",
@@ -52,19 +52,19 @@ export const M3_COLORS = {
     success: "#6EE7A8",
     successContainer: "#123826",
     onSuccessContainer: "#C6F6D5",
-    background: "#101317",
-    surface: "#171B21",
-    surfaceLow: "#1D222A",
-    surfaceContainer: "#232933",
-    surfaceHigh: "#2B323E",
-    surfaceHighest: "#38414F",
-    onSurface: "#E8EDF3",
-    onSurfaceVariant: "#9AA6B5",
-    outline: "#6D7888",
-    outlineVariant: "#2A313C",
-    scrollbarThumb: "#6D7888",
-    inverseSurface: "#E8EDF3",
-    onInverseSurface: "#101317",
+    background: "#101318",
+    surface: "#171B22",
+    surfaceLow: "#1D222B",
+    surfaceContainer: "#242B36",
+    surfaceHigh: "#2D3543",
+    surfaceHighest: "#394354",
+    onSurface: "#EDF1F7",
+    onSurfaceVariant: "#9AA6B8",
+    outline: "#5D687A",
+    outlineVariant: "#2A313E",
+    scrollbarThumb: "#687488",
+    inverseSurface: "#EDF1F7",
+    onInverseSurface: "#101318",
   },
 };
 
@@ -197,13 +197,17 @@ export const M3_GLOBAL_CSS = String.raw`
   --kt-liquid-tint: var(--kt-pric);
   --kt-liquid-edge: var(--kt-linev);
   --kt-liquid-blur: none;
-  --kt-shadow-card: 0 1px 2px rgb(17 22 29 / 0.06), 0 4px 12px rgb(17 22 29 / 0.05);
-  --kt-shadow-menu: 0 2px 6px rgb(17 22 29 / 0.08), 0 12px 32px rgb(17 22 29 / 0.12);
-  --kt-shadow-border: 0 0 0 1px var(--kt-linev), 0 1px 2px rgb(17 22 29 / 0.05);
-  --kt-shadow-border-hover: 0 0 0 1px var(--kt-line), 0 2px 6px rgb(17 22 29 / 0.08);
+  --kt-shadow-card: 0 1px 2px rgb(20 24 31 / 0.06), 0 4px 12px rgb(20 24 31 / 0.04);
+  --kt-shadow-menu: 0 2px 6px rgb(20 24 31 / 0.07), 0 14px 36px rgb(20 24 31 / 0.11);
+  --kt-shadow-border: 0 0 0 1px var(--kt-linev), 0 1px 2px rgb(20 24 31 / 0.04);
+  --kt-shadow-border-hover: 0 0 0 1px var(--kt-line), 0 2px 6px rgb(20 24 31 / 0.07);
+  --kt-seg-track: var(--kt-sf2);
+  --kt-seg-active: var(--kt-sf0);
+  --kt-seg-active-border: rgb(20 24 31 / 0.06);
+  --kt-seg-active-shadow: 0 1px 2px rgb(20 24 31 / 0.08), 0 1px 1px rgb(20 24 31 / 0.04);
   --kt-liquid-shadow: var(--kt-shadow-menu);
-  --kt-shadow-1: 0 1px 3px rgb(17 22 29 / 0.12), 0 2px 8px rgb(17 22 29 / 0.06);
-  --kt-shadow-2: 0 4px 12px rgb(17 22 29 / 0.12), 0 2px 4px rgb(17 22 29 / 0.08);
+  --kt-shadow-1: 0 1px 3px rgb(20 24 31 / 0.10), 0 2px 8px rgb(20 24 31 / 0.05);
+  --kt-shadow-2: 0 4px 12px rgb(20 24 31 / 0.12), 0 2px 4px rgb(20 24 31 / 0.07);
   color: var(--kt-on);
   font-family: var(--kt-font-sans);
   scrollbar-color: var(--kt-scrollbar-thumb) transparent;
@@ -228,6 +232,10 @@ export const M3_GLOBAL_CSS = String.raw`
   --kt-shadow-menu: 0 2px 8px rgb(0 0 0 / 0.45), 0 14px 36px rgb(0 0 0 / 0.42);
   --kt-shadow-border: 0 0 0 1px var(--kt-linev);
   --kt-shadow-border-hover: 0 0 0 1px var(--kt-line);
+  --kt-seg-track: #12161D;
+  --kt-seg-active: #2A3240;
+  --kt-seg-active-border: rgb(255 255 255 / 0.10);
+  --kt-seg-active-shadow: 0 1px 2px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.06);
   --kt-shadow-1: 0 1px 3px rgb(0 0 0 / 0.48), 0 2px 8px rgb(0 0 0 / 0.34);
   --kt-shadow-2: 0 4px 14px rgb(0 0 0 / 0.48), 0 2px 4px rgb(0 0 0 / 0.42);
 }
@@ -284,6 +292,16 @@ export const M3_GLOBAL_CSS = String.raw`
 
 .kt-m3-root .MuiInputBase-input {
   box-sizing: content-box;
+}
+
+.kt-m3-root h1,
+.kt-m3-root h2,
+.kt-m3-root h3 {
+  text-wrap: balance;
+}
+
+.kt-m3-root p {
+  text-wrap: pretty;
 }
 
 .kt-m3-root button {
@@ -440,10 +458,68 @@ export const M3_GLOBAL_CSS = String.raw`
   55%, 100% { transform: translateX(240%) scaleX(0.65); }
 }
 
+@keyframes kt-shimmer-bg {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes kt-ai-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.kt-shimmer-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding-block: 2px;
+}
+
+.kt-shimmer-line {
+  height: 12px;
+  border-radius: 6px;
+  background-color: var(--kt-sf2);
+  background-image: linear-gradient(
+    90deg,
+    var(--kt-sf2) 25%,
+    var(--kt-sf3) 50%,
+    var(--kt-sf2) 75%
+  );
+  background-size: 200% 100%;
+}
+
+.kt-shimmer-line--lg { width: 92%; }
+.kt-shimmer-line--md { width: 76%; }
+.kt-shimmer-line--sm { width: 52%; }
+
+.kt-ai-pulse-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--kt-pri);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kt-shimmer-line {
+    animation: kt-shimmer-bg 1.4s linear infinite;
+  }
+
+  .kt-ai-pulse-dot {
+    animation: kt-ai-pulse 1.2s var(--kt-ease, ease-out) infinite;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[data-kt-m3-root] .MuiCircularProgress-svg,
   .kt-m3-root .MuiCircularProgress-svg {
     animation-duration: 3.6s;
+  }
+
+  .kt-shimmer-line {
+    background-image: none;
   }
 }
 `;
