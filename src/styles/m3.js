@@ -27,7 +27,7 @@ export const M3_COLORS = {
     surfaceHighest: "#D0D8E3",
     onSurface: "#14181F",
     onSurfaceVariant: "#525B69",
-    outline: "#8A94A3",
+    outline: "#7D8796",
     outlineVariant: "#DCE2EA",
     scrollbarThumb: "#8690A0",
     inverseSurface: "#171B22",
@@ -60,7 +60,7 @@ export const M3_COLORS = {
     surfaceHighest: "#394354",
     onSurface: "#EDF1F7",
     onSurfaceVariant: "#9AA6B8",
-    outline: "#5D687A",
+    outline: "#637083",
     outlineVariant: "#2A313E",
     scrollbarThumb: "#687488",
     inverseSurface: "#EDF1F7",
@@ -479,12 +479,12 @@ export const M3_GLOBAL_CSS = String.raw`
 .kt-shimmer-line {
   height: 12px;
   border-radius: 6px;
-  background-color: var(--kt-sf2);
+  background-color: var(--kt-sf3);
   background-image: linear-gradient(
     90deg,
-    var(--kt-sf2) 25%,
-    var(--kt-sf3) 50%,
-    var(--kt-sf2) 75%
+    color-mix(in oklab, var(--kt-on) 11%, var(--kt-sf1)) 20%,
+    color-mix(in oklab, var(--kt-on) 22%, var(--kt-sf1)) 50%,
+    color-mix(in oklab, var(--kt-on) 11%, var(--kt-sf1)) 80%
   );
   background-size: 200% 100%;
 }
@@ -520,6 +520,7 @@ export const M3_GLOBAL_CSS = String.raw`
 
   .kt-shimmer-line {
     background-image: none;
+    background-color: color-mix(in oklab, var(--kt-on) 12%, var(--kt-sf1));
   }
 }
 `;

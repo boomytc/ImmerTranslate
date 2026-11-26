@@ -12,18 +12,31 @@ import {
   DEFAULT_FAB,
   normalizeFabAppearance,
 } from "../../config/fab";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { useI18n } from "../../hooks/I18n";
-import { createM3CssVariables, resolveM3Colors } from "../../styles/m3";
+import { useSetting } from "../../hooks/Setting";
+import {
+  createM3CssVariables,
+  resolveM3Colors,
+  resolveM3ThemeMode,
+} from "../../styles/m3";
 import { SettingsSegmented } from "./SettingsCard";
 
 export default function FabAppearanceSetting({ fab, onChange }) {
   const i18n = useI18n();
+  const { setting } = useSetting();
+  const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
+  const resolvedThemeMode = resolveM3ThemeMode(
+    setting?.darkMode || "auto",
+    prefersDark
+  );
   const { opacity, size } = normalizeFabAppearance(fab);
   const [opacityPercent, setOpacityPercent] = useState(
     Math.round(opacity * 100)
   );
   const [sizePixels, setSizePixels] = useState(size);
-  const [previewTheme, setPreviewTheme] = useState("light");
+  const [previewThemeOverride, setPreviewThemeOverride] = useState(null);
+  const previewTheme = previewThemeOverride || resolvedThemeMode;
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const colors = resolveM3Colors(previewTheme);
@@ -57,7 +70,7 @@ export default function FabAppearanceSetting({ fab, onChange }) {
           className="kt-preview-stage__toggle"
           value={previewTheme}
           label={i18n("fab_appearance")}
-          onChange={setPreviewTheme}
+          onChange={setPreviewThemeOverride}
           items={[
             { value: "light", label: i18n("preview_bg_light") },
             { value: "dark", label: i18n("preview_bg_dark") },

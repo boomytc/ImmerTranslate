@@ -391,7 +391,9 @@ function PromptFields({
           />
         </Box>
         <CodeField
-          className="kt-resizable-text-field"
+          className={
+            isPreset ? "kt-prompt-readonly-field" : "kt-resizable-text-field"
+          }
           hiddenLabel
           size="small"
           name="systemPrompt"
@@ -409,15 +411,15 @@ function PromptFields({
           disabled={isPreset}
           inputProps={{
             "aria-label": i18n("system_prompt"),
-            className: "kt-resizable-textarea",
-            style: { resize: "vertical" },
+            className: isPreset ? undefined : "kt-resizable-textarea",
+            style: { resize: isPreset ? "none" : "vertical" },
           }}
           sx={{
             "& .MuiInputBase-root": {
-              overflow: "visible",
+              overflow: isPreset ? "hidden" : "visible",
             },
             '& textarea:not([aria-hidden="true"])': {
-              resize: "vertical",
+              resize: isPreset ? "none" : "vertical",
             },
           }}
         />
@@ -443,7 +445,9 @@ function PromptFields({
             />
           </Box>
           <CodeField
-            className="kt-resizable-text-field"
+            className={
+              isPreset ? "kt-prompt-readonly-field" : "kt-resizable-text-field"
+            }
             hiddenLabel
             size="small"
             name="userPrompt"
@@ -458,15 +462,15 @@ function PromptFields({
             disabled={isPreset}
             inputProps={{
               "aria-label": i18n("user_prompt"),
-              className: "kt-resizable-textarea",
-              style: { resize: "vertical" },
+              className: isPreset ? undefined : "kt-resizable-textarea",
+              style: { resize: isPreset ? "none" : "vertical" },
             }}
             sx={{
               "& .MuiInputBase-root": {
-                overflow: "visible",
+                overflow: isPreset ? "hidden" : "visible",
               },
               '& textarea:not([aria-hidden="true"])': {
-                resize: "vertical",
+                resize: isPreset ? "none" : "vertical",
               },
             }}
           />
@@ -541,6 +545,19 @@ export default function Prompts() {
   const prevSelectedSlugRef = useRef("");
   const addMenuOpen = Boolean(anchorEl);
 
+  const { customPrompts, presetPrompts } = useMemo(() => {
+    const custom = [];
+    const preset = [];
+    prompts.forEach((prompt) => {
+      if (isPresetPromptSlug(normalizePrompt(prompt).slug)) {
+        preset.push(prompt);
+      } else {
+        custom.push(prompt);
+      }
+    });
+    return { customPrompts: custom, presetPrompts: preset };
+  }, [isPresetPromptSlug, prompts]);
+
   useEffect(() => {
     if (prompts.length === 0) {
       setSelectedPromptSlug("");
@@ -551,9 +568,10 @@ export default function Prompts() {
       (prompt) => normalizePrompt(prompt).slug === selectedPromptSlug
     );
     if (!selectedExists) {
-      setSelectedPromptSlug(normalizePrompt(prompts[0]).slug);
+      const fallback = customPrompts[0] || presetPrompts[0] || prompts[0];
+      setSelectedPromptSlug(normalizePrompt(fallback).slug);
     }
-  }, [prompts, selectedPromptSlug]);
+  }, [customPrompts, presetPrompts, prompts, selectedPromptSlug]);
 
   useLayoutEffect(() => {
     if (
@@ -657,12 +675,33 @@ export default function Prompts() {
             disablePadding
             aria-label={i18n("prompt_management")}
           >
-            {prompts.map((prompt) => (
+            {customPrompts.length > 0 && (
+              <>
+                <li className="kt-master-rail__group">
+                  {i18n("custom_prompts")}
+                </li>
+                {customPrompts.map((prompt) => (
+                  <PromptListItem
+                    key={normalizePrompt(prompt).slug}
+                    prompt={prompt}
+                    selected={
+                      normalizePrompt(prompt).slug === selectedPromptSlug
+                    }
+                    isPreset={false}
+                    onSelect={() => void handleSelectPrompt(prompt)}
+                  />
+                ))}
+                <li className="kt-master-rail__group">
+                  {i18n("preset_prompts")}
+                </li>
+              </>
+            )}
+            {presetPrompts.map((prompt) => (
               <PromptListItem
                 key={normalizePrompt(prompt).slug}
                 prompt={prompt}
                 selected={normalizePrompt(prompt).slug === selectedPromptSlug}
-                isPreset={isPresetPromptSlug(normalizePrompt(prompt).slug)}
+                isPreset
                 onSelect={() => void handleSelectPrompt(prompt)}
               />
             ))}

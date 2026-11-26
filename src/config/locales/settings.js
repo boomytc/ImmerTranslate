@@ -307,10 +307,6 @@ export const SETTINGS_I18N = {
     zh: `立即清空本机已缓存的翻译结果，后续翻译将重新请求接口`,
     en: `Remove all locally cached translations immediately`,
   },
-  rules_core_section: {
-    zh: `默认翻译行为`,
-    en: `Translation defaults`,
-  },
   rules_selectors_section: {
     zh: `CSS 选择器与节点匹配`,
     en: `CSS selectors & DOM matching`,
@@ -323,9 +319,21 @@ export const SETTINGS_I18N = {
     zh: `为特定网站单独指定翻译服务、语言、样式或匹配选择器，覆盖全局规则。`,
     en: `Override the global rule for specific sites with custom services, languages, styles, or CSS selectors.`,
   },
+  rules_no_results: {
+    zh: `未找到匹配的个人规则`,
+    en: `No matching rules`,
+  },
   clear_search: {
     zh: `清除搜索`,
     en: `Clear search`,
+  },
+  custom_prompts: {
+    zh: `自定义提示词`,
+    en: `Custom prompts`,
+  },
+  preset_prompts: {
+    zh: `内置预设`,
+    en: `Built-in presets`,
   },
   api_group_model: {
     zh: `模型与生成`,

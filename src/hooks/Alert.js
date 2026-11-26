@@ -23,9 +23,9 @@ const AlertContext = createContext(null);
  * @returns
  */
 export function AlertProvider({ children }) {
-  // 设置 Snackbar 默认弹出的垂直和水平对齐位置（上方居中）
-  const vertical = "top";
-  const horizontal = "center";
+  // 提示条靠右下角弹出，避免遮挡设置页顶部的页面标题与主操作栏
+  const vertical = "bottom";
+  const horizontal = "right";
 
   // 状态控制：Snackbar 是否显示
   const [open, setOpen] = useState(false);

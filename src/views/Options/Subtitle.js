@@ -772,159 +772,149 @@ export default function SubtitleSetting() {
 
           <Box className="kt-subtitle-controls">
             <Box className="kt-subtitle-group">
-              <Grid container spacing={3}>
-                <Grid item xs={12} sm={6}>
+              <Box className="kt-subtitle-grid kt-subtitle-grid--columns">
+                <Box sx={{ minWidth: 0 }}>
                   {textStyleControls(
                     i18n("origin_styles"),
                     originFontSize,
                     originCssObj,
                     updateOriginCss
                   )}
-                </Grid>
-                <Grid item xs={12} sm={6}>
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
                   {textStyleControls(
                     i18n("translation_styles"),
                     transFontSize,
                     transCssObj,
                     updateTranslationCss
                   )}
-                </Grid>
-              </Grid>
+                </Box>
+              </Box>
             </Box>
 
             <Box className="kt-subtitle-group">
               <h4 className="kt-subtitle-group__title">
                 {i18n("background_styles")}
               </h4>
-              <Grid container spacing={2} alignItems="center">
-                <Grid item xs={12} sm={6}>
-                  <Box className="kt-subtitle-slider-row">
-                    <span className="kt-subtitle-slider-row__label">
-                      {i18n("background_color")}
-                    </span>
-                    <input
-                      type="color"
-                      className="kt-color-swatch"
-                      aria-label={i18n("background_color")}
-                      value={windowBgHex}
-                      onChange={(e) => {
-                        const rgb = hexToRgb(e.target.value);
-                        updateWindowCss(
-                          "background-color",
-                          `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${windowBgRgba.a})`
-                        );
-                      }}
-                    />
-                    <output
-                      className="kt-subtitle-slider-row__value"
-                      style={{
-                        flex: 1,
-                        textAlign: "left",
-                        fontFamily: "var(--kt-font-mono)",
-                      }}
-                    >
-                      {windowBgHex}
-                    </output>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box className="kt-subtitle-slider-row">
-                    <span className="kt-subtitle-slider-row__label">
-                      {i18n("opacity")}
-                    </span>
-                    <Slider
-                      size="small"
-                      aria-label={i18n("opacity")}
-                      value={windowBgRgba.a}
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      onChange={(_e, val) => {
-                        updateWindowCss(
-                          "background-color",
-                          `rgba(${windowBgRgba.r}, ${windowBgRgba.g}, ${windowBgRgba.b}, ${val})`
-                        );
-                      }}
-                      sx={{ flex: 1 }}
-                    />
-                    <output className="kt-subtitle-slider-row__value">
-                      {Math.round(windowBgRgba.a * 100)}%
-                    </output>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box className="kt-subtitle-slider-row">
-                    <span className="kt-subtitle-slider-row__label">
-                      {`${i18n("padding")} · ${i18n("vertical")}`}
-                    </span>
-                    <Slider
-                      size="small"
-                      aria-label={`${i18n("padding")} ${i18n("vertical")}`}
-                      value={windowPadding.vertical}
-                      min={0}
-                      max={windowPadding.verticalMax}
-                      step={windowPadding.step}
-                      onChange={(_e, val) => {
-                        updateWindowCss(
-                          "padding",
-                          `${val}${windowPadding.unit} ${windowPadding.horizontal}${windowPadding.unit}`
-                        );
-                      }}
-                      sx={{ flex: 1 }}
-                    />
-                    <output className="kt-subtitle-slider-row__value">
-                      {`${windowPadding.vertical}${windowPadding.unit}`}
-                    </output>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box className="kt-subtitle-slider-row">
-                    <span className="kt-subtitle-slider-row__label">
-                      {`${i18n("padding")} · ${i18n("horizontal")}`}
-                    </span>
-                    <Slider
-                      size="small"
-                      aria-label={`${i18n("padding")} ${i18n("horizontal")}`}
-                      value={windowPadding.horizontal}
-                      min={0}
-                      max={windowPadding.horizontalMax}
-                      step={windowPadding.step}
-                      onChange={(_e, val) => {
-                        updateWindowCss(
-                          "padding",
-                          `${windowPadding.vertical}${windowPadding.unit} ${val}${windowPadding.unit}`
-                        );
-                      }}
-                      sx={{ flex: 1 }}
-                    />
-                    <output className="kt-subtitle-slider-row__value">
-                      {`${windowPadding.horizontal}${windowPadding.unit}`}
-                    </output>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Box className="kt-subtitle-slider-row">
-                    <span className="kt-subtitle-slider-row__label">
-                      {i18n("line_height")}
-                    </span>
-                    <Slider
-                      size="small"
-                      aria-label={i18n("line_height")}
-                      value={windowLineHeight}
-                      min={1}
-                      max={2.5}
-                      step={0.1}
-                      onChange={(_e, val) =>
-                        updateWindowCss("line-height", String(val))
-                      }
-                      sx={{ flex: 1 }}
-                    />
-                    <output className="kt-subtitle-slider-row__value">
-                      {windowLineHeight.toFixed(1)}
-                    </output>
-                  </Box>
-                </Grid>
-              </Grid>
+              <Box className="kt-subtitle-grid">
+                <Box className="kt-subtitle-slider-row">
+                  <span className="kt-subtitle-slider-row__label">
+                    {i18n("background_color")}
+                  </span>
+                  <input
+                    type="color"
+                    className="kt-color-swatch"
+                    aria-label={i18n("background_color")}
+                    value={windowBgHex}
+                    onChange={(e) => {
+                      const rgb = hexToRgb(e.target.value);
+                      updateWindowCss(
+                        "background-color",
+                        `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${windowBgRgba.a})`
+                      );
+                    }}
+                  />
+                  <output
+                    className="kt-subtitle-slider-row__value"
+                    style={{
+                      flex: 1,
+                      textAlign: "left",
+                      fontFamily: "var(--kt-font-mono)",
+                    }}
+                  >
+                    {windowBgHex}
+                  </output>
+                </Box>
+                <Box className="kt-subtitle-slider-row">
+                  <span className="kt-subtitle-slider-row__label">
+                    {i18n("opacity")}
+                  </span>
+                  <Slider
+                    size="small"
+                    aria-label={i18n("opacity")}
+                    value={windowBgRgba.a}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    onChange={(_e, val) => {
+                      updateWindowCss(
+                        "background-color",
+                        `rgba(${windowBgRgba.r}, ${windowBgRgba.g}, ${windowBgRgba.b}, ${val})`
+                      );
+                    }}
+                    sx={{ flex: 1 }}
+                  />
+                  <output className="kt-subtitle-slider-row__value">
+                    {Math.round(windowBgRgba.a * 100)}%
+                  </output>
+                </Box>
+                <Box className="kt-subtitle-slider-row">
+                  <span className="kt-subtitle-slider-row__label">
+                    {`${i18n("padding")} · ${i18n("vertical")}`}
+                  </span>
+                  <Slider
+                    size="small"
+                    aria-label={`${i18n("padding")} ${i18n("vertical")}`}
+                    value={windowPadding.vertical}
+                    min={0}
+                    max={windowPadding.verticalMax}
+                    step={windowPadding.step}
+                    onChange={(_e, val) => {
+                      updateWindowCss(
+                        "padding",
+                        `${val}${windowPadding.unit} ${windowPadding.horizontal}${windowPadding.unit}`
+                      );
+                    }}
+                    sx={{ flex: 1 }}
+                  />
+                  <output className="kt-subtitle-slider-row__value">
+                    {`${windowPadding.vertical}${windowPadding.unit}`}
+                  </output>
+                </Box>
+                <Box className="kt-subtitle-slider-row">
+                  <span className="kt-subtitle-slider-row__label">
+                    {`${i18n("padding")} · ${i18n("horizontal")}`}
+                  </span>
+                  <Slider
+                    size="small"
+                    aria-label={`${i18n("padding")} ${i18n("horizontal")}`}
+                    value={windowPadding.horizontal}
+                    min={0}
+                    max={windowPadding.horizontalMax}
+                    step={windowPadding.step}
+                    onChange={(_e, val) => {
+                      updateWindowCss(
+                        "padding",
+                        `${windowPadding.vertical}${windowPadding.unit} ${val}${windowPadding.unit}`
+                      );
+                    }}
+                    sx={{ flex: 1 }}
+                  />
+                  <output className="kt-subtitle-slider-row__value">
+                    {`${windowPadding.horizontal}${windowPadding.unit}`}
+                  </output>
+                </Box>
+                <Box className="kt-subtitle-slider-row">
+                  <span className="kt-subtitle-slider-row__label">
+                    {i18n("line_height")}
+                  </span>
+                  <Slider
+                    size="small"
+                    aria-label={i18n("line_height")}
+                    value={windowLineHeight}
+                    min={1}
+                    max={2.5}
+                    step={0.1}
+                    onChange={(_e, val) =>
+                      updateWindowCss("line-height", String(val))
+                    }
+                    sx={{ flex: 1 }}
+                  />
+                  <output className="kt-subtitle-slider-row__value">
+                    {windowLineHeight.toFixed(1)}
+                  </output>
+                </Box>
+              </Box>
               <Box sx={{ mt: 2 }}>
                 <SettingsCard>
                   <SettingsRow label={i18n("text_shadow")}>

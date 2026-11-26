@@ -258,11 +258,11 @@ export default function M3Theme({
             },
             contained: { boxShadow: "none" },
             outlined: {
-              borderColor: color.outlineVariant,
+              borderColor: color.outline,
               backgroundColor: color.surface,
               color: color.onSurface,
               "&:hover": {
-                borderColor: color.outline,
+                borderColor: color.onSurface,
                 backgroundColor: color.surfaceLow,
               },
             },

@@ -46,6 +46,7 @@ import ShowMoreButton from "./ShowMoreButton";
 import { useConfirm } from "../../hooks/Confirm";
 import { useAllTextStyles } from "../../hooks/CustomStyles";
 import { sameRulePattern } from "../../libs/siteMatch";
+import { formatLanguageOptionName } from "../../libs/language";
 import {
   SettingsAdvanced,
   SettingsCard,
@@ -300,15 +301,17 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
     (!isGlobalRule && toLang === GLOBAL_KEY) ||
     OPT_LANGS_TO.some(([lang]) => lang === toLang);
 
-  const hasCustomSelectors = Boolean(
-    errors.selector ||
-      (!isGlobalRule &&
-        (rootsSelector ||
-          ignoreSelector ||
-          selector ||
-          keepSelector ||
-          blockSelector)) ||
-      (isGlobalRule && autoScan !== "true")
+  const initialHasCustomSelectors = Boolean(
+    (!isGlobalRule &&
+      (initialFormValues.rootsSelector ||
+        initialFormValues.ignoreSelector ||
+        initialFormValues.selector ||
+        initialFormValues.keepSelector ||
+        initialFormValues.blockSelector)) ||
+      (isGlobalRule && initialFormValues.autoScan !== "true")
+  );
+  const autoExpandSelectors = Boolean(
+    initialHasCustomSelectors || errors.selector
   );
 
   return (
@@ -393,7 +396,9 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
                 )}
                 {OPT_LANGS_FROM.map(([lang, name]) => (
                   <MenuItem key={lang} value={lang}>
-                    {lang === "auto" ? i18n("auto_detect") : name}
+                    {lang === "auto"
+                      ? i18n("auto_detect")
+                      : formatLanguageOptionName(name)}
                   </MenuItem>
                 ))}
               </TextField>
@@ -417,7 +422,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
                 )}
                 {OPT_LANGS_TO.map(([lang, name]) => (
                   <MenuItem key={lang} value={lang}>
-                    {name}
+                    {formatLanguageOptionName(name)}
                   </MenuItem>
                 ))}
               </TextField>
@@ -537,7 +542,13 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               </TextField>
             </Grid>
 
-            <Grid item xs={12} sm={12} md={6} lg={6}>
+            <Grid
+              item
+              xs={12}
+              sm={12}
+              md={isGlobalRule && !effectiveWrapOriginal ? 12 : 6}
+              lg={isGlobalRule && !effectiveWrapOriginal ? 12 : 6}
+            >
               <TextField
                 select
                 size="small"
@@ -620,7 +631,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
 
         <SettingsAdvanced
           label={i18n("rules_selectors_section")}
-          open={hasCustomSelectors}
+          open={autoExpandSelectors}
         >
           <Stack spacing={2} sx={{ pt: 1 }}>
             <CodeField
@@ -1116,7 +1127,7 @@ function UserRules({ rules }) {
           )
         ) : (
           <div className="kt-empty-state">
-            <p className="kt-empty-state__desc">{i18n("options_no_results")}</p>
+            <p className="kt-empty-state__desc">{i18n("rules_no_results")}</p>
             {searchQuery && (
               <div className="kt-empty-state__actions">
                 <Button

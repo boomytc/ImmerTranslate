@@ -65,3 +65,21 @@ export function isSameTranslationLanguage(
 
   return !translateVariants && source.split("-")[0] === target.split("-")[0];
 }
+
+/**
+ * 格式化双语语言选项标签，去除形如 "English - English" 的重复片段。
+ *
+ * @param {string} name 语言显示名称
+ * @returns {string} 去重后的展示名称
+ */
+export function formatLanguageOptionName(name) {
+  const parts = String(name || "")
+    .split(" - ")
+    .map((part) => part.trim());
+
+  if (parts.length === 2 && parts[0].toLowerCase() === parts[1].toLowerCase()) {
+    return parts[0];
+  }
+
+  return parts.join(" - ");
+}

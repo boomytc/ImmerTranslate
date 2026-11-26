@@ -22,8 +22,13 @@ import {
 } from "../../hooks/CustomStyles";
 import { normalizeUiLang } from "../../config/i18n";
 import { useSetting } from "../../hooks/Setting";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { kissLog } from "../../libs/log";
-import { createM3CssVariables, resolveM3Colors } from "../../styles/m3";
+import {
+  createM3CssVariables,
+  resolveM3Colors,
+  resolveM3ThemeMode,
+} from "../../styles/m3";
 import {
   SettingsCard,
   SettingsRow,
@@ -205,8 +210,14 @@ export default function StylesSetting() {
   const { setting, updateSetting } = useSetting();
   const { addStyle, deleteStyle, updateStyle } = useStyleList();
   const { builtinStyles, customStyles, allTextStyles } = useAllTextStyles();
+  const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
+  const resolvedThemeMode = resolveM3ThemeMode(
+    setting.darkMode || "auto",
+    prefersDark
+  );
   const [selectedSlug, setSelectedSlug] = useState("");
-  const [previewBg, setPreviewBg] = useState("light");
+  const [previewBgOverride, setPreviewBgOverride] = useState(null);
+  const previewBg = previewBgOverride || resolvedThemeMode;
   const [draftStyle, setDraftStyle] = useState(null);
   const pendingSelectNewRef = useRef(false);
   const prevCustomCountRef = useRef(customStyles.length);
@@ -344,7 +355,7 @@ export default function StylesSetting() {
               className="kt-preview-stage__toggle"
               value={previewBg}
               label={i18n("settings_appearance_mode")}
-              onChange={setPreviewBg}
+              onChange={setPreviewBgOverride}
               items={[
                 { value: "light", label: i18n("preview_bg_light") },
                 { value: "dark", label: i18n("preview_bg_dark") },

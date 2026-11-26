@@ -21,6 +21,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useI18n } from "../../hooks/I18n";
+import { formatLanguageOptionName } from "../../libs/language";
 
 const SettingsRowContext = createContext(null);
 
@@ -235,7 +236,15 @@ export function SettingsSelect({
   const i18n = useI18n();
   const rowContext = useContext(SettingsRowContext);
   const normalizedOptions = options.map((option) =>
-    Array.isArray(option) ? { value: option[0], label: option[1] } : option
+    Array.isArray(option)
+      ? {
+          value: option[0],
+          label:
+            option[0] === "auto"
+              ? i18n("auto_detect")
+              : formatLanguageOptionName(option[1]),
+        }
+      : option
   );
   const placeholderText = emptyLabel ?? i18n("not_set");
 
@@ -396,8 +405,10 @@ export function SettingsAdvanced({
   const [hasExpanded, setHasExpanded] = useState(open);
 
   useEffect(() => {
-    setExpanded(open);
-    if (open) setHasExpanded(true);
+    if (open) {
+      setExpanded(true);
+      setHasExpanded(true);
+    }
   }, [open]);
 
   const handleChange = (_event, nextExpanded) => {
