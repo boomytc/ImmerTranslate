@@ -22,7 +22,6 @@ import { DEFAULT_CUSTOM_STYLES } from "./styles";
 
 // --- 默认系统快捷键映射 ---
 export const OPT_SHORTCUT_TRANSLATE = "toggleTranslate"; // 切换整页双语翻译
-export const OPT_SHORTCUT_TRANSONLY = "toggleTransOnly"; // 切换仅显示译文
 export const OPT_SHORTCUT_STYLE = "toggleStyle"; // 切换译文呈现样式
 export const OPT_SHORTCUT_POPUP = "togglePopup"; // 切换打开划词翻译弹窗
 export const OPT_SHORTCUT_SETTING = "openSetting"; // 打开设置页面
@@ -66,7 +65,6 @@ export const DEFAULT_SYNC = {
   syncKey: "", // 同步密码或 Token
   syncEncryptKey: "", // 同步数据端到端加密口令
   syncMeta: {}, // 存储同步的元信息 (如文件 ETag/修改时间等)
-  dataCaches: {}, // 各类缓存项的最近同步时间
 };
 
 // --- 输入框即时翻译配置 ---

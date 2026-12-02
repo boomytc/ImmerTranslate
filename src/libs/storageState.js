@@ -70,9 +70,10 @@ export function getStorageState(key, defaultValue) {
       } else {
         value =
           typeof intent.valueOrFn === "function"
-            ? intent.valueOrFn(value ?? defaultValue)
+            ? intent.valueOrFn(cloneStorageValue(value ?? defaultValue))
             : intent.valueOrFn;
         if (value && typeof value.then === "function") {
+          void Promise.resolve(value).catch(() => {});
           throw new TypeError("Storage reducers must be synchronous");
         }
       }
@@ -172,12 +173,25 @@ export function getStorageState(key, defaultValue) {
     if (recovering) {
       // A coordinator read waits for accepted commits whose reply was lost.
       // The same transaction reads sync metadata when this key is synced.
-      const recovered = await storage.withTransaction(async (transaction) => ({
-        value: await transaction.getObj(key),
-        metadata: syncKey
-          ? (await transaction.getObj(STOKEY_SYNC))?.syncMeta?.[syncKey]
-          : undefined,
-      }));
+      const recovered = await storage.withTransaction(async (transaction) => {
+        if (typeof transaction.getObjs === "function") {
+          const batch = await transaction.getObjs(
+            syncKey ? [key, STOKEY_SYNC] : [key]
+          );
+          return {
+            value: batch[key],
+            metadata: syncKey
+              ? batch[STOKEY_SYNC]?.syncMeta?.[syncKey]
+              : undefined,
+          };
+        }
+        return {
+          value: await transaction.getObj(key),
+          metadata: syncKey
+            ? (await transaction.getObj(STOKEY_SYNC))?.syncMeta?.[syncKey]
+            : undefined,
+        };
+      });
       if (!isCurrent()) return;
       value = recovered.value;
       metadata = recovered.metadata;
@@ -253,7 +267,11 @@ export function getStorageState(key, defaultValue) {
   const ensureLoaded = async () => {
     // An invalidation can supersede a read without initializing this state.
     // Wait for its replacement before callers rely on a hydrated snapshot.
-    while (!initialized) await (readPromise || load());
+    const initialSubVersion = subscriptionVersion;
+    while (!initialized || recovering) {
+      await (readPromise || load());
+      if (subscriptionVersion !== initialSubVersion) break;
+    }
   };
 
   const recover = async (error) => {
@@ -310,10 +328,15 @@ export function getStorageState(key, defaultValue) {
           // Preserve the legacy local-only save(null) behavior.
           receipt = { value: null, changed: false };
         } else {
-          receipt = await storage.saveEdit(key, intent.valueOrFn, syncKey, {
-            timestamp: intent.timestamp,
-            defaultValue,
-          });
+          receipt = await storage.saveEdit(
+            key,
+            intent.valueOrFn,
+            syncKey || undefined,
+            {
+              timestamp: intent.timestamp,
+              defaultValue,
+            }
+          );
         }
         // Acknowledge before the next write or reload may run.
         pending = pending.filter((item) => item !== intent);
@@ -362,7 +385,7 @@ export function getStorageState(key, defaultValue) {
       return recovering;
     },
     configureSync(keyToSync, handler) {
-      syncKey = keyToSync;
+      if (keyToSync) syncKey = keyToSync;
       if (handler) syncHandler = handler;
       scheduleSync();
     },

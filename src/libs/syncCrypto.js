@@ -22,12 +22,20 @@ const getSubtleCrypto = () => {
   return subtle;
 };
 
+const BASE64_CHUNK_SIZE = 0x8000;
+const AES_GCM_MIN_TAG_LENGTH = 16;
+
 const bytesToBase64 = (bytes) => {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
+    chunks.push(
+      String.fromCharCode.apply(
+        null,
+        bytes.subarray(i, Math.min(i + BASE64_CHUNK_SIZE, bytes.length))
+      )
+    );
   }
-  return btoa(binary);
+  return btoa(chunks.join(""));
 };
 
 const base64ToBytes = (base64) => {
@@ -103,6 +111,13 @@ const parseSyncValueEnvelope = (value) => {
  * @returns {Promise<string>}
  */
 export const encryptSyncValue = async (value, syncKey) => {
+  if (typeof value !== "string") {
+    throw new TypeError("Sync value must be a string");
+  }
+  if (!isNonEmptyString(syncKey)) {
+    throw new Error("Sync passphrase is required");
+  }
+  const subtle = getSubtleCrypto();
   const salt = globalThis.crypto.getRandomValues(
     new Uint8Array(SYNC_CRYPTO_SALT_LENGTH)
   );
@@ -110,7 +125,7 @@ export const encryptSyncValue = async (value, syncKey) => {
     new Uint8Array(SYNC_CRYPTO_IV_LENGTH)
   );
   const key = await deriveSyncKey(syncKey, salt);
-  const encrypted = await getSubtleCrypto().encrypt(
+  const encrypted = await subtle.encrypt(
     { name: SYNC_CRYPTO_ALG, iv },
     key,
     textEncoder.encode(value)
@@ -149,12 +164,27 @@ export const decryptSyncValue = async (value, syncKey) => {
     throw new Error("Unsupported sync encryption format");
   }
 
+  let salt;
+  let iv;
+  let data;
+  try {
+    salt = base64ToBytes(envelope.salt);
+    iv = base64ToBytes(envelope.iv);
+    data = base64ToBytes(envelope.data);
+  } catch {
+    throw new Error("Unsupported sync encryption format");
+  }
+  if (
+    salt.length !== SYNC_CRYPTO_SALT_LENGTH ||
+    iv.length !== SYNC_CRYPTO_IV_LENGTH ||
+    data.length < AES_GCM_MIN_TAG_LENGTH
+  ) {
+    throw new Error("Unsupported sync encryption format");
+  }
+
   const subtle = getSubtleCrypto();
   let decrypted;
   try {
-    const salt = base64ToBytes(envelope.salt);
-    const iv = base64ToBytes(envelope.iv);
-    const data = base64ToBytes(envelope.data);
     const key = await deriveSyncKey(syncKey, salt);
     decrypted = await subtle.decrypt({ name: SYNC_CRYPTO_ALG, iv }, key, data);
   } catch (err) {

@@ -25,7 +25,6 @@ const SYNC_KEYS = {
   [STOKEY_SETTING]: KV_SETTING_KEY,
   [STOKEY_RULES]: KV_RULES_KEY,
 };
-const sameValue = isSameStorageValue;
 const EDIT_DEFAULTS = {
   [STOKEY_SETTING]: DEFAULT_SETTING,
   [STOKEY_RULES]: DEFAULT_RULES,
@@ -48,36 +47,57 @@ export function updateSyncState(updater, options) {
   );
 }
 
-function preserveNewerSyncMeta(current, incoming) {
-  const merged = { ...current, ...incoming };
-  Object.entries(current || {}).forEach(([key, meta]) => {
-    const next = incoming?.[key];
-    if (
-      !next ||
-      meta.updateAt > next.updateAt ||
-      (meta.updateAt === next.updateAt &&
-        (meta.syncAt > next.syncAt ||
-          (meta.syncAt === next.syncAt &&
-            ((meta.pendingUpload && !next.pendingUpload) ||
-              (meta.firstAttemptAt && !next.firstAttemptAt)))))
-    ) {
-      merged[key] = meta;
-    }
-  });
+const toFiniteNonNeg = (value) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+
+const toPositiveFinite = (value) =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+
+function mergeSyncMetaEntry(a, b) {
+  const m1 = a && typeof a === "object" ? a : null;
+  const m2 = b && typeof b === "object" ? b : null;
+  if (!m1 && !m2) return { updateAt: 0, syncAt: 0 };
+  const u1 = toFiniteNonNeg(m1?.updateAt);
+  const u2 = toFiniteNonNeg(m2?.updateAt);
+  const s1 = toFiniteNonNeg(m1?.syncAt);
+  const s2 = toFiniteNonNeg(m2?.syncAt);
+  const f1 = toPositiveFinite(m1?.firstAttemptAt);
+  const f2 = toPositiveFinite(m2?.firstAttemptAt);
+  const firstAttemptAt = f1 && f2 ? Math.min(f1, f2) : f1 || f2;
+  let pendingUpload = false;
+  if (u1 > u2) {
+    pendingUpload = Boolean(m1?.pendingUpload);
+  } else if (u2 > u1) {
+    pendingUpload = Boolean(m2?.pendingUpload);
+  } else if (s1 > s2) {
+    pendingUpload = Boolean(m1?.pendingUpload);
+  } else if (s2 > s1) {
+    pendingUpload = Boolean(m2?.pendingUpload);
+  } else {
+    pendingUpload = Boolean(m1?.pendingUpload || m2?.pendingUpload);
+  }
+
+  const merged = {
+    updateAt: Math.max(u1, u2),
+    syncAt: Math.max(s1, s2),
+  };
+  if (firstAttemptAt && (merged.syncAt === 0 || pendingUpload)) {
+    merged.firstAttemptAt = firstAttemptAt;
+  }
+  if (pendingUpload) merged.pendingUpload = true;
   return merged;
 }
 
-/**
- * 扩展使用 browser.storage.local，非扩展页面使用 localStorage。
- * @param {string} key 键名
- * @param {*} val 待写入的字符串数据
- */
-async function rawSet(key, val) {
-  if (isExt) {
-    await browser.storage.local.set({ [key]: val });
-  } else {
-    window.localStorage.setItem(key, val);
+function preserveNewerSyncMeta(current, incoming) {
+  const keys = new Set([
+    ...Object.keys(current || {}),
+    ...Object.keys(incoming || {}),
+  ]);
+  const merged = {};
+  for (const key of keys) {
+    merged[key] = mergeSyncMetaEntry(current?.[key], incoming?.[key]);
   }
+  return merged;
 }
 
 /**
@@ -93,16 +113,17 @@ async function rawGet(key) {
   return window.localStorage.getItem(key);
 }
 
-/**
- * 跨平台存储底层删除操作。
- * @param {string} key 键名
- */
-async function rawDel(key) {
+async function rawGetMany(keys) {
+  const unique = [...new Set(keys)];
+  if (!unique.length) return {};
   if (isExt) {
-    await browser.storage.local.remove([key]);
-  } else {
-    window.localStorage.removeItem(key);
+    return (await browser.storage.local.get(unique)) || {};
   }
+  const result = {};
+  for (const key of unique) {
+    result[key] = window.localStorage.getItem(key);
+  }
+  return result;
 }
 
 /**
@@ -174,9 +195,7 @@ const get = rawGet;
 
 async function set(key, value) {
   return withStorageLock(async (coordinator) => {
-    if (coordinator?.commit)
-      await coordinator.commit([{ key, value, previous: await rawGet(key) }]);
-    else await rawSet(key, value);
+    await coordinator.commit([{ key, value, previous: await rawGet(key) }]);
   });
 }
 
@@ -184,17 +203,49 @@ async function del(key) {
   return withTransaction((transaction) => transaction.del(key));
 }
 
+function serializeStorageValue(value) {
+  const serialized = JSON.stringify(value);
+  if (serialized === undefined) {
+    throw new TypeError("Storage values must be JSON-serializable");
+  }
+  return serialized;
+}
+
 /** Stage writes, compensate failures, and notify only after persistence succeeds. */
 export function withTransaction(operation) {
   return withStorageLock(async (coordinator) => {
     const writes = new Map();
     const originals = new Map();
+    const readMany = async (keys) => {
+      const missing = [];
+      for (const key of keys) {
+        if (!writes.has(key) && !originals.has(key)) missing.push(key);
+      }
+      if (missing.length) {
+        const rawMap = await rawGetMany(missing);
+        for (const key of missing) {
+          const raw = rawMap[key];
+          originals.set(key, { raw, parsed: parseStoredValue(raw, key) });
+        }
+      }
+      const result = {};
+      for (const key of keys) {
+        result[key] = writes.has(key)
+          ? writes.get(key).value
+          : originals.get(key).parsed;
+      }
+      return result;
+    };
     const read = async (key) => {
       if (writes.has(key)) return writes.get(key).value;
-      if (!originals.has(key)) originals.set(key, await getObj(key));
-      return originals.get(key);
+      if (!originals.has(key)) {
+        const raw = await rawGet(key);
+        originals.set(key, { raw, parsed: parseStoredValue(raw, key) });
+      }
+      return originals.get(key).parsed;
     };
     const stage = async (key, value, remove = false, options = {}) => {
+      let serialized = remove ? null : serializeStorageValue(value);
       const current =
         (await read(key)) ??
         (key === STOKEY_SYNC && (options.syncStateUpdate || options.userEdit)
@@ -205,8 +256,9 @@ export function withTransaction(operation) {
           (field) => current[field] !== value[field]
         );
         const revision = current.destinationRevision || 0;
+        const { destinationRevision: _ignoredRev, ...cleanValue } = value;
         value = {
-          ...value,
+          ...cleanValue,
           ...(current.destinationRevision !== undefined ||
           (destinationChanged && !options.preserveDestination)
             ? {
@@ -219,12 +271,14 @@ export function withTransaction(operation) {
             ? { syncMeta: {} }
             : {}),
         };
+        serialized = serializeStorageValue(value);
       }
-      writes.set(key, { value, remove });
+      writes.set(key, { value, remove, serialized });
       return value;
     };
     const transaction = {
       getObj: read,
+      getObjs: readMany,
       setObj: (key, value) => stage(key, value),
       discard: (key) => writes.delete(key),
       del: (key) => stage(key, null, true),
@@ -242,51 +296,22 @@ export function withTransaction(operation) {
     };
     const result = await operation(transaction);
     if (!writes.size) return result;
-    const persisted = new Map();
-    const stageRaw = async (key, value) => {
-      if (!persisted.has(key))
-        persisted.set(key, { previous: await rawGet(key), value });
-      else persisted.get(key).value = value;
-    };
-    for (const [key, { value, remove }] of writes) {
-      await stageRaw(key, remove ? null : JSON.stringify(value));
-    }
-    const attempted = [];
-    try {
-      if (coordinator?.commit) {
-        await coordinator.commit(
-          [...persisted].map(([key, entry]) => ({ key, ...entry }))
-        );
-      } else {
-        for (const [key, { value }] of persisted) {
-          attempted.push(key);
-          if (value === null) await rawDel(key);
-          else await rawSet(key, value);
-        }
+    const missingRawKeys = [...writes.keys()].filter(
+      (key) => !originals.has(key)
+    );
+    if (missingRawKeys.length) {
+      const rawMap = await rawGetMany(missingRawKeys);
+      for (const key of missingRawKeys) {
+        const raw = rawMap[key];
+        originals.set(key, { raw, parsed: parseStoredValue(raw, key) });
       }
-    } catch (error) {
-      for (const key of attempted.reverse()) {
-        const { previous, value } = persisted.get(key);
-        try {
-          // Avoid compensation when a newer value is already observable.
-          const stored = await rawGet(key);
-          if (value === null ? stored != null : stored !== value) {
-            // A concurrent writer makes the outcome of this edit indeterminate.
-            if (stored !== previous && (stored != null || previous != null))
-              error.storageOutcome = "unknown";
-            continue;
-          }
-          if (previous === undefined || previous === null) await rawDel(key);
-          else await rawSet(key, previous);
-        } catch (recoveryError) {
-          error.storageRecoveryFailed = true;
-          error.storageOutcome = "unknown";
-          kissLog("Unable to compensate a storage transaction", recoveryError);
-        }
-      }
-      error.storageOutcome ||= "not-committed";
-      throw error;
     }
+    const entries = [...writes].map(([key, { serialized }]) => ({
+      key,
+      previous: originals.get(key)?.raw,
+      value: serialized,
+    }));
+    await coordinator.commit(entries);
     for (const [key, { value }] of writes) {
       publishStorageWrite(key, value, key === STOKEY_SYNC);
     }
@@ -306,11 +331,22 @@ async function stageEdit(
   syncKey,
   options = {}
 ) {
-  const { timestamp = Date.now(), defaultValue = EDIT_DEFAULTS[key] } = options;
+  const {
+    timestamp = Date.now(),
+    defaultValue = EDIT_DEFAULTS[key],
+    _captured = false,
+  } = options;
   const captured =
-    typeof valueOrFn === "function" ? valueOrFn : cloneStorageValue(valueOrFn);
-  const capturedDefault = cloneStorageValue(defaultValue);
-  const previous = (await transaction.getObj(key)) ?? capturedDefault;
+    typeof valueOrFn === "function" || _captured
+      ? valueOrFn
+      : cloneStorageValue(valueOrFn);
+  const keysToFetch =
+    syncKey && key !== STOKEY_SYNC ? [key, STOKEY_SYNC] : [key];
+  const fetched = await transaction.getObjs(keysToFetch);
+  const storedPrevious = fetched[key];
+  const previous =
+    storedPrevious ??
+    (_captured ? defaultValue : cloneStorageValue(defaultValue));
   const computed =
     typeof captured === "function"
       ? captured(cloneStorageValue(previous))
@@ -319,12 +355,13 @@ async function stageEdit(
     void Promise.resolve(computed).catch(() => {});
     throw new TypeError("Storage edit updaters must be synchronous");
   }
+  serializeStorageValue(computed);
   let value = cloneStorageValue(computed);
   const current =
     key === STOKEY_SYNC
       ? previous
       : syncKey
-        ? ((await transaction.getObj(STOKEY_SYNC)) ?? DEFAULT_SYNC)
+        ? (fetched[STOKEY_SYNC] ?? DEFAULT_SYNC)
         : undefined;
   const meta = current?.syncMeta?.[syncKey] || {};
   if (key === STOKEY_SYNC && value) {
@@ -332,13 +369,15 @@ async function stageEdit(
     const { destinationRevision, ...configuration } = value;
     value = {
       ...configuration,
-      syncMeta: cloneStorageValue(current?.syncMeta || {}),
+      ...(current?.syncMeta !== undefined || value.syncMeta !== undefined
+        ? { syncMeta: cloneStorageValue(current?.syncMeta || {}) }
+        : {}),
       ...(current?.destinationRevision !== undefined
         ? { destinationRevision: current.destinationRevision }
         : {}),
     };
   }
-  if (sameValue(previous, value))
+  if (isSameStorageValue(previous, value))
     return {
       value: cloneStorageValue(previous),
       changed: false,
@@ -375,6 +414,7 @@ export function saveEdit(
   const capturedOptions = {
     ...options,
     timestamp: options.timestamp ?? Date.now(),
+    _captured: true,
     ...(options.defaultValue !== undefined
       ? { defaultValue: cloneStorageValue(options.defaultValue) }
       : {}),
@@ -387,8 +427,9 @@ export function saveEdit(
 /** Read business data and sync settings within the page's write boundary. */
 export function readSyncSnapshot(storageKey) {
   return withTransaction(async (transaction) => {
-    const rawValue = await transaction.getObj(storageKey);
-    const syncConfig = (await transaction.getObj(STOKEY_SYNC)) || DEFAULT_SYNC;
+    const batch = await transaction.getObjs([storageKey, STOKEY_SYNC]);
+    const rawValue = batch[storageKey];
+    const syncConfig = batch[STOKEY_SYNC] || DEFAULT_SYNC;
     const value =
       storageKey === STOKEY_SETTING
         ? normalizeStoredSetting(rawValue)

@@ -286,16 +286,27 @@ export function installStorageCoordinator() {
       }
       pendingCommit = commitExtensionWrites(message.entries).then(
         () => {
-          if (!disconnected) port.postMessage({ type: "committed" });
+          if (!disconnected) {
+            try {
+              port.postMessage({ type: "committed" });
+            } catch {
+              disconnected = true;
+            }
+          }
         },
         (error) => {
-          if (!disconnected)
-            port.postMessage({
-              type: "committed",
-              error: error.message,
-              storageRecoveryFailed: error.storageRecoveryFailed,
-              storageOutcome: error.storageOutcome,
-            });
+          if (!disconnected) {
+            try {
+              port.postMessage({
+                type: "committed",
+                error: error.message,
+                storageRecoveryFailed: error.storageRecoveryFailed,
+                storageOutcome: error.storageOutcome,
+              });
+            } catch {
+              disconnected = true;
+            }
+          }
         }
       );
     });
@@ -306,6 +317,10 @@ export function installStorageCoordinator() {
       let holdExpired = false;
       const holdLimit = new Promise((resolve) => {
         holdTimer = setTimeout(() => {
+          if (pendingCommit) {
+            resolve();
+            return;
+          }
           // Set this before disconnect so a commit already queued in this turn
           // cannot overwrite the next writer.
           timedOut = true;
@@ -326,7 +341,8 @@ export function installStorageCoordinator() {
         // client. Its write then rejects instead of resolving as a success.
         await Promise.race([released, holdLimit]);
         clearTimeout(holdTimer);
-        if (holdExpired) {
+        if (holdExpired && !pendingCommit) {
+          disconnected = true;
           try {
             port.disconnect();
           } catch {

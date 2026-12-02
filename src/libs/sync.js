@@ -1,7 +1,5 @@
 import {
   APP_LCNAME,
-  GLOBAL_KEY,
-  GLOBLA_RULE,
   KV_SETTING_KEY,
   KV_RULES_KEY,
   OPT_SYNCTYPE_WEBDAV,
@@ -12,8 +10,6 @@ import {
 import {
   getSyncWithDefault,
   putSync,
-  getSettingWithDefault,
-  getRulesWithDefault,
   updateSyncState,
   storage,
 } from "./storage";
@@ -29,6 +25,7 @@ import { fetchPatcher } from "./fetch";
 import { kissLog } from "./log";
 import { encryptSyncValue, decryptSyncValue } from "./syncCrypto";
 import { checkRules } from "./rules";
+import { isSameStorageValue } from "./storageEquality";
 import {
   enqueueStorageSync,
   enqueueStorageWrite,
@@ -69,10 +66,21 @@ const ensureWebdavRequestPatched = () => {
  * @param {string} params.syncKey 账号密码或应用授权码
  * @returns {Promise<Object>} 返回最终云端与本地同步判定后的最新数据对象
  */
+const isValidRemoteUpdateAt = (value) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+const parseRemotePayload = (text) => {
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Invalid remote sync payload");
+  }
+  return parsed;
+};
+
 const syncByWebdav = async (
   data,
   { syncUrl, syncUser, syncKey },
-  { forceWrite = false } = {}
+  { forceWrite = false, readOnly = false, getUploadData } = {}
 ) => {
   ensureWebdavRequestPatched();
 
@@ -83,16 +91,26 @@ const syncByWebdav = async (
   const pathname = `/${APP_LCNAME}`;
   const filename = `/${APP_LCNAME}/${data.key}`;
 
-  // 1. 若云端应用根目录不存在，则创建对应文件夹
-  if ((await client.exists(pathname)) === false) {
+  // 1. 若云端应用根目录不存在，只读探针直接返回 null，常规写入才创建文件夹
+  const dirExists = await client.exists(pathname);
+  if (dirExists === false) {
+    if (readOnly) return null;
     await client.createDirectory(pathname);
   }
 
   // 2. 若云端文件已存在，则读取云端内容，对比 updateAt 时间戳以决定“谁覆盖谁”
-  const isExist = await client.exists(filename);
+  const isExist = dirExists !== false && (await client.exists(filename));
+  if (readOnly) {
+    if (!isExist) return null;
+    const cont = await client.getFileContents(filename, { format: "text" });
+    return parseRemotePayload(cont);
+  }
   if (isExist && !forceWrite) {
     const cont = await client.getFileContents(filename, { format: "text" });
-    const webData = JSON.parse(cont);
+    const webData = parseRemotePayload(cont);
+    if (!isValidRemoteUpdateAt(webData.updateAt)) {
+      throw new Error("Invalid remote sync timestamp");
+    }
 
     // REVIEW: 纯时间戳机制。若云端数据版本更新或与本地一致，则放弃本地上传，返回云端数据以更新本地
     if (webData.updateAt >= data.updateAt) {
@@ -101,8 +119,9 @@ const syncByWebdav = async (
   }
 
   // 3. 若云端没有该文件或本地数据更新，则把本地最新数据上传覆盖云端文件
-  await client.putFileContents(filename, JSON.stringify(data, null, 2));
-  return data;
+  const payload = getUploadData ? await getUploadData(!isExist) : data;
+  await client.putFileContents(filename, JSON.stringify(payload, null, 2));
+  return payload;
 };
 
 export const getGistId = (input = "") => {
@@ -129,19 +148,13 @@ const findGistByDescription = async (syncKey) => {
     })[0];
 };
 
-const getGistFilename = (key) => {
-  if (key.startsWith("kiss-rules_")) return `sync-rules_${key}`;
-  return key;
-};
-
 const syncByGist = async (
   data,
   { syncUrl, syncKey, destinationRevision = 0 },
-  { forceWrite = false } = {}
+  { forceWrite = false, readOnly = false, getUploadData } = {}
 ) => {
   let gistId = getGistId(syncUrl);
-  const filename = getGistFilename(data.key);
-  const content = JSON.stringify(data, null, 2);
+  const filename = data.key;
 
   if (!gistId) {
     const existingGist = await findGistByDescription(syncKey);
@@ -158,11 +171,13 @@ const syncByGist = async (
   }
 
   if (!gistId) {
+    if (readOnly) return null;
+    const payload = getUploadData ? await getUploadData(true) : data;
     const gist = await apiCreateGist(
       syncKey,
       {
         key: filename,
-        content,
+        content: JSON.stringify(payload, null, 2),
       },
       GIST_SYNC_DESCRIPTION
     );
@@ -173,24 +188,41 @@ const syncByGist = async (
         expectedDestinationRevision: destinationRevision,
       }
     );
-    return data;
+    return payload;
   }
 
   const gist = await apiGetGist(gistId, syncKey);
-  const file = gist.files?.[filename] || gist.files?.[data.key];
+  const file = gist.files?.[filename];
+  if (readOnly) {
+    if (!file) return null;
+    const fileContent =
+      file.truncated || !file.content
+        ? await apiFetchText(file.raw_url)
+        : file.content;
+    return parseRemotePayload(fileContent);
+  }
   if (file && !forceWrite) {
     const fileContent =
       file.truncated || !file.content
         ? await apiFetchText(file.raw_url)
         : file.content;
-    const gistData = JSON.parse(fileContent);
+    const gistData = parseRemotePayload(fileContent);
+    if (!isValidRemoteUpdateAt(gistData.updateAt)) {
+      throw new Error("Invalid remote sync timestamp");
+    }
     if (gistData.updateAt >= data.updateAt) {
       return gistData;
     }
   }
 
-  await apiUpdateGistFile(gistId, syncKey, filename, content);
-  return data;
+  const payload = getUploadData ? await getUploadData(!file) : data;
+  await apiUpdateGistFile(
+    gistId,
+    syncKey,
+    filename,
+    JSON.stringify(payload, null, 2)
+  );
+  return payload;
 };
 
 /**
@@ -271,17 +303,9 @@ const forceSyncDataWithEncryptKey = async (
   syncEncryptKey,
   expectedSyncConfig
 ) => {
-  const snapshot = await enqueueStorageWrite(storageKey, async () => {
-    const loaded = await storage.readSyncSnapshot(storageKey);
-    if (loaded?.syncConfig) return loaded;
-    return {
-      value:
-        storageKey === STOKEY_SETTING
-          ? await getSettingWithDefault()
-          : await getRulesWithDefault(),
-      syncConfig: await getSyncWithDefault(),
-    };
-  });
+  const snapshot = await enqueueStorageWrite(storageKey, () =>
+    storage.readSyncSnapshot(storageKey)
+  );
   const { value, syncConfig } = snapshot;
   const {
     syncType,
@@ -354,7 +378,7 @@ const forceSyncDataWithEncryptKey = async (
           [key]: concurrentEdit
             ? {
                 ...currentKeyMeta,
-                updateAt: Math.max(currentKeyMeta.updateAt || 0, updateAt),
+                updateAt: Math.max(currentKeyMeta.updateAt || 0, updateAt + 1),
                 syncAt: Date.now(),
                 pendingUpload: true,
               }
@@ -418,15 +442,22 @@ export const syncData = async (
   }
 
   const originalMeta = { ...(syncMeta[key] || {}) };
-  let { updateAt = 0, syncAt = 0 } = originalMeta;
+  const localUpdateAt = isValidRemoteUpdateAt(originalMeta.updateAt)
+    ? originalMeta.updateAt
+    : 0;
+  const syncAt = isValidRemoteUpdateAt(originalMeta.syncAt)
+    ? originalMeta.syncAt
+    : 0;
   const isFirstSync = syncAt === 0;
+  let updateAt = localUpdateAt;
   if (isFirstSync && !originalMeta.pendingUpload) {
     updateAt = 0; // 若从未同步过，将更新时间置 0 以触发首次拉取云端
   }
 
+  const serializedValue = JSON.stringify(value);
   const data = {
     key,
-    value: JSON.stringify(value),
+    value: serializedValue,
     // 修改口令时必须先读取远端密文，不能因为本地元数据较新而覆盖它。
     updateAt: forceRemoteRead ? 0 : updateAt,
   };
@@ -436,8 +467,6 @@ export const syncData = async (
     syncKey,
     destinationRevision,
   };
-
-  const encryptedData = await encryptSyncData(data, syncEncryptKey);
 
   if (!isRequestCurrent()) return;
 
@@ -466,15 +495,12 @@ export const syncData = async (
   }[key];
   if (isFirstSync && originalMeta.pendingUpload && !forceRemoteRead) {
     // A failed first attempt preserves edits, but does not prove that this
-    // passphrase can read the existing backup. Validate before replacing it.
-    const backup = await syncByType(
-      syncType,
-      { ...encryptedData, updateAt: 0 },
-      args
-    );
-    if (!backup) throw new Error("Unable to verify the existing sync backup");
-    const verified = await decryptSyncData(backup, syncEncryptKey);
-    JSON.parse(verified.value);
+    // passphrase can read the existing backup. Validate read-only before replacing it.
+    const backup = await syncByType(syncType, data, args, { readOnly: true });
+    if (backup) {
+      const verified = await decryptSyncData(backup, syncEncryptKey);
+      JSON.parse(verified.value);
+    }
 
     const currentConfig = await getSyncWithDefault();
     if (
@@ -489,18 +515,62 @@ export const syncData = async (
       args.syncUrl = currentConfig.syncUrl;
     }
   }
-  const remoteRes = await syncByType(syncType, encryptedData, args);
 
-  if (!remoteRes) {
+  // 延迟到真正需要上传时才执行 PBKDF2 加密，拉取远端时省去一次完整加密，
+  // 上传成功时也无需再对刚加密的本地数据解密。
+  let uploadedPayload = null;
+  let uploadedUpdateAt = data.updateAt;
+  const getUploadData = async (remoteMissing) => {
+    uploadedUpdateAt =
+      remoteMissing && isFirstSync && data.updateAt === 0
+        ? localUpdateAt || Date.now()
+        : data.updateAt;
+    uploadedPayload = await encryptSyncData(
+      { key, value: serializedValue, updateAt: uploadedUpdateAt },
+      syncEncryptKey
+    );
+    return uploadedPayload;
+  };
+
+  let remoteRes;
+  let remoteMissingOnReadOnly = false;
+  if (forceRemoteRead) {
+    remoteRes = await syncByType(syncType, data, args, { readOnly: true });
+    if (!remoteRes) {
+      remoteMissingOnReadOnly = true;
+    }
+  } else {
+    remoteRes = await syncByType(syncType, data, args, { getUploadData });
+  }
+
+  if (!remoteRes && !remoteMissingOnReadOnly) {
     throw new Error(`sync data got err: ${key}`);
   }
 
-  const res = await decryptSyncData(remoteRes, syncEncryptKey);
-  const newVal = JSON.parse(res.value);
-  // 首次同步时本地与远端时间戳可能同为 0；此时内容不同仍需应用远端数据。
+  const isUploaded = Boolean(uploadedPayload && remoteRes === uploadedPayload);
+  let res;
+  let newVal;
+  if (remoteMissingOnReadOnly) {
+    res = { key, value: serializedValue, updateAt: localUpdateAt };
+    newVal = value;
+  } else if (isUploaded) {
+    res = { key, value: serializedValue, updateAt: uploadedUpdateAt };
+    newVal = value;
+  } else {
+    if (!isValidRemoteUpdateAt(remoteRes.updateAt)) {
+      throw new Error("Invalid remote sync timestamp");
+    }
+    res = await decryptSyncData(remoteRes, syncEncryptKey);
+    newVal = JSON.parse(res.value);
+  }
+  // 首次同步时本地与远端时间戳可能同为 0；此时结构内容不同仍需应用远端数据。
   const isNew =
-    res.updateAt > updateAt ||
-    (isFirstSync && res.updateAt === updateAt && res.value !== data.value);
+    !remoteMissingOnReadOnly &&
+    !isUploaded &&
+    (res.updateAt > updateAt ||
+      (isFirstSync &&
+        res.updateAt === updateAt &&
+        !isSameStorageValue(newVal, value)));
 
   // A deferred consumer accepts the value and its metadata under one guard.
   // Never hold this metadata queue while waiting for another controller queue.
@@ -549,7 +619,7 @@ export const syncData = async (
         return retryState(current);
       }
       accepted = true;
-      if (!persistMeta) return undefined;
+      if (!persistMeta || remoteMissingOnReadOnly) return undefined;
       return {
         ...current,
         syncMeta: {
@@ -566,12 +636,9 @@ export const syncData = async (
   return result;
 };
 
-function normalizeRemoteSyncValue(storageKey, value) {
+export function normalizeRemoteSyncValue(storageKey, value) {
   if (storageKey === STOKEY_RULES) {
-    const checked = checkRules(value);
-    return checked.some((rule) => rule.pattern === GLOBAL_KEY)
-      ? checked
-      : [...checked, { ...GLOBLA_RULE }];
+    return checkRules(value, { ensureGlobal: true });
   }
   if (storageKey === STOKEY_SETTING) {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -582,130 +649,133 @@ function normalizeRemoteSyncValue(storageKey, value) {
   return value;
 }
 
-function syncStoredValue(key, storageKey, options = {}) {
-  return enqueueStorageSync(storageKey, async () => {
-    let originalState;
-    let originalEditVersion;
-    let originalCommittedVersion;
-    let value;
-    let result;
-    let requestConfig;
-    const hasNewEdit = () => {
-      const currentState = findStorageState(storageKey);
-      return (
-        (originalState && originalState.editVersion !== originalEditVersion) ||
-        (currentState && currentState !== originalState && currentState.dirty)
-      );
-    };
-    const hasCommittedEdit = () => {
-      const currentState = findStorageState(storageKey);
-      return (
-        (originalState &&
-          originalState.committedEditVersion !== originalCommittedVersion) ||
-        (currentState && currentState !== originalState && currentState.dirty)
-      );
-    };
-    const isCurrent = () => {
-      const currentState = findStorageState(storageKey);
-      return (
-        !hasNewEdit() &&
-        !currentState?.hasPendingEdits &&
-        !currentState?.isRecovering
-      );
-    };
-    do {
-      originalState = findStorageState(storageKey);
-      originalEditVersion = originalState?.editVersion;
-      originalCommittedVersion = originalState?.committedEditVersion;
-      const request = await enqueueStorageWrite(storageKey, () =>
-        storage.readSyncSnapshot(storageKey)
-      );
-      value = request.value;
-      requestConfig = request.syncConfig;
-      if (hasNewEdit()) continue;
-      result = await syncData(key, value, {
-        ...options,
-        deferCommit: true,
-        isRequestCurrent: isCurrent,
-        syncConfig: requestConfig,
-      });
-      if (result || !hasNewEdit()) break;
-    } while (true);
-    if (!result) return result;
-    const commitDownloadedValue = async ({ expectedConfig } = {}) => {
-      let destinationValid = true;
-      const storedValue = result.isNew
-        ? normalizeRemoteSyncValue(storageKey, result.value)
-        : result.value;
-      const commitState = findStorageState(storageKey);
-      const enqueueCommit = commitState
-        ? commitState.enqueueWrite
-        : (operation) => enqueueStorageWrite(storageKey, operation);
-      const accepted = await enqueueCommit(async () => {
-        try {
-          const committed = await result.commit({
-            applyValue: async (transaction) => {
-              if (result.isNew) {
-                await transaction.setObj(storageKey, storedValue);
-              }
-            },
-            isCurrent,
-            onCheckDestination: expectedConfig
-              ? (current) => {
-                  destinationValid = isSameRotationConfig(
-                    current,
-                    expectedConfig
-                  );
-                  return destinationValid;
-                }
-              : undefined,
-            shouldRetry: hasCommittedEdit,
-            getRetryTimestamp: () =>
-              Math.max(
-                originalState?.editTimestamp || 0,
-                findStorageState(storageKey)?.editTimestamp || 0
-              ),
-          });
-          const currentState = findStorageState(storageKey);
-          if (committed && currentState && isCurrent()) {
+async function syncStoredValueUnlocked(key, storageKey, options = {}) {
+  let originalState;
+  let originalEditVersion;
+  let originalCommittedVersion;
+  let value;
+  let result;
+  let requestConfig;
+  const hasNewEdit = () => {
+    const currentState = findStorageState(storageKey);
+    return (
+      (originalState && originalState.editVersion !== originalEditVersion) ||
+      (currentState && currentState !== originalState && currentState.dirty)
+    );
+  };
+  const hasCommittedEdit = () => {
+    const currentState = findStorageState(storageKey);
+    return (
+      (originalState &&
+        originalState.committedEditVersion !== originalCommittedVersion) ||
+      (currentState && currentState !== originalState && currentState.dirty)
+    );
+  };
+  const isCurrent = () => {
+    const currentState = findStorageState(storageKey);
+    return (
+      !hasNewEdit() &&
+      !currentState?.hasPendingEdits &&
+      !currentState?.isRecovering
+    );
+  };
+  do {
+    originalState = findStorageState(storageKey);
+    originalEditVersion = originalState?.editVersion;
+    originalCommittedVersion = originalState?.committedEditVersion;
+    const request = await enqueueStorageWrite(storageKey, () =>
+      storage.readSyncSnapshot(storageKey)
+    );
+    value = request.value;
+    requestConfig = request.syncConfig;
+    if (hasNewEdit()) continue;
+    result = await syncData(key, value, {
+      ...options,
+      deferCommit: true,
+      isRequestCurrent: isCurrent,
+      syncConfig: requestConfig,
+    });
+    if (result || !hasNewEdit()) break;
+  } while (true);
+  if (!result) return result;
+  const commitDownloadedValue = async ({ expectedConfig } = {}) => {
+    let destinationValid = true;
+    const storedValue = result.isNew
+      ? normalizeRemoteSyncValue(storageKey, result.value)
+      : result.value;
+    const commitState = findStorageState(storageKey);
+    const enqueueCommit = commitState
+      ? commitState.enqueueWrite
+      : (operation) => enqueueStorageWrite(storageKey, operation);
+    const accepted = await enqueueCommit(async () => {
+      try {
+        const committed = await result.commit({
+          applyValue: async (transaction) => {
             if (result.isNew) {
-              currentState.acceptValue(storedValue);
-            } else if (options.persistMeta !== false) {
-              currentState.markSynced(currentState.revision);
+              await transaction.setObj(storageKey, storedValue);
             }
+          },
+          isCurrent,
+          onCheckDestination: expectedConfig
+            ? (current) => {
+                destinationValid = isSameRotationConfig(
+                  current,
+                  expectedConfig
+                );
+                return destinationValid;
+              }
+            : undefined,
+          shouldRetry: hasCommittedEdit,
+          getRetryTimestamp: () =>
+            Math.max(
+              originalState?.editTimestamp || 0,
+              findStorageState(storageKey)?.editTimestamp || 0
+            ),
+        });
+        const currentState = findStorageState(storageKey);
+        if (committed && currentState && isCurrent()) {
+          if (result.isNew) {
+            currentState.acceptValue(storedValue);
+          } else if (options.persistMeta !== false) {
+            currentState.markSynced(currentState.revision);
           }
-          return committed;
-        } catch (error) {
-          const currentState = findStorageState(storageKey);
-          if (
-            currentState &&
-            (error?.storageRecoveryFailed ||
-              error?.storageOutcome === "unknown")
-          ) {
-            await currentState.recover(error);
-          }
-          throw error;
         }
-      });
-      if (!destinationValid) {
-        throw new Error("Sync destination changed during the request");
+        return committed;
+      } catch (error) {
+        const currentState = findStorageState(storageKey);
+        if (
+          currentState &&
+          (error?.storageRecoveryFailed || error?.storageOutcome === "unknown")
+        ) {
+          await currentState.recover(error);
+        }
+        throw error;
       }
-      return accepted;
-    };
-    // Key rotation intentionally validates every remote file before applying any.
-    if (options.applyRemote === false && options.persistMeta === false) {
-      return {
-        value: result.value,
-        isNew: result.isNew,
-        syncConfig: requestConfig,
-        apply: commitDownloadedValue,
-      };
+    });
+    if (!destinationValid) {
+      throw new Error("Sync destination changed during the request");
     }
-    const accepted = await commitDownloadedValue();
-    return accepted
-      ? { value: result.value, isNew: result.isNew }
-      : { value, isNew: false };
-  });
+    return accepted;
+  };
+  // Key rotation intentionally validates every remote file before applying any.
+  if (options.applyRemote === false && options.persistMeta === false) {
+    return {
+      value: result.value,
+      isNew: result.isNew,
+      syncConfig: requestConfig,
+      apply: commitDownloadedValue,
+    };
+  }
+  const accepted = await commitDownloadedValue();
+  return accepted
+    ? { value: result.value, isNew: result.isNew }
+    : { value, isNew: false };
+}
+
+function syncStoredValue(key, storageKey, options = {}) {
+  return enqueueStorageSync(storageKey, () =>
+    syncStoredValueUnlocked(key, storageKey, options)
+  );
 }
 
 /**
@@ -763,75 +833,85 @@ export const syncSettingAndRules = async (options) => {
  * @param {string} params.newEncryptKey 用于重新加密数据的新口令
  * @returns {Promise<void>}
  */
-export const changeSyncEncryptKey = async ({
-  oldEncryptKey,
-  newEncryptKey,
-}) => {
-  const synced = await syncSettingAndRules({
-    syncEncryptKey: oldEncryptKey,
-    forceRemoteRead: true,
-    persistMeta: false,
-    applyRemote: false,
-  });
+export const changeSyncEncryptKey = ({ oldEncryptKey, newEncryptKey }) =>
+  enqueueStorageSync(STOKEY_SETTING, () =>
+    enqueueStorageSync(STOKEY_RULES, async () => {
+      const rotationOptions = {
+        syncEncryptKey: oldEncryptKey,
+        forceRemoteRead: true,
+        persistMeta: false,
+        applyRemote: false,
+      };
+      const setting = await syncStoredValueUnlocked(
+        KV_SETTING_KEY,
+        STOKEY_SETTING,
+        rotationOptions
+      );
+      const rules = await syncStoredValueUnlocked(
+        KV_RULES_KEY,
+        STOKEY_RULES,
+        rotationOptions
+      );
 
-  if (!synced.setting || !synced.rules) {
-    throw new Error("sync setting is incomplete");
-  }
-  const expectedConfig = synced.setting.syncConfig;
-  if (!isSameRotationConfig(synced.rules.syncConfig, expectedConfig)) {
-    throw new Error("Sync destination changed during the request");
-  }
+      if (!setting || !rules) {
+        throw new Error("sync setting is incomplete");
+      }
+      const expectedConfig = setting.syncConfig;
+      if (!isSameRotationConfig(rules.syncConfig, expectedConfig)) {
+        throw new Error("Sync destination changed during the request");
+      }
 
-  // 远端设置和规则都通过旧口令校验后，按原快照守卫提交较新版本，防止覆盖并发新编辑。
-  await synced.setting.apply({ expectedConfig });
-  await synced.rules.apply({ expectedConfig });
+      // 远端设置和规则都通过旧口令校验后，按原快照守卫提交较新版本，防止覆盖并发新编辑。
+      await setting.apply({ expectedConfig });
+      await rules.apply({ expectedConfig });
 
-  await forceSyncDataWithEncryptKey(
-    KV_SETTING_KEY,
-    STOKEY_SETTING,
-    newEncryptKey,
-    expectedConfig
-  );
-  try {
-    await forceSyncDataWithEncryptKey(
-      KV_RULES_KEY,
-      STOKEY_RULES,
-      newEncryptKey,
-      expectedConfig
-    );
-  } catch (rulesError) {
-    // 第二个文件回写失败时，尝试用旧口令回滚第一个文件，避免两端密文口令分裂。
-    try {
       await forceSyncDataWithEncryptKey(
         KV_SETTING_KEY,
         STOKEY_SETTING,
-        oldEncryptKey,
+        newEncryptKey,
         expectedConfig
       );
-    } catch (rollbackError) {
-      kissLog("rollback sync encrypt key failed", rollbackError);
-      const combined = new Error(
-        `Failed to re-encrypt rules and rollback setting with old passphrase: ${rulesError?.message || rulesError}`
-      );
-      combined.cause = { error: rulesError, rollbackError };
-      throw combined;
-    }
-    const wrapped = new Error(
-      `Failed to re-encrypt rules; setting rolled back to old passphrase: ${rulesError?.message || rulesError}`
-    );
-    wrapped.cause = rulesError;
-    throw wrapped;
-  }
+      try {
+        await forceSyncDataWithEncryptKey(
+          KV_RULES_KEY,
+          STOKEY_RULES,
+          newEncryptKey,
+          expectedConfig
+        );
+      } catch (rulesError) {
+        // 第二个文件回写失败时，尝试用旧口令回滚第一个文件，避免两端密文口令分裂。
+        try {
+          await forceSyncDataWithEncryptKey(
+            KV_SETTING_KEY,
+            STOKEY_SETTING,
+            oldEncryptKey,
+            expectedConfig
+          );
+        } catch (rollbackError) {
+          kissLog("rollback sync encrypt key failed", rollbackError);
+          const combined = new Error(
+            `Failed to re-encrypt rules and rollback setting with old passphrase: ${rulesError?.message || rulesError}`
+          );
+          combined.cause = { error: rulesError, rollbackError };
+          throw combined;
+        }
+        const wrapped = new Error(
+          `Failed to re-encrypt rules; setting rolled back to old passphrase: ${rulesError?.message || rulesError}`
+        );
+        wrapped.cause = rulesError;
+        throw wrapped;
+      }
 
-  await putSync(
-    { syncEncryptKey: newEncryptKey },
-    {
-      preserveDestination: true,
-      expectedDestinationRevision: expectedConfig.destinationRevision || 0,
-      expectedSyncEncryptKey: expectedConfig.syncEncryptKey || "",
-    }
+      await putSync(
+        { syncEncryptKey: newEncryptKey },
+        {
+          preserveDestination: true,
+          expectedDestinationRevision: expectedConfig.destinationRevision || 0,
+          expectedSyncEncryptKey: expectedConfig.syncEncryptKey || "",
+        }
+      );
+    })
   );
-};
 
 /**
  * 包装错误捕获的完整同步链入口。

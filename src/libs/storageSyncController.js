@@ -1,31 +1,8 @@
-import {
-  GLOBAL_KEY,
-  GLOBLA_RULE,
-  STOKEY_RULES,
-  STOKEY_SETTING,
-  STOKEY_SYNC,
-} from "../config";
+import { STOKEY_SYNC } from "../config";
 import { storage } from "./storage";
 import { isSameStorageValue } from "./storageEquality";
 import { kissLog } from "./log";
-import { checkRules } from "./rules";
-import { syncData } from "./sync";
-
-function normalizeSyncedValue(key, value) {
-  if (key === STOKEY_RULES) {
-    const checked = checkRules(value);
-    return checked.some((rule) => rule.pattern === GLOBAL_KEY)
-      ? checked
-      : [...checked, { ...GLOBLA_RULE }];
-  }
-  if (key === STOKEY_SETTING) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new Error("Invalid synced setting data");
-    }
-    return value;
-  }
-  return value;
-}
+import { normalizeRemoteSyncValue, syncData } from "./sync";
 
 /** Run synchronization independently of the lifetime of a React subscriber. */
 export function syncStorageState(key, syncKey, state, revision, value) {
@@ -40,10 +17,10 @@ export function syncStorageState(key, syncKey, state, revision, value) {
     if (!isCurrent() || !state.dirty) return;
     let recoveredInWriteQueue = false;
     try {
-      const request = await storage.withTransaction(async (transaction) => ({
-        value: await transaction.getObj(key),
-        config: await transaction.getObj(STOKEY_SYNC),
-      }));
+      const request = await storage.withTransaction(async (transaction) => {
+        const batch = await transaction.getObjs([key, STOKEY_SYNC]);
+        return { value: batch[key], config: batch[STOKEY_SYNC] };
+      });
       if (!isCurrent()) return;
       if (!isSameStorageValue(value, request.value)) {
         await state.load();
@@ -57,7 +34,7 @@ export function syncStorageState(key, syncKey, state, revision, value) {
       });
       if (!result) return;
       const nextValue = result.isNew
-        ? normalizeSyncedValue(key, result.value)
+        ? normalizeRemoteSyncValue(key, result.value)
         : result.value;
       const accepted = await state.enqueueWrite(async () => {
         try {

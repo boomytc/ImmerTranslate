@@ -24,6 +24,9 @@ function invalidate(key) {
 
 function watchPlatformEvents() {
   const onResume = () => invalidate(null);
+  const onPageShow = (event) => {
+    if (event?.persisted) invalidate(null);
+  };
   const onExtensionChange = (changes, areaName) => {
     if (areaName === "local") Object.keys(changes).forEach(invalidate);
   };
@@ -38,7 +41,7 @@ function watchPlatformEvents() {
   }
   if (typeof window !== "undefined") {
     window.addEventListener("focus", onResume);
-    window.addEventListener("pageshow", onResume);
+    window.addEventListener("pageshow", onPageShow);
   }
   return () => {
     if (isExt) {
@@ -48,7 +51,7 @@ function watchPlatformEvents() {
     }
     if (typeof window !== "undefined") {
       window.removeEventListener("focus", onResume);
-      window.removeEventListener("pageshow", onResume);
+      window.removeEventListener("pageshow", onPageShow);
     }
   };
 }
