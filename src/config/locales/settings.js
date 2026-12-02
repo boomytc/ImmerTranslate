@@ -3,18 +3,6 @@ export const SETTINGS_I18N = {
     zh: `悬浮按钮外观`,
     en: `Floating button appearance`,
   },
-  fab_preview_light: {
-    zh: `浅色预览`,
-    en: `Light preview`,
-  },
-  fab_preview_dark: {
-    zh: `深色预览`,
-    en: `Dark preview`,
-  },
-  fab_preview_theme_hint: {
-    zh: `点击切换深浅色`,
-    en: `Click to switch light and dark`,
-  },
   fab_preview_refresh_helper: {
     zh: `刷新已打开的网页后，新设置生效。`,
     en: `Refresh open pages to apply the new settings.`,
@@ -42,18 +30,6 @@ export const SETTINGS_I18N = {
   fab_size_helper: {
     zh: `{min}-{max} px · 默认 {default} px`,
     en: `{min}-{max} px · Default {default} px`,
-  },
-  fab_size_s: {
-    zh: `小 (36px)`,
-    en: `S (36px)`,
-  },
-  fab_size_m: {
-    zh: `中 (48px)`,
-    en: `M (48px)`,
-  },
-  fab_size_l: {
-    zh: `大 (56px)`,
-    en: `L (56px)`,
   },
   api_actions: {
     zh: `接口操作`,
@@ -90,10 +66,6 @@ export const SETTINGS_I18N = {
   overview_ready_title: {
     zh: `翻译服务已就绪`,
     en: `Translation ready`,
-  },
-  overview_ready_subtitle: {
-    zh: `当前已启用 {count} 个可用翻译服务`,
-    en: `{count} active translation services`,
   },
   overview_ready_count: {
     zh: `{count} 个可用服务`,
@@ -210,10 +182,6 @@ export const SETTINGS_I18N = {
   search_personal_rules: {
     zh: `搜索个人规则域名或网址...`,
     en: `Search personal rules by domain or pattern...`,
-  },
-  personal_rules_empty: {
-    zh: `暂无个人规则，点击上方「添加」创建站点专属配置`,
-    en: `No personal rules yet. Click Add above to create a site-specific rule.`,
   },
   delete_style_confirm: {
     zh: `确定删除自定义样式「{name}」吗？`,

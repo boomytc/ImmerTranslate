@@ -22,7 +22,8 @@ import {
   OPT_SKIPLANGS_SELECTION,
 } from "../../config";
 import ShortcutInput from "./ShortcutInput";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useBlurDraft } from "./optionHelpers";
 import { limitNumber } from "../../libs/utils";
 import { useTranbox } from "../../hooks/Tranbox";
 import { isExt } from "../../libs/client";
@@ -54,7 +55,6 @@ const INTERACT_MODES = [
 export default function Tranbox() {
   const i18n = useI18n();
   const { tranboxSetting, updateTranbox } = useTranbox();
-  const [blacklistDraft, setBlacklistDraft] = useState(null);
   const shortcutMap = useOverviewShortcuts({ tranboxSetting });
   const { enabledApis, aiEnabledApis } = useApiList();
   const { prompts } = usePromptList();
@@ -114,6 +114,11 @@ export default function Tranbox() {
     blacklist = "",
     skipLangs = [],
   } = tranboxSetting;
+  const {
+    value: blacklistValue,
+    setDraft: setBlacklistDraft,
+    commit: commitBlacklist,
+  } = useBlurDraft(blacklist, (value) => updateTranbox({ blacklist: value }));
 
   // 失效下拉值兜底，避免指向已禁用服务或已删除提示词时触发 MUI out-of-range 警告
   const safeApiSlugs = (Array.isArray(apiSlugs) ? apiSlugs : []).filter(
@@ -469,14 +474,10 @@ export default function Tranbox() {
           size="small"
           helperText={i18n("pattern_helper")}
           name="blacklist"
-          value={blacklistDraft ?? blacklist}
+          value={blacklistValue}
           inputProps={{ "aria-label": i18n("blacklist") }}
           onChange={(e) => setBlacklistDraft(e.target.value)}
-          onBlur={(e) => {
-            const value = e.target.value;
-            setBlacklistDraft(null);
-            if (value !== blacklist) updateTranbox({ blacklist: value });
-          }}
+          onBlur={(e) => commitBlacklist(e.target.value)}
           maxRows={10}
           multiline
         />

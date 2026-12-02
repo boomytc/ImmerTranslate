@@ -5,10 +5,6 @@
 
 import { SETTINGS_I18N } from "./locales/settings";
 import { RULE_EDITOR_I18N } from "./i18n.ruleEditor";
-export const UI_LANGS = [
-  ["en", "English"],
-  ["zh", "简体中文"],
-];
 const requestHookHelperZH = `第一个参数包含如下字段：'texts', 'from', 'to', 'url', 'key', 'model', 'systemPrompt', ...
 返回值必须是包含以下字段的对象：'url', 'body', 'headers', 'method'
 如返回空值，则 hook 函数不会产生任何效果。
@@ -308,14 +304,6 @@ export const I18N = {
     zh: `复制为模板`,
     en: `Duplicate as template`,
   },
-  delete_prompt_confirm: {
-    zh: `确定删除这份提示词吗？`,
-    en: `Delete this prompt?`,
-  },
-  custom_prompt: {
-    zh: `自定义提示词`,
-    en: `Custom prompt`,
-  },
   add_prompt: {
     zh: `新增提示词`,
     en: `Add prompt`,
@@ -536,10 +524,6 @@ export const I18N = {
     zh: `需要翻译的目标元素（遵循 CSS 选择器语法；开启自动扫描页面后本项不生效）。`,
     en: `Target elements to translate using CSS selector syntax (ignored when auto page scanning is enabled).`,
   },
-  translate_switch: {
-    zh: `切换网页翻译`,
-    en: `Toggle page translation`,
-  },
   default_enabled: {
     zh: `默认开启`,
     en: `Enabled`,
@@ -547,10 +531,6 @@ export const I18N = {
   default_disabled: {
     zh: `默认关闭`,
     en: `Disabled`,
-  },
-  selector: {
-    zh: `选择器`,
-    en: `Selector`,
   },
   target_selector: {
     zh: `需翻译节点选择器`,
@@ -644,10 +624,6 @@ export const I18N = {
     zh: `导出`,
     en: `Export`,
   },
-  export_translation: {
-    zh: `导出释义`,
-    en: `Export Translation`,
-  },
   error_cant_be_blank: {
     zh: `不能为空`,
     en: `Can not be blank`,
@@ -659,10 +635,6 @@ export const I18N = {
   error_wrong_file_type: {
     zh: `错误的文件类型`,
     en: `Wrong file type`,
-  },
-  error_fetch_url: {
-    zh: `请检查url地址是否正确或稍后再试。`,
-    en: `Please check if the url address is correct or try again later.`,
   },
   if_clear_cache: {
     zh: `自动清除缓存（默认缓存 7 天）`,
@@ -775,10 +747,6 @@ export const I18N = {
   error_got_some_wrong: {
     zh: `抱歉，出错了！`,
     en: `Sorry, something went wrong!`,
-  },
-  click_test: {
-    zh: `翻译测试`,
-    en: `Test translation`,
   },
   test_success: {
     zh: `测试成功`,
@@ -936,28 +904,8 @@ export const I18N = {
     zh: `“切换网页翻译”快捷键`,
     en: `Toggle translation shortcut`,
   },
-  toggle_transonly_shortcut: {
-    zh: `“切换仅显示译文”快捷键`,
-    en: `Hide original shortcut`,
-  },
-  toggle_style_shortcut: {
-    zh: `“切换样式”快捷键`,
-    en: `Switch style shortcut`,
-  },
-  toggle_popup_shortcut: {
-    zh: `“打开弹窗”快捷键`,
-    en: `Open popup shortcut`,
-  },
-  open_setting_shortcut: {
-    zh: `“打开设置”快捷键`,
-    en: `Open settings shortcut`,
-  },
   hide_fab_button: {
     zh: `悬浮按钮显示`,
-    en: `Floating button`,
-  },
-  fab_control: {
-    zh: `悬浮球`,
     en: `Floating button`,
   },
   fab_global_switch: {
@@ -995,10 +943,6 @@ export const I18N = {
   fab_shown_sites: {
     zh: `全局隐藏时显示的网站`,
     en: `Sites shown while the button is hidden globally`,
-  },
-  fab_exception_list_helper: {
-    zh: `「隐藏网站」在全局显示时隐藏悬浮球；「显示网站」在全局隐藏时显示悬浮球。不带斜杠和协议的条目按主机名匹配，*.example.com 含该域名及子域名；带路径或协议的条目仍支持星号(*)。多个网址用换行或逗号分隔。`,
-    en: `Hidden sites hide the button while it is shown globally. Shown sites keep it visible while it is hidden globally. Entries without a slash or protocol match the hostname; *.example.com includes that domain and its subdomains. Entries with a path or protocol still support *. Separate URLs with newlines or commas.`,
   },
   selection_translate_site_blocked: {
     zh: `此站已禁用`,
@@ -1260,10 +1204,6 @@ export const I18N = {
     zh: `已关闭`,
     en: `Disabled`,
   },
-  popup_domain_allowed: {
-    zh: `未屏蔽`,
-    en: `Not blocked`,
-  },
   popup_domain_blocked: {
     zh: `已屏蔽`,
     en: `Blocked`,
@@ -1295,10 +1235,6 @@ export const I18N = {
   popup_more_services: {
     zh: `更多翻译服务`,
     en: `More translation services`,
-  },
-  popup_support: {
-    zh: `支持`,
-    en: `Support`,
   },
   popup_text_translation: {
     zh: `文本翻译`,
@@ -1436,21 +1372,9 @@ export const I18N = {
     zh: `译文样式`,
     en: `Translation styles`,
   },
-  settings_custom_css: {
-    zh: `自定义 CSS`,
-    en: `Custom CSS`,
-  },
-  settings_custom_css_description: {
-    zh: `为译文编写附加样式规则`,
-    en: `Create additional presentation rules for translated text`,
-  },
   settings_style_library: {
     zh: `样式库`,
     en: `Style library`,
-  },
-  settings_style_library_description: {
-    zh: `{0} 个自定义样式 · {1} 个内置样式`,
-    en: `{0} custom styles · {1} built-in styles`,
   },
   settings_detailed_controls: {
     zh: `详细设置`,
@@ -1556,18 +1480,6 @@ export const I18N = {
     zh: `自定义选项`,
     en: `Custom option`,
   },
-  translate_selected_text: {
-    zh: `翻译选中文字`,
-    en: `Translate selected text`,
-  },
-  toggle_style: {
-    zh: `切换样式`,
-    en: `Toggle style`,
-  },
-  open_menu: {
-    zh: `打开弹窗菜单`,
-    en: `Open popup menu`,
-  },
   open_setting: {
     zh: `打开设置`,
     en: `Open settings`,
@@ -1640,6 +1552,10 @@ export const I18N = {
     zh: `请先填写 Key。仍可手动填写模型 ID`,
     en: `Enter a key first. You can still type a model ID manually.`,
   },
+  model_list_missing_url: {
+    zh: `请先填写接口地址。仍可手动填写模型 ID`,
+    en: `Enter an API URL first. You can still type a model ID manually.`,
+  },
   fetch_model_list: {
     zh: `拉取模型列表`,
     en: `Fetch model list`,
@@ -1651,10 +1567,6 @@ export const I18N = {
   get_api_key: {
     zh: `获取 API Key`,
     en: `Get API key`,
-  },
-  key_configured: {
-    zh: `已配置`,
-    en: `Configured`,
   },
   key_required: {
     zh: `需要密钥`,
@@ -1683,10 +1595,6 @@ export const I18N = {
   model_list_empty: {
     zh: `未获取到模型列表，可手动填写`,
     en: `No models found. You can enter one manually.`,
-  },
-  is_disabled: {
-    zh: `禁用服务`,
-    en: `Disable service`,
   },
   is_pinned: {
     zh: `置顶显示`,
@@ -1755,10 +1663,6 @@ export const I18N = {
   has_shadowroot: {
     zh: `扫描 Shadow DOM`,
     en: `Scan Shadow DOM`,
-  },
-  mousehover_translate: {
-    zh: `鼠标悬停翻译`,
-    en: `Hover translation`,
   },
   use_mousehover_translation: {
     zh: `启用鼠标悬停翻译`,
@@ -1876,10 +1780,6 @@ export const I18N = {
     zh: `保留富文本`,
     en: `Keep rich text`,
   },
-  transonly_alt: {
-    zh: `切换仅显示译文`,
-    en: `Hide original`,
-  },
   confirm_title: {
     zh: `确认`,
     en: `Confirm`,
@@ -1903,10 +1803,6 @@ export const I18N = {
   translation_style: {
     zh: `翻译风格`,
     en: `Translation style`,
-  },
-  placeholder: {
-    zh: `占位符`,
-    en: `Placeholder`,
   },
   btn_tip_click_away: {
     zh: `锁定翻译框（点击外部不关闭）`,
@@ -1948,29 +1844,9 @@ export const I18N = {
     zh: `语言检测`,
     en: `Language detection`,
   },
-  detected_result: {
-    zh: `检测结果`,
-    en: `Detected language`,
-  },
   subtitle_translate: {
     zh: `字幕翻译`,
     en: `Subtitle translation`,
-  },
-  bilingual_subtitles: {
-    zh: `双语字幕`,
-    en: `Bilingual subtitles`,
-  },
-  download_subtitles_vtt: {
-    zh: `下载字幕 (VTT)`,
-    en: `Download subtitles (VTT)`,
-  },
-  download_raw_subtitle_events_json: {
-    zh: `下载源数据 (JSON)`,
-    en: `Download source data (JSON)`,
-  },
-  download_translation_subtitles_vtt: {
-    zh: `下载译文字幕 (VTT)`,
-    en: `Download translation subtitles (VTT)`,
   },
   toggle_subtitle_translate: {
     zh: `启用字幕翻译`,
@@ -2120,10 +1996,6 @@ export const I18N = {
     zh: `内置样式`,
     en: `Built-in styles`,
   },
-  style_preview_source: {
-    zh: `Hello, world`,
-    en: `Bonjour, le monde`,
-  },
   style_preview_translation: {
     zh: `你好，世界`,
     en: `Hello, world`,
@@ -2172,18 +2044,6 @@ export const I18N = {
     zh: `未获得剪贴板读取权限，功能保持关闭`,
     en: `Clipboard access was not granted, so the feature remains disabled`,
   },
-  comment_support: {
-    zh: `好评支持`,
-    en: `Leave a review`,
-  },
-  appreciate_support: {
-    zh: `赞赏支持`,
-    en: `Support with a tip`,
-  },
-  toggle_transbox: {
-    zh: `切换翻译窗`,
-    en: `Toggle selection panel`,
-  },
   copy: {
     zh: `复制`,
     en: `Copy`,
@@ -2204,14 +2064,6 @@ export const I18N = {
     zh: `显示翻译圆点`,
     en: `Show translation dot`,
   },
-  show_dot_always: {
-    zh: `总是显示`,
-    en: `Always`,
-  },
-  show_dot_disable: {
-    zh: `禁用`,
-    en: `Disable`,
-  },
   rule_disabled: {
     zh: `规则已禁用`,
     en: `Rule disabled`,
@@ -2231,10 +2083,6 @@ export const I18N = {
   subtitle_style_preview: {
     zh: `样式预览`,
     en: `Style preview`,
-  },
-  subtitle_preview_sample: {
-    zh: `这是示例字幕文本`,
-    en: `This is an example subtitle`,
   },
   font_size: {
     zh: `字体大小`,

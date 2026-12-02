@@ -981,15 +981,18 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
         return;
       }
 
-      // 缺 Key 或地址时不发请求，但把失败显示在 Model 下方；模型 ID 仍可手填。
-      if (!listUrl || !key?.trim()) {
+      // 缺地址或需密钥但未填写有效 Key 时不发请求，但把失败显示在 Model 下方；免密引擎（如 Ollama）直接放行。
+      const missingKey = isMissingRequiredApiKey({ apiType, key });
+      if (!listUrl || missingKey) {
         modelListRequestIdRef.current += 1;
         requestedModelListKeyRef.current = "";
         setModelOptions([]);
         setModelThinkingCapabilities({});
         modelThinkingCapabilitiesRef.current = {};
         setModelListStatus("error");
-        setModelListError(i18n("model_list_missing_key"));
+        setModelListError(
+          i18n(!listUrl ? "model_list_missing_url" : "model_list_missing_key")
+        );
         return;
       }
 

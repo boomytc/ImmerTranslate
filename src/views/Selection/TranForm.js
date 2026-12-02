@@ -47,8 +47,6 @@ import {
 import { createMenuKeyDownHandler } from "../../libs/menuFocus";
 import { isShadowHostMoving } from "../../libs/shadowHost";
 
-export { formatLanguageOptionName };
-
 const getPrimaryLanguageName = (name) => {
   const formatted = formatLanguageOptionName(name);
   return formatted.split(" - ")[0] || formatted;

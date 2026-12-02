@@ -16,6 +16,7 @@ import {
 import { formatLanguageOptionName } from "../../libs/language";
 import { useSubtitle } from "../../hooks/Subtitle";
 import { useApiList, getApiDisplayName } from "../../hooks/Api";
+import { buildSafeApiOptions } from "./optionHelpers";
 import { usePromptList } from "../../hooks/Prompt";
 import ValidationInput from "../../hooks/ValidationInput";
 import {
@@ -47,8 +48,6 @@ import {
   parseRgba,
   rgbToHex,
 } from "./subtitleStyleUtils";
-
-export { parseCssToObject, objectToCss } from "./subtitleStyleUtils";
 
 const YOUTUBE_CAPTION_CONTAINER_WIDTH = 640;
 
@@ -240,22 +239,8 @@ export default function SubtitleSetting() {
       ? selectedSegPromptSlug
       : PROMPT_MODE_FOLLOW_API;
 
-  const apiOptions = enabledApis.map((api) => ({
-    value: api.apiSlug,
-    label: getApiDisplayName(api),
-  }));
-  const hasApiOption = apiOptions.some((item) => item.value === apiSlug);
-  const safeApiOptions =
-    !hasApiOption && apiSlug
-      ? [
-          {
-            value: apiSlug,
-            label: `${apiSlug} (${i18n("unavailable_option")})`,
-          },
-          ...apiOptions,
-        ]
-      : apiOptions;
-  const safeApiSlug = hasApiOption || apiSlug ? apiSlug : "";
+  const { options: safeApiOptions, safeValue: safeApiSlug } =
+    buildSafeApiOptions(enabledApis, apiSlug, i18n);
 
   const hasSegOption =
     segSlug === "-" || aiEnabledApis.some((api) => api.apiSlug === segSlug);

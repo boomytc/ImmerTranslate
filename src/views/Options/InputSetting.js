@@ -12,9 +12,10 @@ import {
 } from "../../config";
 import ShortcutInput from "./ShortcutInput";
 import { useInputRule } from "../../hooks/InputRule";
-import { useCallback, useState } from "react";
-import { useApiList, getApiDisplayName } from "../../hooks/Api";
+import { useCallback } from "react";
+import { useApiList } from "../../hooks/Api";
 import { limitNumber } from "../../libs/utils";
+import { buildSafeApiOptions, useBlurDraft } from "./optionHelpers";
 import {
   SettingsAdvanced,
   SettingsCard,
@@ -49,7 +50,6 @@ export default function InputSetting() {
   const i18n = useI18n();
   const { inputRule, updateInputRule } = useInputRule();
   const { enabledApis } = useApiList();
-  const [blacklistDraft, setBlacklistDraft] = useState(null);
 
   const handleShortcutInput = useCallback(
     (val) => {
@@ -70,29 +70,15 @@ export default function InputSetting() {
     showDot,
     blacklist = "",
   } = inputRule;
-  const blacklistValue = blacklistDraft ?? blacklist;
-  const commitBlacklist = (value) => {
-    setBlacklistDraft(null);
-    if (value !== blacklist) updateInputRule({ blacklist: value });
-  };
+  const {
+    value: blacklistValue,
+    setDraft: setBlacklistDraft,
+    commit: commitBlacklist,
+  } = useBlurDraft(blacklist, (value) => updateInputRule({ blacklist: value }));
   const normalizedTriggerTime = normalizeTriggerTime(triggerTime);
 
-  const apiOptions = enabledApis.map((api) => ({
-    value: api.apiSlug,
-    label: getApiDisplayName(api),
-  }));
-  const hasApiOption = apiOptions.some((item) => item.value === apiSlug);
-  const safeApiOptions =
-    !hasApiOption && apiSlug
-      ? [
-          {
-            value: apiSlug,
-            label: `${apiSlug} (${i18n("unavailable_option")})`,
-          },
-          ...apiOptions,
-        ]
-      : apiOptions;
-  const safeApiSlug = hasApiOption || apiSlug ? apiSlug : "";
+  const { options: safeApiOptions, safeValue: safeApiSlug } =
+    buildSafeApiOptions(enabledApis, apiSlug, i18n);
   const safeTransSign =
     transSign === "" || OPT_INPUT_TRANS_SIGNS.includes(transSign)
       ? transSign

@@ -39,6 +39,7 @@ import UploadButton from "./UploadButton";
 import DownloadButton from "./DownloadButton";
 import OverviewHero from "./OverviewHero";
 import FabAppearanceSetting from "./FabAppearanceSetting";
+import { useBlurDraft } from "./optionHelpers";
 import {
   SettingsAdvanced,
   SettingsCard,
@@ -232,9 +233,9 @@ export default function Settings() {
         return;
       }
       await updateSetting({ ...imported, version: CURRENT_SETTINGS_VERSION });
-      setBlacklistDraft(null);
-      setOrilistDraft(null);
-      setCsplistDraft(null);
+      resetBlacklistDraft();
+      resetOrilistDraft();
+      resetCsplistDraft();
       if (isExt) {
         if (imported.contextMenuType !== undefined) {
           sendBgMsg(MSG_CONTEXT_MENUS, imported.contextMenuType);
@@ -276,24 +277,27 @@ export default function Settings() {
   )
     ? popupDefaultView
     : OPT_POPUP_DEFAULT_VIEW_PAGE;
-  const [blacklistDraft, setBlacklistDraft] = useState(null);
-  const blacklistValue = blacklistDraft ?? blacklist;
-  const commitBlacklist = (value) => {
-    setBlacklistDraft(null);
-    if (value !== blacklist) updateSetting({ blacklist: value });
-  };
-  const [orilistDraft, setOrilistDraft] = useState(null);
-  const orilistValue = orilistDraft ?? orilist;
-  const commitOrilist = (value) => {
-    setOrilistDraft(null);
-    if (value !== orilist) updateField("orilist", value);
-  };
-  const [csplistDraft, setCsplistDraft] = useState(null);
-  const csplistValue = csplistDraft ?? csplist;
-  const commitCsplist = (value) => {
-    setCsplistDraft(null);
-    if (value !== csplist) updateField("csplist", value);
-  };
+  const {
+    draft: blacklistDraft,
+    value: blacklistValue,
+    setDraft: setBlacklistDraft,
+    commit: commitBlacklist,
+    reset: resetBlacklistDraft,
+  } = useBlurDraft(blacklist, (value) => updateSetting({ blacklist: value }));
+  const {
+    draft: orilistDraft,
+    value: orilistValue,
+    setDraft: setOrilistDraft,
+    commit: commitOrilist,
+    reset: resetOrilistDraft,
+  } = useBlurDraft(orilist, (value) => updateField("orilist", value));
+  const {
+    draft: csplistDraft,
+    value: csplistValue,
+    setDraft: setCsplistDraft,
+    commit: commitCsplist,
+    reset: resetCsplistDraft,
+  } = useBlurDraft(csplist, (value) => updateField("csplist", value));
 
   // 悬浮球显隐：全局开关只改 isHide，两个名单各自保持含义。
   const {
@@ -303,18 +307,16 @@ export default function Settings() {
     halfHide,
     fabClickAction = 0,
   } = normalizeFabConfig(fab);
-  const [hiddenSitesDraft, setHiddenSitesDraft] = useState(null);
-  const hiddenSitesValue = hiddenSitesDraft ?? hiddenSites;
-  const commitHiddenSites = (value) => {
-    setHiddenSitesDraft(null);
-    if (value !== hiddenSites) updateFab({ hiddenSites: value });
-  };
-  const [shownSitesDraft, setShownSitesDraft] = useState(null);
-  const shownSitesValue = shownSitesDraft ?? shownSites;
-  const commitShownSites = (value) => {
-    setShownSitesDraft(null);
-    if (value !== shownSites) updateFab({ shownSites: value });
-  };
+  const {
+    value: hiddenSitesValue,
+    setDraft: setHiddenSitesDraft,
+    commit: commitHiddenSites,
+  } = useBlurDraft(hiddenSites, (value) => updateFab({ hiddenSites: value }));
+  const {
+    value: shownSitesValue,
+    setDraft: setShownSitesDraft,
+    commit: commitShownSites,
+  } = useBlurDraft(shownSites, (value) => updateFab({ shownSites: value }));
 
   return (
     <Box>

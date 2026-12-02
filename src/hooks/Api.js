@@ -1,10 +1,13 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_API_LIST,
   API_SPE_TYPES,
+  OPT_TRANS_QWENMT,
   getApiDisplayName,
   normalizeApiThinkingSettings,
 } from "../config";
+import { isMissingRequiredApiKey } from "../libs/apiKey";
+import { fetchModelCatalog } from "../libs/modelList";
 import { cloneStorageValue } from "../libs/storageEquality";
 import { useSetting } from "./Setting";
 
@@ -455,4 +458,83 @@ export function useApiItem(apiSlug) {
   }, [apiSlug, updateSetting]);
 
   return { api, update, reset };
+}
+
+/**
+ * 判断翻译服务是否支持模型切换（AI 引擎或 Qwen-MT）。
+ * @param {object|null} api
+ * @returns {boolean}
+ */
+export function apiSupportsModel(api) {
+  return Boolean(
+    api &&
+      (API_SPE_TYPES.ai?.has(api.apiType) || api.apiType === OPT_TRANS_QWENMT)
+  );
+}
+
+/**
+ * 去重并裁剪模型 ID 列表，保留原始顺序。
+ * @param {Array<string>} values
+ * @returns {string[]}
+ */
+export function uniqueModels(values) {
+  const seen = new Set();
+  const models = [];
+  values.forEach((value) => {
+    const model = String(value || "").trim();
+    if (!model || seen.has(model)) return;
+    seen.add(model);
+    models.push(model);
+  });
+  return models;
+}
+
+/**
+ * 拉取指定接口的模型目录列表。免密引擎（如 Ollama）无需填写密钥也可获取本地模型目录。
+ * @param {object|null} api 当前接口配置
+ * @param {object} [options]
+ * @param {boolean} [options.enabled=true] 是否启用拉取
+ * @param {Function} [options.onError] 错误回调
+ * @returns {string[]}
+ */
+export function useApiModelCatalog(api, { enabled = true, onError } = {}) {
+  const [catalogModels, setCatalogModels] = useState([]);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  const apiSlug = api?.apiSlug || "";
+  const apiType = api?.apiType || "";
+  const apiKey = api?.key || "";
+  const listUrl = String(api?.url || "").trim();
+  const hasRequiredKey = !isMissingRequiredApiKey(api);
+
+  useEffect(() => {
+    setCatalogModels([]);
+    if (!enabled || !apiType || !listUrl || !hasRequiredKey) {
+      return undefined;
+    }
+    let active = true;
+    Promise.resolve(
+      fetchModelCatalog({
+        apiType,
+        modelListUrl: listUrl,
+        key: apiKey,
+      })
+    )
+      .then((catalog) => {
+        if (!active || !Array.isArray(catalog?.models)) return;
+        setCatalogModels(
+          catalog.models.filter((model) => typeof model === "string")
+        );
+      })
+      .catch((err) => {
+        if (!active) return;
+        onErrorRef.current?.(err);
+        setCatalogModels([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiKey, apiSlug, apiType, enabled, hasRequiredKey, listUrl]);
+
+  return catalogModels;
 }

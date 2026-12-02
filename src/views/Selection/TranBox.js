@@ -6,8 +6,6 @@ import { sendBgMsg } from "../../libs/msg";
 import { isExt } from "../../libs/client";
 import { isValidWord } from "../../libs/utils";
 
-export { getOverflowMenuPosition } from "../../components/TranslationPanel/Header";
-
 const openSeparateWindow = () => sendBgMsg(MSG_OPEN_SEPARATE_WINDOW);
 
 /** Add selection behavior and its draggable host to the shared panel. */

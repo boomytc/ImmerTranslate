@@ -4,6 +4,7 @@ import { apiZdic } from "../../apis/zdic";
 import { useI18n } from "../../hooks/I18n";
 import { kissLog } from "../../libs/log";
 import { AudioBtn } from "./AudioBtn";
+import PanelShimmer from "./PanelShimmer";
 
 /**
  * 汉典释义渲染组件 (用于在查询单个中文字符时提供拼音、部首、五笔、繁体及字义释义)
@@ -62,15 +63,7 @@ export default function Zdic({ text }) {
           {text}
         </Typography>
         <Divider />
-        <div
-          className="kt-shimmer-lines"
-          role="status"
-          aria-label={i18n("popup_loading")}
-        >
-          <span className="kt-shimmer-line kt-shimmer-line--lg" />
-          <span className="kt-shimmer-line kt-shimmer-line--md" />
-          <span className="kt-shimmer-line kt-shimmer-line--sm" />
-        </div>
+        <PanelShimmer label={i18n("popup_loading")} />
       </Stack>
     );
   }

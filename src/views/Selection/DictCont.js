@@ -4,6 +4,7 @@ import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
 import CopyBtn from "./CopyBtn";
+import PanelShimmer from "./PanelShimmer";
 import { useAsyncNow } from "../../hooks/Fetch";
 import { dictHandlers } from "./DictHandler";
 import { useI18n } from "../../hooks/I18n";
@@ -38,17 +39,7 @@ function DictBody({ text, setCopyText, setRealWord, dict, i18n }) {
   const uiTrans = useMemo(() => dict.uiTrans(data, i18n), [data, dict, i18n]);
 
   if (loading) {
-    return (
-      <div
-        className="kt-shimmer-lines"
-        role="status"
-        aria-label={i18n("popup_loading")}
-      >
-        <span className="kt-shimmer-line kt-shimmer-line--lg" />
-        <span className="kt-shimmer-line kt-shimmer-line--md" />
-        <span className="kt-shimmer-line kt-shimmer-line--sm" />
-      </div>
-    );
+    return <PanelShimmer label={i18n("popup_loading")} />;
   }
 
   if (error) {

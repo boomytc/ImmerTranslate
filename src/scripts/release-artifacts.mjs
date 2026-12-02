@@ -5,8 +5,6 @@ import { crc32, inflateRawSync } from "node:zlib";
 import { toManifestVersion, validateReleaseSources } from "./version-files.mjs";
 
 export const RELEASE_CLIENTS = ["chrome", "edge"];
-export const manifestAssetName = (tag) =>
-  `immer-translate_${tag}_manifest.json`;
 export const sha256 = (bytes) =>
   createHash("sha256").update(bytes).digest("hex");
 

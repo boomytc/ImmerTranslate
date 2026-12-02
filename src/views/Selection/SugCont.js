@@ -6,6 +6,18 @@ import Stack from "@mui/material/Stack";
 import { OPT_SUG_BAIDU, OPT_SUG_YOUDAO } from "../../config";
 import { useAsyncNow } from "../../hooks/Fetch";
 import { useI18n } from "../../hooks/I18n";
+import PanelShimmer from "./PanelShimmer";
+
+const SUG_PROVIDERS = {
+  [OPT_SUG_BAIDU]: {
+    apiFn: apiBaiduSuggest,
+    mapItem: ({ k, v }) => ({ term: k, desc: v }),
+  },
+  [OPT_SUG_YOUDAO]: {
+    apiFn: apiYoudaoSuggest,
+    mapItem: ({ entry, explain }) => ({ term: entry, desc: explain }),
+  },
+};
 
 function SugList({ items }) {
   if (!items || items.length === 0) return null;
@@ -22,23 +34,14 @@ function SugList({ items }) {
   );
 }
 
-function SugShimmer({ label }) {
-  return (
-    <div className="kt-shimmer-lines" role="status" aria-label={label}>
-      <span className="kt-shimmer-line kt-shimmer-line--md" />
-      <span className="kt-shimmer-line kt-shimmer-line--sm" />
-    </div>
-  );
-}
-
 /**
- * 百度输入建议/联想词列表组件
+ * 统一的输入联想词提供方视图组件
  */
-function SugBaidu({ text, i18n }) {
-  const { loading, error, data } = useAsyncNow(apiBaiduSuggest, text);
+function SugProvider({ text, provider, i18n }) {
+  const { loading, error, data } = useAsyncNow(provider.apiFn, text);
 
   if (loading) {
-    return <SugShimmer label={i18n("popup_loading")} />;
+    return <PanelShimmer label={i18n("popup_loading")} lines={["md", "sm"]} />;
   }
 
   if (error) {
@@ -49,32 +52,7 @@ function SugBaidu({ text, i18n }) {
     return null;
   }
 
-  return <SugList items={data.map(({ k, v }) => ({ term: k, desc: v }))} />;
-}
-
-/**
- * 有道输入建议/联想词列表组件
- */
-function SugYoudao({ text, i18n }) {
-  const { loading, error, data } = useAsyncNow(apiYoudaoSuggest, text);
-
-  if (loading) {
-    return <SugShimmer label={i18n("popup_loading")} />;
-  }
-
-  if (error) {
-    return <Alert severity="error">{i18n("sug_lookup_failed")}</Alert>;
-  }
-
-  if (!data) {
-    return null;
-  }
-
-  return (
-    <SugList
-      items={data.map(({ entry, explain }) => ({ term: entry, desc: explain }))}
-    />
-  );
+  return <SugList items={data.map(provider.mapItem)} />;
 }
 
 /**
@@ -86,14 +64,18 @@ function SugYoudao({ text, i18n }) {
  */
 export default function SugCont({ text, enSug }) {
   const i18n = useI18n();
+  const provider = SUG_PROVIDERS[enSug];
 
   return (
     <Stack spacing={1}>
       <Divider />
-      {enSug === OPT_SUG_BAIDU ? (
-        <SugBaidu text={text} i18n={i18n} />
-      ) : enSug === OPT_SUG_YOUDAO ? (
-        <SugYoudao text={text} i18n={i18n} />
+      {provider ? (
+        <SugProvider
+          key={`${enSug}:${text}`}
+          text={text}
+          provider={provider}
+          i18n={i18n}
+        />
       ) : (
         <Typography
           variant="body2"

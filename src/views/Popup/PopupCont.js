@@ -18,10 +18,14 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
 import Switch from "@mui/material/Switch";
-import { sendTabMsg, sendTopFrameMsg, getCurTab } from "../../libs/msg";
+import {
+  MSG_NO_RECEIVER,
+  sendTabMsg,
+  sendTopFrameMsg,
+  getCurTab,
+} from "../../libs/msg";
 import { useI18n } from "../../hooks/I18n";
 import {
-  API_SPE_TYPES,
   EVENT_KISS_INNER,
   MSG_FAB_TOGGLE,
   MSG_TRANS_TOGGLE,
@@ -31,7 +35,6 @@ import {
   MSG_TRANS_SET_MODEL,
   OPT_LANGS_FROM_REVERSED as OPT_LANGS_FROM,
   OPT_LANGS_TO_REVERSED as OPT_LANGS_TO,
-  OPT_TRANS_QWENMT,
   STOKEY_FAB,
   STOKEY_RULES,
   DEFAULT_RULES,
@@ -45,7 +48,11 @@ import {
   isInputDotShown,
 } from "../../config/inputDot";
 import { getPresetModels } from "../../config/presetModels";
-import { fetchModelCatalog } from "../../libs/modelList";
+import {
+  apiSupportsModel,
+  uniqueModels,
+  useApiModelCatalog,
+} from "../../hooks/Api";
 import {
   DEFAULT_FAB,
   isFabVisible,
@@ -88,18 +95,6 @@ import PopupStylePreview from "./PopupStylePreview";
 import { queryPopupData } from "./loadData";
 import { useConfirmedPopupUpdate } from "./useConfirmedPopupUpdate";
 import { isPageSwitch, PAGE_SWITCH } from "../../libs/pageSwitch";
-
-const uniqueModels = (values) => {
-  const seen = new Set();
-  const models = [];
-  values.forEach((value) => {
-    const model = String(value || "").trim();
-    if (!model || seen.has(model)) return;
-    seen.add(model);
-    models.push(model);
-  });
-  return models;
-};
 
 // 「保存本站规则」带上弹窗里的语言、样式和高级开关，也带上当前服务。
 // 切换翻译服务时已经由 writeSiteApiSlug 记到网站规则。
@@ -663,17 +658,18 @@ export default function PopupCont({
     (api) => api?.apiSlug === apiSlug
   );
   const [modelOverride, setModelOverride] = useState(null);
-  const [catalogModels, setCatalogModels] = useState([]);
   const confirmedModelRef = useRef({});
   const pendingModelRef = useRef({});
   const modelSwitchSeqRef = useRef(0);
 
-  const supportsModel = Boolean(
-    activeApiSetting &&
-      (API_SPE_TYPES.ai?.has(activeApiSetting.apiType) ||
-        activeApiSetting.apiType === OPT_TRANS_QWENMT)
-  );
-  const listUrl = String(activeApiSetting?.url || "").trim();
+  const supportsModel = apiSupportsModel(activeApiSetting);
+  const handleModelCatalogError = useCallback((err) => {
+    kissLog("fetchModelCatalog popup error", err);
+  }, []);
+  const catalogModels = useApiModelCatalog(activeApiSetting, {
+    enabled: supportsModel,
+    onError: handleModelCatalogError,
+  });
   const overrideForActiveSlug =
     modelOverride && modelOverride.apiSlug === apiSlug
       ? modelOverride.model
@@ -700,44 +696,6 @@ export default function PopupCont({
       return current;
     });
   }, [activeApiSetting?.model, apiSlug]);
-
-  useEffect(() => {
-    setCatalogModels([]);
-    if (
-      !supportsModel ||
-      !listUrl ||
-      !String(activeApiSetting?.key || "").trim()
-    ) {
-      return undefined;
-    }
-    let active = true;
-    Promise.resolve(
-      fetchModelCatalog({
-        apiType: activeApiSetting.apiType,
-        modelListUrl: listUrl,
-        key: activeApiSetting.key,
-      })
-    )
-      .then((catalog) => {
-        if (!active || !Array.isArray(catalog?.models)) return;
-        setCatalogModels(
-          catalog.models.filter((model) => typeof model === "string")
-        );
-      })
-      .catch((err) => {
-        kissLog("fetchModelCatalog popup error", err);
-        if (active) setCatalogModels([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [
-    activeApiSetting?.apiSlug,
-    activeApiSetting?.apiType,
-    activeApiSetting?.key,
-    listUrl,
-    supportsModel,
-  ]);
 
   const handleSelectModel = useCallback(
     async (model) => {
@@ -769,7 +727,11 @@ export default function PopupCont({
       try {
         if (canTranslatePage) {
           const response = await sendToPage(model);
-          if (!response || response.error || response.code === "NO_RECEIVER") {
+          if (
+            !response ||
+            response.error ||
+            response.code === MSG_NO_RECEIVER
+          ) {
             throw new Error(
               response?.error || "The page did not confirm the model change."
             );

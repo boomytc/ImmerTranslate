@@ -9,8 +9,6 @@ import { shortcutListener } from "../../libs/shortcut";
 import { useI18n } from "../../hooks/I18n";
 import { formatShortcutKey } from "../../libs/shortcutLabel";
 
-export { formatShortcutKey } from "../../libs/shortcutLabel";
-
 /**
  * 快捷键录入输入框组件 (ShortcutInput)
  * 允许用户点击编辑按钮后，直接在键盘上按下对应的组合键，自动捕获并录入为快捷键配置

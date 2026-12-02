@@ -127,3 +127,18 @@ export function SettingProvider({ children, context }) {
 export function useSetting() {
   return useContext(SettingContext);
 }
+
+/**
+ * 读取并更新 setting 下的某个子配置对象，统一各子设置 Hook 的样板逻辑。
+ * @param {string} key setting 内的子对象字段名
+ * @param {object} defaultValue 子对象缺省时的默认值
+ */
+export function useSettingChild(key, defaultValue) {
+  const { setting, updateChild } = useSetting();
+  const value = setting?.[key] || defaultValue;
+  const update = useCallback(
+    (obj) => updateChild(key)(obj),
+    [updateChild, key]
+  );
+  return [value, update];
+}

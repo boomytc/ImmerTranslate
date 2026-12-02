@@ -1,7 +1,5 @@
 export const LOCATION_CHANGE_EVENT = "immertranslate:locationchange";
 
-const LOCATION_HOOK_MARKER = "__immertranslateLocationHook";
-
 /**
  * 包住页面自己的 history。必须能被 scripting.executeScript 原样序列化进 MAIN world，
  * 所以事件名和标记都写在函数体内，不引用外层变量。
@@ -100,5 +98,3 @@ export function locationHookInjection(sender) {
     world: "MAIN",
   };
 }
-
-export { LOCATION_HOOK_MARKER };

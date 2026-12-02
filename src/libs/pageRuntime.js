@@ -45,8 +45,6 @@ export function watchPageLocation(onChange) {
   };
 }
 
-export { withFeatureBlacklists } from "./featureBlacklists";
-
 function subscribeStorage(key, defaultValue, onData) {
   const state = getStorageState(key, defaultValue);
   const unsubscribe = state.subscribe(onData);

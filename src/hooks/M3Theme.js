@@ -24,8 +24,6 @@ import {
 import { getMuiSwitchStyleOverrides } from "./themeStyles";
 import { useSystemDarkPreference } from "./SystemColorScheme";
 
-export { getMuiSwitchStyleOverrides } from "./themeStyles";
-
 const EMPTY_THEME_OPTIONS = Object.freeze({});
 const EMPTY_GLOBAL_STYLES = Object.freeze({});
 const standaloneRootStack = [];

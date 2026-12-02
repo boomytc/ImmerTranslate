@@ -5,7 +5,8 @@ import CodeField from "./CodeField";
 import TextField from "@mui/material/TextField";
 import { useMouseHoverSetting } from "../../hooks/MouseHover";
 import { useApiList, getApiDisplayName } from "../../hooks/Api";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+import { useBlurDraft } from "./optionHelpers";
 import { limitNumber } from "../../libs/utils";
 import {
   DEFAULT_MOUSEHOVER_KEY,
@@ -58,8 +59,6 @@ export default function MouseHoverSetting() {
   const i18n = useI18n();
   const { mouseHoverSetting, updateMouseHoverSetting } = useMouseHoverSetting();
   const { enabledApis } = useApiList();
-  const [blacklistDraft, setBlacklistDraft] = useState(null);
-  const [bubbleStyleDraft, setBubbleStyleDraft] = useState(null);
 
   const handleShortcutInput = useCallback(
     (val) => {
@@ -120,16 +119,20 @@ export default function MouseHoverSetting() {
     apiSlug = GLOBAL_KEY,
     bubbleStyle = DEFAULT_MOUSE_HOVER_BUBBLE_STYLE,
   } = mouseHoverSetting;
-  const blacklistValue = blacklistDraft ?? blacklist;
-  const commitBlacklist = (value) => {
-    setBlacklistDraft(null);
-    if (value !== blacklist) updateMouseHoverSetting({ blacklist: value });
-  };
-  const bubbleStyleValue = bubbleStyleDraft ?? bubbleStyle;
-  const commitBubbleStyle = (value) => {
-    setBubbleStyleDraft(null);
-    if (value !== bubbleStyle) updateMouseHoverSetting({ bubbleStyle: value });
-  };
+  const {
+    value: blacklistValue,
+    setDraft: setBlacklistDraft,
+    commit: commitBlacklist,
+  } = useBlurDraft(blacklist, (value) =>
+    updateMouseHoverSetting({ blacklist: value })
+  );
+  const {
+    value: bubbleStyleValue,
+    setDraft: setBubbleStyleDraft,
+    commit: commitBubbleStyle,
+  } = useBlurDraft(bubbleStyle, (value) =>
+    updateMouseHoverSetting({ bubbleStyle: value })
+  );
 
   const selectedApiSlug = enabledApis.some((api) => api.apiSlug === apiSlug)
     ? apiSlug

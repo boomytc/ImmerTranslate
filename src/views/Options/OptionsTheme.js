@@ -5,8 +5,6 @@ import {
   SETTINGS_HELPER_FONT_SIZE,
 } from "./typography";
 
-export { getMuiSwitchStyleOverrides } from "../../hooks/M3Theme";
-
 const toRem = (px) => `${px / 16}rem`;
 
 // Theme values also reach menus and dialogs rendered outside the page shell.

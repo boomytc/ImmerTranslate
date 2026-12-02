@@ -38,8 +38,6 @@ import {
   OPTIONS_SYNC_KEYS,
 } from "./startup";
 
-export { normalizeOptionsPath as normalizeOptionsHashPath } from "./paths";
-
 function SyncBackdrop({ open }) {
   const i18n = useI18n();
   return (

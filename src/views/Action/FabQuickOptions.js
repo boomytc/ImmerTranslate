@@ -1,24 +1,26 @@
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  API_SPE_TYPES,
   MSG_TRANS_PUTRULE,
   MSG_TRANS_SET_MODEL,
   OPT_LANGS_TO_REVERSED as OPT_LANGS_TO,
   OPT_STYLE_NONE,
-  OPT_TRANS_QWENMT,
 } from "../../config";
 import { getPresetModels } from "../../config/presetModels";
 import { useI18n } from "../../hooks/I18n";
 import { useRules } from "../../hooks/Rules";
 import { useSetting } from "../../hooks/Setting";
 import { useAllTextStyles } from "../../hooks/CustomStyles";
-import { getApiDisplayName } from "../../hooks/Api";
+import {
+  apiSupportsModel,
+  getApiDisplayName,
+  uniqueModels,
+  useApiModelCatalog,
+} from "../../hooks/Api";
 import ApiKeyEmptyState from "../../components/ApiKeyEmptyState";
 import { configuredByokApis, isMissingRequiredApiKey } from "../../libs/apiKey";
 import { formatLanguageOptionName } from "../../libs/language";
 import { kissLog } from "../../libs/log";
-import { fetchModelCatalog } from "../../libs/modelList";
 import {
   readSiteTransOpen,
   SITE_TRANS_OPEN,
@@ -27,18 +29,6 @@ import {
   writeSiteApiSlug,
   writeSiteTransOpen,
 } from "./sitePolicy";
-
-const uniqueModels = (values) => {
-  const seen = new Set();
-  const models = [];
-  values.forEach((value) => {
-    const model = String(value || "").trim();
-    if (!model || seen.has(model)) return;
-    seen.add(model);
-    models.push(model);
-  });
-  return models;
-};
 
 /**
  * Compact translation controls for the content FAB.
@@ -58,7 +48,6 @@ export default function FabQuickOptions({
   const { list: rules = [], isLoading: rulesLoading } = useRules();
   const { allTextStyles } = useAllTextStyles();
   const rule = pageRule;
-  const [catalogModels, setCatalogModels] = useState([]);
   const [modelOverride, setModelOverride] = useState(null);
   const [siteDraft, setSiteDraft] = useState(null);
   const modeButtonRefs = useRef([]);
@@ -85,12 +74,10 @@ export default function FabQuickOptions({
     [rule?.apiSlug, setting?.transApis]
   );
   const missingCurrentKey = isMissingRequiredApiKey(activeApi);
-  const supportsModel = Boolean(
-    activeApi &&
-      (API_SPE_TYPES.ai.has(activeApi.apiType) ||
-        activeApi.apiType === OPT_TRANS_QWENMT)
-  );
-  const listUrl = String(activeApi?.url || "").trim();
+  const supportsModel = apiSupportsModel(activeApi);
+  const catalogModels = useApiModelCatalog(activeApi, {
+    enabled: supportsModel,
+  });
   const selectedModel = modelOverride ?? activeApi?.model ?? "";
   const modelOptions = useMemo(
     () =>
@@ -121,37 +108,6 @@ export default function FabQuickOptions({
   useEffect(() => {
     setModelOverride(null);
   }, [rule?.apiSlug, activeApi?.model]);
-
-  useEffect(() => {
-    setCatalogModels([]);
-  }, [rule?.apiSlug]);
-
-  useEffect(() => {
-    setCatalogModels([]);
-    if (!supportsModel || !listUrl || !String(activeApi?.key || "").trim()) {
-      return undefined;
-    }
-    let active = true;
-    Promise.resolve(
-      fetchModelCatalog({
-        apiType: activeApi.apiType,
-        modelListUrl: listUrl,
-        key: activeApi.key,
-      })
-    )
-      .then((catalog) => {
-        if (!active || !Array.isArray(catalog?.models)) return;
-        setCatalogModels(
-          catalog.models.filter((model) => typeof model === "string")
-        );
-      })
-      .catch(() => {
-        if (active) setCatalogModels([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [activeApi?.apiType, activeApi?.key, listUrl, supportsModel]);
 
   useEffect(() => {
     setSiteDraft(null);

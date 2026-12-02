@@ -9,6 +9,7 @@ import { kissLog } from "../../libs/log";
 import { selectionTranslateFailureKey } from "../../libs/pageTranslateError";
 import { BrowserTtsBtn } from "./AudioBtn";
 import CopyBtn from "./CopyBtn";
+import PanelShimmer from "./PanelShimmer";
 
 const pendingRequests = new Map();
 
@@ -146,17 +147,7 @@ export default function AiDictCont({
   }
 
   if (loading && !markdown) {
-    return (
-      <div
-        className="kt-shimmer-lines"
-        role="status"
-        aria-label={i18n("popup_translating")}
-      >
-        <span className="kt-shimmer-line kt-shimmer-line--lg" />
-        <span className="kt-shimmer-line kt-shimmer-line--md" />
-        <span className="kt-shimmer-line kt-shimmer-line--sm" />
-      </div>
-    );
+    return <PanelShimmer label={i18n("popup_translating")} />;
   }
 
   if (!markdown) {

@@ -16,6 +16,7 @@ import { selectionTranslateFailureKey } from "../../libs/pageTranslateError";
 import { canSpeak } from "../../libs/speech";
 import CopyBtn from "./CopyBtn";
 import { BrowserTtsBtn } from "./AudioBtn";
+import PanelShimmer from "./PanelShimmer";
 
 /**
  * Determine whether selection translation results can render incrementally.
@@ -334,14 +335,10 @@ export default function TranCont({
             <div className="kt-translation-result__text">{trText}</div>
           </Stack>
         ) : loading ? (
-          <div
-            className="kt-shimmer-lines"
-            role="status"
-            aria-label={i18n("popup_translating")}
-          >
-            <span className="kt-shimmer-line kt-shimmer-line--lg" />
-            <span className="kt-shimmer-line kt-shimmer-line--md" />
-          </div>
+          <PanelShimmer
+            label={i18n("popup_translating")}
+            lines={["lg", "md"]}
+          />
         ) : null}
       </Box>
     );
@@ -440,15 +437,7 @@ export default function TranCont({
               {trText}
             </div>
           ) : loading ? (
-            <div
-              className="kt-shimmer-lines"
-              role="status"
-              aria-label={i18n("popup_translating")}
-            >
-              <span className="kt-shimmer-line kt-shimmer-line--lg" />
-              <span className="kt-shimmer-line kt-shimmer-line--md" />
-              <span className="kt-shimmer-line kt-shimmer-line--sm" />
-            </div>
+            <PanelShimmer label={i18n("popup_translating")} />
           ) : (
             <>
               <p className="kt-translation-result__placeholder">

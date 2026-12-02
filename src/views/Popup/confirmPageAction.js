@@ -1,3 +1,5 @@
+import { MSG_NO_RECEIVER } from "../../libs/msg";
+
 /**
  * 划词开关只撤回 transOpen。当前值已经不是这次写入的结果时不改。
  */
@@ -29,7 +31,7 @@ export async function confirmPageAction({ send, confirm, rollback }) {
     return { ok: false, error };
   }
 
-  if (!response || response.error || response.code === "NO_RECEIVER") {
+  if (!response || response.error || response.code === MSG_NO_RECEIVER) {
     const error = new Error(
       response?.error || "The page did not confirm the change."
     );
