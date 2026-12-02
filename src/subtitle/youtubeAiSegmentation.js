@@ -267,6 +267,41 @@ export async function aiSegment({
 }
 
 /**
+ * 为单个分块执行 AI 断句并绑定竞态安全的流式上屏回调（复用于首块与懒调度后续分块）。
+ */
+function runChunkAiSegment({
+  chunkIndex,
+  chunkRange,
+  getProgressed,
+  processingVersion,
+  isStaleProcessing,
+  onAppendSubtitles,
+  getCurrentVideoId,
+  ...aiParams
+}) {
+  return aiSegment({
+    ...aiParams,
+    onSubtitleChunk: ({ subtitles }) => {
+      if (
+        !subtitles?.length ||
+        aiParams.videoId !== getCurrentVideoId() ||
+        isStaleProcessing(processingVersion)
+      ) {
+        return;
+      }
+
+      onAppendSubtitles({
+        subtitles: attachChunkMetadata(subtitles, chunkIndex, chunkRange),
+        progressed: getProgressed(),
+        chunkIndex,
+        chunkRange,
+        isFinalChunk: false,
+      });
+    },
+  });
+}
+
+/**
  * 将 YouTube 原始字幕事件转换为可渲染字幕条目。
  * AI 模式下优先处理首块以便尽快出字幕，剩余块在后台增量处理。
  *
@@ -331,36 +366,25 @@ export async function eventsToSubtitles({
     const firstChunkEvents = eventChunks[0];
     const firstChunkRange = getChunkRange(firstChunkEvents);
     const firstChunkProgressed = Math.floor(100 / eventChunks.length);
-    const firstBatchSubtitles = await aiSegment({
-      videoId,
+    const firstBatchSubtitles = await runChunkAiSegment({
       chunkEvents: firstChunkEvents,
+      chunkIndex: 0,
+      chunkRange: firstChunkRange,
+      getProgressed: () => firstChunkProgressed,
+      videoId,
       fromLang,
       toLang,
       segApiSetting,
+      setting,
+      processingVersion,
+      isStaleProcessing,
       apiSubtitle,
       docInfo,
       formatSubtitles,
       clearSegmentTranslation: shouldClearSegmentTranslation,
+      onAppendSubtitles,
+      getCurrentVideoId,
       signal,
-      setting,
-      onSubtitleChunk: ({ subtitles }) => {
-        if (
-          !subtitles?.length ||
-          isStaleProcessing(processingVersion) ||
-          videoId !== getCurrentVideoId()
-        ) {
-          return;
-        }
-
-        // 首块也允许按句增量上屏，让用户不必等待整个 AI chunk 完整返回。
-        onAppendSubtitles({
-          subtitles: attachChunkMetadata(subtitles, 0, firstChunkRange),
-          progressed: firstChunkProgressed,
-          chunkIndex: 0,
-          chunkRange: firstChunkRange,
-          isFinalChunk: false,
-        });
-      },
     });
     if (isStaleProcessing(processingVersion)) return [[], 0];
 
@@ -541,35 +565,25 @@ export function createAiChunkScheduler({
     let subtitlesForThisChunk = [];
 
     try {
-      const aiSubtitles = await aiSegment({
-        videoId,
+      const aiSubtitles = await runChunkAiSegment({
         chunkEvents,
+        chunkIndex: index,
+        chunkRange,
+        getProgressed,
+        videoId,
         fromLang,
         toLang,
         segApiSetting,
+        setting,
+        processingVersion,
+        isStaleProcessing,
         apiSubtitle,
         docInfo,
         formatSubtitles,
         clearSegmentTranslation,
+        onAppendSubtitles,
+        getCurrentVideoId,
         signal,
-        setting,
-        onSubtitleChunk: ({ subtitles }) => {
-          if (
-            !subtitles?.length ||
-            videoId !== getCurrentVideoId() ||
-            isStaleProcessing(processingVersion)
-          ) {
-            return;
-          }
-
-          onAppendSubtitles({
-            subtitles: attachChunkMetadata(subtitles, index, chunkRange),
-            progressed: getProgressed(),
-            chunkIndex: index,
-            chunkRange,
-            isFinalChunk: false,
-          });
-        },
       });
       if (isStaleProcessing(processingVersion)) return;
 

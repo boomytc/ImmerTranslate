@@ -1082,6 +1082,7 @@ export class YouTubeCaptionProvider {
         description: this.#fullDescription || docInfo.description,
         transcript,
         apiSetting: contextApiSetting,
+        signal: this.#subtitleAbortController?.signal,
       });
 
       if (

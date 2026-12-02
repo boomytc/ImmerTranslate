@@ -42,7 +42,7 @@ export default class DomManager {
   }
 
   get isVisible() {
-    return this.#isVisible;
+    return this.#isVisible && Boolean(this.#hostElement?.isConnected);
   }
 
   /**
@@ -50,8 +50,15 @@ export default class DomManager {
    * @param {Object} props - 可选的新 props，如果不提供则使用构造函数中的 props
    */
   show(props) {
-    if (this.#isVisible || this.#isProcessing) {
+    if (this.isVisible || this.#isProcessing) {
+      if (props && this.isVisible) {
+        this.updateProps(props);
+      }
       return;
+    }
+
+    if (this.#hostElement && !this.#hostElement.isConnected) {
+      this.destroy();
     }
 
     if (!this.#hostElement) {
@@ -59,8 +66,8 @@ export default class DomManager {
       try {
         this.#mount(props || this._props);
       } catch (error) {
+        this.destroy();
         logger.warn(`Failed to mount component with id "${this._id}":`, error);
-        this.#isProcessing = false;
         return;
       } finally {
         this.#isProcessing = false;
@@ -101,6 +108,7 @@ export default class DomManager {
 
     this.#hostElement = null;
     this.#reactRoot = null;
+    this.#emotionCache?.sheet.flush();
     this.#emotionCache = null;
     this.#isVisible = false;
     this.#isProcessing = false;
@@ -112,7 +120,7 @@ export default class DomManager {
    * @param {Object} props - 可选的新 props
    */
   toggle(props) {
-    if (this.#isVisible) {
+    if (this.isVisible) {
       this.hide();
     } else {
       this.show(props || this._props);

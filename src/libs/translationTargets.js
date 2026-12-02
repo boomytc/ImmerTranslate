@@ -32,12 +32,18 @@ export function visitTranslationTargets(root, options, visit) {
       continue;
     }
     const children = Array.from(node.children);
-    const block = children.some(isBlock);
-    if (text || !block) visit(node);
-    if (block) {
+    if (text) {
+      const childBlocks = children.map(isBlock);
+      visit(node);
       for (let i = children.length - 1; i >= 0; i--) {
-        if (!text || isBlock(children[i])) stack.push(children[i]);
+        if (childBlocks[i]) stack.push(children[i]);
       }
+    } else if (children.some(isBlock)) {
+      for (let i = children.length - 1; i >= 0; i--) {
+        stack.push(children[i]);
+      }
+    } else {
+      visit(node);
     }
   }
 }

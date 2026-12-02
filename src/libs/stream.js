@@ -13,16 +13,18 @@ import {
   normalizeTranslationItem,
   parseLineTranslationSegments,
   parseXmlTranslationSegments,
+  stripThinkBlocks,
 } from "./aiResponseParser";
 import { mapBoundaryItemToCue } from "../subtitle/subtitleBoundaryProtocol";
 
 /**
  * 创建 Server-Sent Events (SSE) 协议数据流解析器
- * 自动处理 TCP 拆包、粘包和 Buffer 状态，每次追加字符 chunk 时，生成器会解析并 yield 出有效的 data 字符串。
+ * 仅对新到 chunk 执行换行归一化（O(B) 线性复杂度），避免大帧分片到达时 O(B²) 全量扫描。
  * @returns {Function} 生成器函数，接收文本块 chunk 字符并 yield 解析出的 data 数据。
  */
 export const createSSEParser = () => {
   let buffer = "";
+  let pendingCR = false;
 
   const extractFrameData = (frame) => {
     const dataLines = [];
@@ -44,7 +46,6 @@ export const createSSEParser = () => {
     let boundaryIndex = buffer.indexOf("\n\n");
     while (boundaryIndex !== -1) {
       const frame = buffer.slice(0, boundaryIndex);
-      // SSE 以空行作为一帧结束；未结束的尾部片段必须留在 buffer 等下一块数据补齐。
       buffer = buffer.slice(boundaryIndex + 2);
 
       const data = extractFrameData(frame);
@@ -67,21 +68,24 @@ export const createSSEParser = () => {
 
   const parse = function* (chunk = "") {
     if (chunk) {
-      buffer += chunk;
-      // 保留末尾孤立 \r 至下一 chunk，防止跨片 \r\n 被误切成虚假的 \n\n 帧边界。
-      const trailingCR = buffer.endsWith("\r");
-      const body = trailingCR ? buffer.slice(0, -1) : buffer;
-      buffer =
-        body.replace(/\r\n/g, "\n").replace(/\r/g, "\n") +
-        (trailingCR ? "\r" : "");
+      let piece = pendingCR ? `\r${chunk}` : chunk;
+      pendingCR = piece.endsWith("\r");
+      if (pendingCR) piece = piece.slice(0, -1);
+      if (piece) {
+        if (piece.includes("\r")) {
+          piece = piece.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        }
+        buffer += piece;
+      }
     }
 
     yield* drainFrames(false);
   };
 
   parse.flush = function* () {
-    if (buffer) {
-      buffer = buffer.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    if (pendingCR) {
+      pendingCR = false;
+      buffer += "\n";
     }
     yield* drainFrames(true);
   };
@@ -167,6 +171,14 @@ export const createAsyncQueue = () => {
  */
 export function getStreamDelta(json, apiType) {
   if (OPENAI_COMPAT_TYPES.has(apiType)) {
+    if (json?.error) {
+      const error = new Error(
+        json.error?.message ||
+          (typeof json.error === "string" ? json.error : "OpenAI stream failed")
+      );
+      error.isAIStreamTerminal = true;
+      throw error;
+    }
     // OpenAI 兼容协议的大模型 delta 提取逻辑
     return json.choices?.[0]?.delta?.content || "";
   }
@@ -200,12 +212,16 @@ export function getStreamDelta(json, apiType) {
           : "";
       }
 
-      // 谷歌原生 Gemini API 的 delta 提取逻辑 (排除思维链思考过程)
+      // 谷歌原生 Gemini API 的 delta 提取逻辑 (排除思维链思考过程，合并同帧多个文本 part)
       const parts = json.candidates?.[0]?.content?.parts;
-      return (
-        (Array.isArray(parts) ? parts.find((p) => !p.thought) : undefined)
-          ?.text || ""
-      );
+      if (!Array.isArray(parts)) return "";
+      let text = "";
+      for (const part of parts) {
+        if (part && !part.thought && typeof part.text === "string") {
+          text += part.text;
+        }
+      }
+      return text;
     }
     case OPT_TRANS_CLAUDE:
       // Anthropic Claude 格式 delta 提取逻辑
@@ -230,12 +246,44 @@ export function getStreamDelta(json, apiType) {
  * @param {Set<number>} processedIds 已处理并上屏的段落 ID 集合 (用于去重，防重复上屏)
  * @yields {{ id: number, translation: [string, string] }} 解析出的段落 ID、译文及语种
  */
-export function* parseStreamingSegments(content, processedIds) {
+export function* parseStreamingSegments(
+  content,
+  processedIds,
+  formatOrOptions = null
+) {
   if (!content) return;
+  const cleaned = stripThinkBlocks(content);
+  if (!cleaned) return;
 
-  // 1. 尝试解析 XML 格式：<t id="0" sourceLanguage="en">译文</t>
-  // XML/LINE 的具体字符串解析规则与非流式共用，流式层只负责 processedIds 去重和增量 yield。
-  const xmlSegments = parseXmlTranslationSegments(content);
+  const explicitFormat =
+    typeof formatOrOptions === "string"
+      ? formatOrOptions
+      : formatOrOptions?.format || null;
+  const detected = explicitFormat || detectStreamFormat(cleaned).type;
+  if (detected === "xml") {
+    for (const { id, translation } of parseXmlTranslationSegments(cleaned)) {
+      if (!processedIds.has(id)) {
+        processedIds.add(id);
+        yield { id, translation };
+      }
+    }
+    return;
+  }
+
+  if (detected === "line") {
+    for (const { id, translation } of parseLineTranslationSegments(cleaned, {
+      requireCompleteLine: true,
+    })) {
+      if (!processedIds.has(id)) {
+        processedIds.add(id);
+        yield { id, translation };
+      }
+    }
+    return;
+  }
+
+  // Fallback when format is still undetermined
+  const xmlSegments = parseXmlTranslationSegments(cleaned);
   if (xmlSegments.length > 0) {
     for (const { id, translation } of xmlSegments) {
       if (!processedIds.has(id)) {
@@ -246,9 +294,7 @@ export function* parseStreamingSegments(content, processedIds) {
     return;
   }
 
-  // 2. 尝试解析 Line 协议格式：ID | 译文文本
-  // 流式累积文本的最后一行可能还没接收完整，因此必须只解析完整行。
-  for (const { id, translation } of parseLineTranslationSegments(content, {
+  for (const { id, translation } of parseLineTranslationSegments(cleaned, {
     requireCompleteLine: true,
   })) {
     if (!processedIds.has(id)) {
@@ -258,29 +304,147 @@ export function* parseStreamingSegments(content, processedIds) {
   }
 }
 
-/**
- * 创建大文本流式 JSON 解析器 (基于 @streamparser/json npm 库)
- * 允许在 JSON 尚未接收完整时，就将已写入的数组项逐项解析出来。
- * 兼容格式：
- * - {"translations": [{"id": 0, "text": "译文"}, ...]}
- * - [{"id": 0, "text": "译文"}, ...]
- * @returns {{ write: Generator, end: Function }}
- */
-export function createStreamingJsonParser() {
-  const pending = [];
+function createJsonPrefixFilter() {
   let started = false;
+  let inThink = false;
+  let thinkTail = "";
   let prefixBuffer = "";
-  // 设置 JSON 抽取路径
+
+  return {
+    get started() {
+      return started;
+    },
+    consume(delta) {
+      if (!delta) return "";
+      if (started) return delta;
+
+      let chunk = delta;
+      while (!started && chunk) {
+        if (inThink) {
+          const combined = thinkTail + chunk;
+          const closeMatch = combined.match(/<\/think>/i);
+          if (!closeMatch) {
+            thinkTail = combined.slice(-16);
+            return "";
+          }
+          inThink = false;
+          thinkTail = "";
+          chunk = combined.slice(closeMatch.index + closeMatch[0].length);
+          continue;
+        }
+
+        prefixBuffer += chunk;
+        chunk = "";
+
+        const jsonIdx = prefixBuffer.search(/[{[]/);
+        const thinkOpenMatch = prefixBuffer.match(/<think\b[^>]*>/i);
+        if (
+          thinkOpenMatch &&
+          (jsonIdx === -1 || thinkOpenMatch.index < jsonIdx)
+        ) {
+          inThink = true;
+          chunk = prefixBuffer.slice(
+            thinkOpenMatch.index + thinkOpenMatch[0].length
+          );
+          prefixBuffer = "";
+          continue;
+        }
+
+        // 导语中出现未闭合的 `<think ...` 开始标签时暂缓，避免把标签属性误判为正文
+        const unclosedTagIdx = prefixBuffer.search(/<think\b[^>]*$/i);
+        if (
+          unclosedTagIdx !== -1 &&
+          (jsonIdx === -1 || unclosedTagIdx < jsonIdx)
+        ) {
+          prefixBuffer = prefixBuffer.slice(unclosedTagIdx);
+          return "";
+        }
+
+        if (jsonIdx !== -1) {
+          started = true;
+          const rest = prefixBuffer.slice(jsonIdx);
+          prefixBuffer = "";
+          return rest;
+        }
+
+        if (prefixBuffer.length > 64) {
+          prefixBuffer = prefixBuffer.slice(-64);
+        }
+      }
+
+      return "";
+    },
+  };
+}
+
+function createThinkStreamStripper() {
+  let inThink = false;
+  let pending = "";
+
+  return (delta) => {
+    if (!delta) return "";
+    let input = pending + delta;
+    pending = "";
+    let out = "";
+
+    while (input) {
+      if (inThink) {
+        const closeMatch = input.match(/<\/think>/i);
+        if (!closeMatch) {
+          const ltIdx = input.lastIndexOf("<");
+          if (ltIdx !== -1 && input.length - ltIdx < 8) {
+            pending = input.slice(ltIdx);
+          }
+          break;
+        }
+        inThink = false;
+        input = input.slice(closeMatch.index + closeMatch[0].length);
+        continue;
+      }
+
+      const openMatch = input.match(/<think\b[^>]*>/i);
+      if (openMatch) {
+        out += input.slice(0, openMatch.index);
+        inThink = true;
+        input = input.slice(openMatch.index + openMatch[0].length);
+        continue;
+      }
+
+      const lastLt = input.lastIndexOf("<");
+      if (lastLt !== -1) {
+        const tail = input.slice(lastLt);
+        if (/^<(?:t(?:h(?:i(?:n(?:k(?:\b[^>]*)?)?)?)?)?)?$/i.test(tail)) {
+          out += input.slice(0, lastLt);
+          pending = tail;
+          break;
+        }
+      }
+
+      out += input;
+      break;
+    }
+
+    return out;
+  };
+}
+
+export function createStreamingJsonParser({ decodeText } = {}) {
+  const pending = [];
+  const emittedIds = new Set();
+  const prefixFilter = createJsonPrefixFilter();
   const parser = new JSONParser({
-    paths: ["$.translations.*", "$.*"],
+    paths: ["$.translations.*", "$.*", "$"],
     keepStack: false,
   });
 
-  // 当解析器提取出一个完整对象时触发
   parser.onValue = ({ value }) => {
-    // JSON 增量解析仍由 @streamparser/json 负责，但单条对象字段归一化与非流式 JSON 共用。
-    const segment = normalizeTranslationItem(value, NaN);
-    if (segment) {
+    const segment = normalizeTranslationItem(
+      value,
+      NaN,
+      decodeText ? { decodeText } : undefined
+    );
+    if (segment && !emittedIds.has(segment.id)) {
+      emittedIds.add(segment.id);
       pending.push(segment);
     }
   };
@@ -288,105 +452,84 @@ export function createStreamingJsonParser() {
   parser.onError = () => {};
 
   return {
-    /**
-     * 向解析器中追加 delta 增量数据包，并 yield 当前能解析出的所有 JSON 段落对象
-     * @param {string} delta
-     */
     *write(delta) {
       if (!delta) return;
-      let chunk = delta;
-      if (!started) {
-        // 统一从首个 '[' 或 '{' 切入，忽略前导 Markdown 围栏或说明文字，避免打死流式 JSON 解析器。
-        prefixBuffer += chunk;
-        const startIdx = prefixBuffer.search(/[{[]/);
-        if (startIdx === -1) {
-          if (prefixBuffer.length > 64) {
-            prefixBuffer = prefixBuffer.slice(-64);
-          }
-          return;
-        }
-        started = true;
-        chunk = prefixBuffer.slice(startIdx);
-        prefixBuffer = "";
-      }
+      const chunk = prefixFilter.consume(delta);
+      if (!chunk) return;
 
       try {
         parser.write(chunk);
-      } catch (e) {
+      } catch {
         // 忽略流式解析中由残缺 JSON 导致的解析错误
       }
       while (pending.length > 0) {
         yield pending.shift();
       }
     },
-    /**
-     * 强行闭合流并清理资源
-     */
-    end() {
-      if (!started) return;
+    *end() {
+      if (!prefixFilter.started) return;
       try {
         parser.end();
-      } catch (e) {
+      } catch {
         // 忽略
+      }
+      while (pending.length > 0) {
+        yield pending.shift();
       }
     },
   };
 }
 
-/**
- * 创建字幕断句专用的流式 JSON 解析器。
- *
- * 字幕断句必须等到一个完整 JSON 对象闭合后才能稳定映射时间轴，
- * 因此这里按对象边界增量抽取，而不是像网页段落翻译那样解析任意文本片段。
- *
- * @param {Array<Object>} events 当前字幕请求对应的原始事件列表。
- * @param {Object} options 解析选项。
- * @param {string} options.fromLang 源语言，用于重建 boundary-v3 原文。
- * @returns {{write: Function, end: Function}} 流式写入器，每次写入返回新完成的字幕句子数组。
- */
 export function createStreamingSubtitleParser(
   events = [],
   { fromLang = "auto" } = {}
 ) {
+  const prefixFilter = createJsonPrefixFilter();
   let buffer = "";
   let jsonStarted = false;
+  let rootIsWrapper = false;
   let scanIndex = 0;
+  let depth = 0;
+  let bracketDepth = 0;
+  let inSubtitleArray = false;
+  let subtitleArrayBracketDepth = 0;
+  let sawTopLevelArray = false;
+  let rootStart = -1;
+  let objectStart = -1;
+  let inString = false;
+  let escaped = false;
   const emittedKeys = new Set();
   let nextBoundaryIndex = 0;
   let boundaryStopped = false;
 
-  /**
-   * 从当前 buffer 中查找 JSON 正文的起点。
-   *
-   * 大模型偶尔会先输出 Markdown fence 或解释性文字；字幕流式解析只从第一个
-   * JSON 数组/对象起点开始消费，前置噪声直接丢弃，避免污染对象边界扫描。
-   */
-  const trimToJsonStart = () => {
-    if (jsonStarted) return;
-
-    const start = buffer.search(/[[{]/);
-    if (start === -1) {
-      buffer = buffer.slice(-20);
+  const ingestDelta = (delta) => {
+    if (!delta) return;
+    const chunk = prefixFilter.consume(delta);
+    if (!chunk) return;
+    if (!jsonStarted) {
+      rootIsWrapper = chunk[0] === "{";
+      buffer = chunk;
+      jsonStarted = true;
+      scanIndex = 0;
+      depth = 0;
+      bracketDepth = 0;
+      inSubtitleArray = false;
+      subtitleArrayBracketDepth = 0;
+      sawTopLevelArray = false;
+      rootStart = -1;
+      objectStart = -1;
+      inString = false;
+      escaped = false;
       return;
     }
-
-    buffer = buffer.slice(start);
-    jsonStarted = true;
-    scanIndex = 0;
+    buffer += chunk;
   };
 
-  /**
-   * 扫描并取出当前 buffer 中已经完整闭合的 JSON 对象字符串。
-   *
-   * 这里保留未完成对象在 buffer 中，等待下一段 delta 补齐；这是字幕按句
-   * 流式输出能安全工作的核心，不能在半个对象上尝试更新时间轴。
-   */
+  // 支持三种根形态：数组 `[{...}]`、包装对象 `{"subtitles": [{...}]}` 以及单字幕对象 `{"e": 5, "t": "..."}`。
   const extractCompletedObjects = () => {
     const objects = [];
-    let depth = 0;
-    let objectStart = -1;
-    let inString = false;
-    let escaped = false;
+    const targetDepth = rootIsWrapper ? 2 : 1;
+    const arrayParentDepth = rootIsWrapper ? 1 : 0;
     let lastConsumedEnd = -1;
 
     for (let i = scanIndex; i < buffer.length; i++) {
@@ -408,47 +551,102 @@ export function createStreamingSubtitleParser(
         continue;
       }
 
+      if (ch === "[") {
+        bracketDepth += 1;
+        if (!inSubtitleArray && depth === arrayParentDepth) {
+          inSubtitleArray = true;
+          subtitleArrayBracketDepth = bracketDepth;
+          sawTopLevelArray = true;
+          rootStart = -1;
+        }
+        continue;
+      }
+
+      if (ch === "]") {
+        if (inSubtitleArray && bracketDepth === subtitleArrayBracketDepth) {
+          inSubtitleArray = false;
+          subtitleArrayBracketDepth = 0;
+        }
+        if (bracketDepth > 0) {
+          bracketDepth -= 1;
+        }
+        continue;
+      }
+
       if (ch === "{") {
-        if (depth === 0) {
+        depth += 1;
+        if (rootIsWrapper && depth === 1 && !sawTopLevelArray) {
+          rootStart = i;
+        } else if (
+          inSubtitleArray &&
+          bracketDepth === subtitleArrayBracketDepth &&
+          depth === targetDepth
+        ) {
           objectStart = i;
         }
-        depth += 1;
         continue;
       }
 
       if (ch === "}") {
-        depth -= 1;
-        if (depth === 0 && objectStart !== -1) {
+        if (
+          inSubtitleArray &&
+          bracketDepth === subtitleArrayBracketDepth &&
+          depth === targetDepth &&
+          objectStart !== -1
+        ) {
           objects.push(buffer.slice(objectStart, i + 1));
           lastConsumedEnd = i + 1;
           objectStart = -1;
+        } else if (
+          rootIsWrapper &&
+          depth === 1 &&
+          !sawTopLevelArray &&
+          rootStart !== -1
+        ) {
+          objects.push(buffer.slice(rootStart, i + 1));
+          lastConsumedEnd = i + 1;
+          rootStart = -1;
+        }
+        if (depth > 0) {
+          depth -= 1;
         }
       }
     }
 
     if (lastConsumedEnd !== -1) {
       buffer = buffer.slice(lastConsumedEnd);
-      scanIndex = 0;
+      if (objectStart !== -1) {
+        objectStart -= lastConsumedEnd;
+      }
+      if (rootStart !== -1) {
+        rootStart -= lastConsumedEnd;
+      }
+      scanIndex = buffer.length;
     } else {
-      scanIndex = Math.max(0, objectStart);
+      scanIndex = buffer.length;
     }
 
     return objects;
   };
 
-  /**
-   * 将对象字符串解析成字幕句子，并按边界索引去重。
-   *
-   * @param {Array<string>} objectStrings 已闭合的 JSON 对象字符串列表。
-   * @returns {Array<Object>} 新解析出的字幕句子数组。
-   */
+  const repairMissingColon = (rawObj) =>
+    rawObj.replace(/"([a-zA-Z0-9_]+)">>/g, '"$1":"');
+
+  const parseSubtitleObject = (rawObj) => {
+    try {
+      return JSON.parse(rawObj);
+    } catch {
+      return JSON.parse(repairMissingColon(rawObj));
+    }
+  };
+
   const consumeObjects = (objectStrings) => {
     if (boundaryStopped) return [];
     const subtitles = [];
 
     for (const objectString of objectStrings) {
       try {
-        const item = JSON.parse(objectString);
+        const item = parseSubtitleObject(objectString);
         const subtitle = mapBoundaryItemToCue(
           item,
           events,
@@ -463,12 +661,13 @@ export function createStreamingSubtitleParser(
         nextBoundaryIndex = subtitle._ei + 1;
 
         const key = `${subtitle._si}:${subtitle._ei}`;
-        // 流式过程中模型可能重复输出同一对象，按时间轴索引去重避免重复插入字幕轨。
         if (emittedKeys.has(key)) continue;
         emittedKeys.add(key);
         subtitles.push(subtitle);
       } catch {
-        // 单个对象解析失败时忽略，保留后续对象继续增量输出。
+        // 单个对象解析失败同样会破坏隐式起始游标，必须停止后续推进。
+        boundaryStopped = true;
+        break;
       }
     }
 
@@ -476,28 +675,15 @@ export function createStreamingSubtitleParser(
   };
 
   return {
-    /**
-     * 写入模型文本增量，并返回当前新完成的字幕句子。
-     *
-     * @param {string} delta 新到达的模型文本增量。
-     * @returns {Array<Object>} 本次写入解析出的新增字幕。
-     */
     write(delta = "") {
       if (boundaryStopped) return [];
-      buffer += delta;
-      trimToJsonStart();
+      ingestDelta(delta);
       if (!jsonStarted) return [];
 
       return consumeObjects(extractCompletedObjects());
     },
-    /**
-     * 流结束时再尝试消费一次缓冲区中已经闭合的对象。
-     *
-     * @returns {Array<Object>} 最终补解析出的字幕。
-     */
     end() {
       if (boundaryStopped) return [];
-      trimToJsonStart();
       if (!jsonStarted) return [];
 
       return consumeObjects(extractCompletedObjects());
@@ -505,21 +691,31 @@ export function createStreamingSubtitleParser(
   };
 }
 
-/**
- * 启发式检测大模型当前响应流的格式类型 (JSON / XML / 行协议)
- * 通过判断最先出现的格式特征符（“{” 或 “<t” 或 “ID|”）进行确认。
- * @param {string} content 首批累积的流内容
- * @returns {{ type: "json"|"xml"|"line"|null, isJson: boolean, detected: boolean }} 格式类型、是否是 JSON，以及是否判定成功
- */
 export function detectStreamFormat(content) {
-  const stripped = content.trim();
+  const stripped = stripThinkBlocks(content).trim();
+  if (!stripped) {
+    return { type: null, isJson: false, detected: false };
+  }
+  // 仍在未闭合 <think> 内时暂缓判定格式
+  if (/^<think\b/i.test(stripped) && !/<\/think>/i.test(stripped)) {
+    return { type: null, isJson: false, detected: false };
+  }
 
-  // 必须比较各特征符的首次出现位置，不能按 JSON 优先判断：
-  // 译文正文里出现 "{" 或 "[" 时，XML/行协议的标志符仍可能在更早的位置。
+  // 优先检查根节点起始标志，避免导语中出现 `[1]` 或译文中出现 `{x}` 劫持格式。
+  if (/^<(?:root|t|item|seg)\b/i.test(stripped)) {
+    return { type: "xml", isJson: false, detected: true };
+  }
+  if (/^\d+\s*\|/.test(stripped)) {
+    return { type: "line", isJson: false, detected: true };
+  }
+  if (/^[{[]/.test(stripped)) {
+    return { type: "json", isJson: true, detected: true };
+  }
+
   const positions = [
-    { type: "json", pos: stripped.search(/[{[]/) },
-    { type: "xml", pos: stripped.search(/<(t|item|seg)\s/i) },
+    { type: "xml", pos: stripped.search(/<(?:root|t|item|seg)\b/i) },
     { type: "line", pos: stripped.search(/^\d+\s*\|/m) },
+    { type: "json", pos: stripped.search(/[{[]/) },
   ].filter((p) => p.pos !== -1);
 
   if (positions.length === 0) {
@@ -534,39 +730,36 @@ export function detectStreamFormat(content) {
   };
 }
 
-/**
- * 创建实时打字机流解析器。
- * 跟踪段落边界，并不仅在段落闭合时输出，而是在大模型打字时实时输出包含
- * { id, partialText: '当前已输出的残缺译文', isComplete: '是否闭合' } 数组，
- * 从而在网页中渲染出极其高级的“边打字边翻译”的 Premium 打字机视觉体验。
- * @returns {{ write: Function, getFormat: Function, getBuffer: Function }}
- */
 export function createRealtimeStreamParser() {
   let format = null; // 判定的流格式："xml" | "json" | "line" | null
-  let buffer = "";
-  let jsonStarted = false;
+  let rawBuffer = "";
+  let visibleBuffer = "";
+  let xmlCursor = 0;
+  let lineCursor = 0;
+  const stripThink = createThinkStreamStripper();
+  const jsonPrefixFilter = createJsonPrefixFilter();
   const pendingJsonItems = [];
   const lastJsonTextById = new Map();
+  const partialTextByParent = new WeakMap();
   const jsonParser = new JSONParser({
     paths: [
       "$.translations.*.text",
       "$.translations.*.translation",
+      "$.translations.*.id",
       "$.*.text",
       "$.*.translation",
+      "$.*.id",
       "$.text",
       "$.translation",
+      "$.id",
     ],
     keepStack: true,
     emitPartialTokens: true,
     emitPartialValues: true,
   });
 
-  // JSON 聚合协议只有在对象闭合后才会进入最终结果解析器。这里订阅部分值，
-  // 让尚未闭合的 text 字符串也能驱动实时渲染。
-  jsonParser.onValue = ({ value, key, parent }) => {
-    if (value === undefined) return;
-
-    const segment = normalizeTranslationItem({ ...parent, [key]: value }, NaN);
+  const emitJsonPartial = (candidate) => {
+    const segment = normalizeTranslationItem(candidate, NaN);
     if (!segment) return;
 
     const [partialText] = segment.translation;
@@ -581,70 +774,97 @@ export function createRealtimeStreamParser() {
       isComplete: false,
     });
   };
+
+  jsonParser.onValue = ({ value, key, parent, partial }) => {
+    if (value === undefined || !parent || typeof parent !== "object") return;
+    if (key === "text" || key === "translation") {
+      partialTextByParent.set(parent, value);
+      emitJsonPartial({ ...parent, [key]: value });
+    } else if (key === "id") {
+      if (partial) return;
+      const savedText = partialTextByParent.get(parent);
+      if (savedText !== undefined) {
+        emitJsonPartial({ ...parent, id: value, text: savedText });
+      }
+    }
+  };
   jsonParser.onError = () => {};
 
-  // 辅助判定流格式
-  const detect = (content) => detectStreamFormat(content).type;
+  const XML_CLOSED_RE = /<(t|item|seg)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+  const XML_OPEN_RE = /<(t|item|seg)\b([^>]*)>([\s\S]*)$/i;
+  const XML_ID_ATTR_RE = /\bid\s*=\s*["']?(\d+)["']?/i;
 
-  // 实时增量解析 XML 标签内容
+  // 单调游标增量解析 XML：已闭合段落不再重复扫描，复杂度 O(L)
   const parseXml = (content) => {
     const results = [];
-    // 1. 先匹配所有已完全闭合的 XML 节点
-    const closedRegex =
-      /<(t|item|seg)\s+id="(\d+)"(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi;
+    XML_CLOSED_RE.lastIndex = xmlCursor;
     let match;
-    while ((match = closedRegex.exec(content)) !== null) {
-      const id = parseInt(match[2], 10);
-      results.push({ id, partialText: match[3], isComplete: true });
+    while ((match = XML_CLOSED_RE.exec(content)) !== null) {
+      const idMatch = (match[2] || "").match(XML_ID_ATTR_RE);
+      if (idMatch) {
+        results.push({
+          id: parseInt(idMatch[1], 10),
+          partialText: match[3].trim(),
+          isComplete: true,
+        });
+      }
+      xmlCursor = XML_CLOSED_RE.lastIndex;
     }
-    // 2. 用正则剔除掉已闭合节点，寻找到最后一个处于“未闭合”状态的节点作为当前正在打字的段落
-    let remaining = content;
-    remaining = remaining.replace(
-      /<(t|item|seg)\s+id="\d+"(?:\s[^>]*)?>[\s\S]*?<\/\1>/gi,
-      ""
-    );
-    const openRegex = /<(t|item|seg)\s+id="(\d+)"(?:\s[^>]*)?>([^]*)$/;
-    const openMatch = remaining.match(openRegex);
+
+    const tail = content.slice(xmlCursor);
+    const openMatch = XML_OPEN_RE.exec(tail);
     if (openMatch) {
-      const id = parseInt(openMatch[2], 10);
-      // 去除未写完的残缺闭合标签干扰
-      const partialText = openMatch[3].replace(/<\/[^>]*$/, "");
-      results.push({ id, partialText, isComplete: false });
+      const idMatch = (openMatch[2] || "").match(XML_ID_ATTR_RE);
+      if (idMatch) {
+        const partialText = openMatch[3].replace(/<\/[^>]*$/, "");
+        results.push({
+          id: parseInt(idMatch[1], 10),
+          partialText,
+          isComplete: false,
+        });
+      }
     }
     return results;
   };
 
-  // 实时解析行格式
+  // 单调游标增量解析行协议：已完成行不再重复切分，复杂度 O(L)
   const parseLine = (content) => {
     const results = [];
-    const lines = content.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-      const trimmed = lines[i].trim();
+    let nl = content.indexOf("\n", lineCursor);
+    while (nl !== -1) {
+      const trimmed = content.slice(lineCursor, nl).trim();
       const pipeMatch = trimmed.match(/^(\d+)\s*\|\s*(.*)/);
       if (pipeMatch) {
-        const id = parseInt(pipeMatch[1], 10);
-        const text = pipeMatch[2].trim().replace(/<br\s*\/?>/gi, "\n");
-        const isComplete = i < lines.length - 1;
-        results.push({ id, partialText: text, isComplete });
+        results.push({
+          id: parseInt(pipeMatch[1], 10),
+          partialText: pipeMatch[2].trim().replace(/<br\s*\/?>/gi, "\n"),
+          isComplete: true,
+        });
+      }
+      lineCursor = nl + 1;
+      nl = content.indexOf("\n", lineCursor);
+    }
+
+    if (lineCursor < content.length) {
+      const trimmed = content.slice(lineCursor).trim();
+      const pipeMatch = trimmed.match(/^(\d+)\s*\|\s*(.*)/);
+      if (pipeMatch) {
+        results.push({
+          id: parseInt(pipeMatch[1], 10),
+          partialText: pipeMatch[2].trim().replace(/<br\s*\/?>/gi, "\n"),
+          isComplete: false,
+        });
       }
     }
     return results;
   };
 
   const parseJson = (delta) => {
-    let chunk = delta;
-    if (!jsonStarted) {
-      const startIdx = buffer.search(/[{[]/);
-      if (startIdx === -1) {
-        return [];
-      }
-      jsonStarted = true;
-      chunk = buffer.slice(startIdx);
-    }
+    const chunk = jsonPrefixFilter.consume(delta);
     if (!chunk) return [];
     try {
       jsonParser.write(chunk);
-    } catch (e) {
+    } catch {
       // 最终 JSON 解析与非流式回退仍会处理协议异常；实时预览不应中断请求。
     }
 
@@ -653,28 +873,35 @@ export function createRealtimeStreamParser() {
 
   return {
     write(delta) {
-      buffer += delta;
+      if (!delta) return [];
+      if (format === "json") {
+        return parseJson(delta);
+      }
+
+      const visible = stripThink(delta);
       if (!format) {
-        format = detect(buffer);
+        rawBuffer += delta;
+        visibleBuffer += visible;
+        format = detectStreamFormat(visibleBuffer).type;
         if (!format) return [];
+        if (format === "json") {
+          const initial = rawBuffer;
+          rawBuffer = "";
+          return parseJson(initial);
+        }
+        rawBuffer = "";
+      } else {
+        visibleBuffer += visible;
       }
 
       switch (format) {
         case "xml":
-          return parseXml(buffer);
+          return parseXml(visibleBuffer);
         case "line":
-          return parseLine(buffer);
-        case "json":
-          return parseJson(delta);
+          return parseLine(visibleBuffer);
         default:
           return [];
       }
-    },
-    getFormat() {
-      return format;
-    },
-    getBuffer() {
-      return buffer;
     },
   };
 }

@@ -1,4 +1,5 @@
 import { kissLog, logger } from "./log";
+import { isSameTranslationLanguage } from "./language";
 
 const createAbortError = () =>
   new DOMException("The operation was aborted.", "AbortError");
@@ -267,7 +268,10 @@ class ChromeTranslator {
         finalSourceLanguage = detectedLanguage;
       }
 
-      if (finalSourceLanguage === targetLanguage) {
+      if (
+        finalSourceLanguage === targetLanguage ||
+        isSameTranslationLanguage(finalSourceLanguage, targetLanguage)
+      ) {
         // 源语言与目标语言一致时返回原文，由上层 isSame 判定跳过写入；
         // 这里不能上报 error，否则会被当作翻译失败弹提示。
         return [text, finalSourceLanguage, ""];

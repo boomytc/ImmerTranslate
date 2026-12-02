@@ -4,8 +4,8 @@ const INTERNAL_LANGUAGE_CODES = new Map(
   OPT_LANGS_LIST.map((code) => [code.toLowerCase(), code])
 );
 
-const CHINESE_SIMPLIFIED_TAGS = new Set(["cn", "sg", "hans"]);
-const CHINESE_TRADITIONAL_TAGS = new Set(["tw", "hk", "mo", "hant"]);
+const CHINESE_SIMPLIFIED_REGIONS = new Set(["cn", "sg", "my"]);
+const CHINESE_TRADITIONAL_REGIONS = new Set(["tw", "hk", "mo"]);
 
 /**
  * 将浏览器或翻译服务返回的语言代码转换为项目内部语言代码。
@@ -26,10 +26,13 @@ export function normalizeLanguageCode(code) {
 
   if (base === "zh") {
     if (parts.length === 1) return "zh-CN";
-    if (parts.some((part) => CHINESE_TRADITIONAL_TAGS.has(part))) {
+    // BCP-47: script subtag (Hans / Hant) takes precedence over region subtag (e.g. zh-Hans-HK).
+    if (parts.includes("hans")) return "zh-CN";
+    if (parts.includes("hant")) return "zh-TW";
+    if (parts.some((part) => CHINESE_TRADITIONAL_REGIONS.has(part))) {
       return "zh-TW";
     }
-    if (parts.some((part) => CHINESE_SIMPLIFIED_TAGS.has(part))) {
+    if (parts.some((part) => CHINESE_SIMPLIFIED_REGIONS.has(part))) {
       return "zh-CN";
     }
     return "";

@@ -75,14 +75,27 @@ const STRUCTURAL_COMMANDS = new Set([
   "overset",
   "underset",
   "substack",
+  "textcolor",
+  "colorbox",
 ]);
 
 /** HTML entities, which a conversion must never create more of. */
-const ENTITY_RE = /&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);/g;
+const ENTITY_RE = /&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g;
 
 /** The same pattern for the source side; a second object keeps `lastIndex`
  * of the two interleaved scans apart. */
-const SOURCE_ENTITY_RE = /&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);/g;
+const SOURCE_ENTITY_RE = /&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g;
+
+/** Sticky command-word scanner to avoid O(N²) substring slicing in tokenize(). */
+const CMD_WORD_RE = /[a-zA-Z]+/y;
+
+const isEscapedAt = (str, index) => {
+  let count = 0;
+  for (let i = index - 1; i >= 0 && str[i] === "\\"; i -= 1) {
+    count += 1;
+  }
+  return count % 2 === 1;
+};
 
 /** Positions where a delimiter can start; every left delimiter begins with
  * one of these, so prose between them is skipped by the regexp engine. */
@@ -155,38 +168,33 @@ const spend = (amount) => {
  * @returns {Set<string>} Entity strings, e.g. `&lt;`.
  */
 const collectUnescapedEntities = (str) => {
-  const entities = new Set();
+  const counts = new Map();
   SOURCE_ENTITY_RE.lastIndex = 0;
   let match = SOURCE_ENTITY_RE.exec(str);
 
   while (match) {
-    if (match.index === 0 || str[match.index - 1] !== "\\") {
-      entities.add(match[0]);
+    if (!isEscapedAt(str, match.index)) {
+      const entity = match[0];
+      counts.set(entity, (counts.get(entity) || 0) + 1);
     }
     match = SOURCE_ENTITY_RE.exec(str);
   }
 
-  return entities;
+  return counts;
 };
 
-/**
- * Whether a conversion result spells out an HTML entity that its source did
- * not already contain. Membership rather than counting, so that destroying one
- * entity cannot pay for creating another.
- *
- * @param {string} result Converted text.
- * @param {string} source Text it was converted from.
- * @returns {boolean} True when the result introduces an entity.
- */
 const formsNewEntity = (result, source) => {
   ENTITY_RE.lastIndex = 0;
   let match = ENTITY_RE.exec(result);
   if (!match) return false;
 
-  // Only now is scanning the source worth it, and only once.
-  const sourceEntities = collectUnescapedEntities(source);
+  const sourceCounts = collectUnescapedEntities(source);
+  const seenCounts = new Map();
   while (match) {
-    if (!sourceEntities.has(match[0])) return true;
+    const entity = match[0];
+    const nextCount = (seenCounts.get(entity) || 0) + 1;
+    seenCounts.set(entity, nextCount);
+    if (nextCount > (sourceCounts.get(entity) || 0)) return true;
     match = ENTITY_RE.exec(result);
   }
 
@@ -227,7 +235,8 @@ const tokenize = (src) => {
     const char = src[i];
 
     if (char === "\\") {
-      const word = /^[a-zA-Z]+/.exec(src.slice(i + 1));
+      CMD_WORD_RE.lastIndex = i + 1;
+      const word = CMD_WORD_RE.exec(src);
       if (word) {
         tokens.push({ type: "cmd", value: word[0] });
         i += 1 + word[0].length;
@@ -452,8 +461,10 @@ const stripTrailingScripts = (str) => {
  * @param {string} str Converted base atom.
  * @returns {string} Base, parenthesized when needed.
  */
-const wrapScriptBase = (str) =>
-  isCompound(stripTrailingScripts(str)) && !isWrapped(str) ? `(${str})` : str;
+const wrapScriptBase = (str) => {
+  const stripped = stripTrailingScripts(str);
+  return isCompound(stripped) && !isWrapped(stripped) ? `(${str})` : str;
+};
 
 /**
  * Parenthesize an explicitly grouped script base. Its own scripts were written
@@ -477,7 +488,9 @@ const readArgument = (state) => {
   if (!token) throw new MathParseError("missing argument");
 
   if (token.type === "char") {
-    if (token.value === "}") throw new MathParseError("unexpected brace");
+    if (token.value === "}" || token.value === "^" || token.value === "_") {
+      throw new MathParseError("unexpected token");
+    }
     if (token.value === "{") {
       state.pos += 1;
       return parseList(state, true).join("");
@@ -489,32 +502,30 @@ const readArgument = (state) => {
   return parseAtom(state);
 };
 
-/**
- * Consume an optional trailing `{...}` or `[...]` specification, as in
- * `\begin{array}{cc}`.
- *
- * @param {Object} state Parser state.
- * @returns {void}
- */
 const skipOptionalSpec = (state) => {
   skipSpaces(state);
-  const token = state.tokens[state.pos];
+  let token = state.tokens[state.pos];
   if (!token || token.type !== "char") return;
-
-  if (token.value === "{") {
-    state.pos += 1;
-    parseList(state, true);
-    return;
-  }
 
   if (token.value === "[") {
     state.pos += 1;
+    let closed = false;
     while (state.pos < state.tokens.length) {
       const next = state.tokens[state.pos];
       state.pos += 1;
-      if (next.type === "char" && next.value === "]") return;
+      if (next.type === "char" && next.value === "]") {
+        closed = true;
+        break;
+      }
     }
-    throw new MathParseError("unclosed option");
+    if (!closed) throw new MathParseError("unclosed option");
+    skipSpaces(state);
+    token = state.tokens[state.pos];
+  }
+
+  if (token && token.type === "char" && token.value === "{") {
+    state.pos += 1;
+    parseList(state, true);
   }
 };
 
@@ -551,20 +562,7 @@ const parseSqrt = (state) => {
   const token = state.tokens[state.pos];
   if (token && token.type === "char" && token.value === "[") {
     state.pos += 1;
-    const parts = [];
-    let closed = false;
-    while (state.pos < state.tokens.length) {
-      const next = state.tokens[state.pos];
-      if (next.type === "char" && next.value === "]") {
-        state.pos += 1;
-        closed = true;
-        break;
-      }
-      state.prev = "";
-      parts.push(parseAtom(state));
-    }
-    if (!closed) throw new MathParseError("unclosed radical index");
-    const raw = parts.join("");
+    const raw = parseList(state, false, "]").join("");
     const scripted = toScript(raw, true);
     // Keep the index readable even without a superscript form: `3√x`.
     index = scripted.startsWith("^") ? raw : scripted;
@@ -620,7 +618,12 @@ const parseCommand = (state) => {
   if (name === "overset" || name === "underset") {
     const script = readArgument(state);
     const base = readArgument(state);
-    return base + toScript(script, name === "overset");
+    return wrapScriptBase(base) + toScript(script, name === "overset");
+  }
+
+  if (name === "textcolor" || name === "colorbox") {
+    readArgument(state);
+    return readArgument(state);
   }
 
   if (SPACE_ARG.has(name)) {
@@ -697,13 +700,18 @@ function parseAtom(state) {
  * @param {boolean} insideGroup True while inside a `{...}` group.
  * @returns {string[]} Converted atoms.
  */
-function parseList(state, insideGroup) {
+function parseList(state, insideGroup, stopChar = null) {
   const atoms = [];
   // Whether the atom at the same index came from an explicit `{...}` group.
   const grouped = [];
 
   while (state.pos < state.tokens.length) {
     const token = state.tokens[state.pos];
+
+    if (stopChar && token.type === "char" && token.value === stopChar) {
+      state.pos += 1;
+      return atoms;
+    }
 
     if (token.type === "char" && token.value === "}") {
       if (!insideGroup) throw new MathParseError("unbalanced brace");
@@ -723,6 +731,7 @@ function parseList(state, insideGroup) {
         atoms[last] = grouped[last]
           ? wrapGroupedScriptBase(atoms[last]) + script
           : wrapScriptBase(atoms[last]) + script;
+        grouped[last] = false;
       } else {
         atoms.push(script);
         grouped.push(false);
@@ -740,6 +749,7 @@ function parseList(state, insideGroup) {
     }
   }
 
+  if (stopChar) throw new MathParseError("unclosed delimiter");
   if (insideGroup) throw new MathParseError("missing closing brace");
   return atoms;
 }
@@ -845,7 +855,7 @@ const findEndOfMath = (right, text, startIndex) => {
     }
     if (char === "\\") index += 1;
     else if (char === "{") braceLevel += 1;
-    else if (char === "}") braceLevel -= 1;
+    else if (char === "}") braceLevel = Math.max(0, braceLevel - 1);
     index += 1;
   }
 
@@ -872,8 +882,8 @@ const findNextDelimiter = (text, from, disabled) => {
     for (const delim of DELIMITERS) {
       if (disabled.has(delim)) continue;
       if (!text.startsWith(delim.left, i)) continue;
-      // `\$` is an escaped dollar, not a delimiter.
-      if (delim.left[0] === "$" && i > 0 && text[i - 1] === "\\") continue;
+      // Odd number of preceding backslashes escapes the delimiter (`\$`, `\\(`).
+      if (isEscapedAt(text, i)) continue;
       spend(i - from);
       return { index: i, delim };
     }
@@ -929,7 +939,12 @@ const parseOnce = (text) => {
       }
 
       const content = text.slice(contentStart, end);
-      if (delim.bare && !looksLikeInlineMath(content)) {
+      const afterClose = text[end + delim.right.length] || "";
+      if (
+        delim.bare &&
+        ((afterClose >= "0" && afterClose <= "9") ||
+          !looksLikeInlineMath(content))
+      ) {
         out += text.slice(pos, contentStart);
         pos = contentStart;
         continue;

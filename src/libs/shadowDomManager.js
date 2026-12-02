@@ -17,6 +17,7 @@ export default class ShadowDomManager {
   #cleanupHostMount = null;
   #cache = null;
   #renderProps = null;
+  #boundHide = null;
 
   _id;
   _className;
@@ -32,6 +33,7 @@ export default class ShadowDomManager {
     this._ReactComponent = reactComponent;
     this._props = props;
     this._rootElement = rootElement;
+    this.#boundHide = this.hide.bind(this);
   }
 
   get isVisible() {
@@ -47,18 +49,7 @@ export default class ShadowDomManager {
     this._props = { ...this._props, ...props };
     if (!this.#reactRoot || !this.#hostElement) return;
     this.#renderProps = { ...(this.#renderProps || this._props), ...props };
-    const enhancedProps = {
-      ...this.#renderProps,
-      onClose: this.hide.bind(this),
-    };
-    const ComponentToRender = this._ReactComponent;
-    this.#reactRoot.render(
-      <React.StrictMode>
-        <CacheProvider value={this.#cache}>
-          <ComponentToRender {...enhancedProps} />
-        </CacheProvider>
-      </React.StrictMode>
-    );
+    this.#render();
   }
 
   /**
@@ -86,7 +77,6 @@ export default class ShadowDomManager {
       } catch (error) {
         this.#unmount();
         logger.warn(`Failed to mount component with id "${this._id}":`, error);
-        this.#isProcessing = false;
         return;
       } finally {
         this.#isProcessing = false;
@@ -165,22 +155,12 @@ export default class ShadowDomManager {
     this.#refreshStyles();
   }
 
-  #refreshStyles() {
-    this.#cache?.sheet.flush();
-    this.#cache = createCache({
-      key: this._id,
-      prepend: true,
-      container: this.#hostElement.shadowRoot,
-    });
-
+  #render() {
     const enhancedProps = {
-      ...this.#renderProps,
-      onClose: this.hide.bind(this),
+      ...(this.#renderProps || {}),
+      onClose: this.#boundHide,
     };
-
     const ComponentToRender = this._ReactComponent;
-    // Changing only the cache reinserts Emotion rules without resetting panel
-    // inputs, visibility, or any other state owned by the existing React tree.
     this.#reactRoot.render(
       <React.StrictMode>
         <CacheProvider value={this.#cache}>
@@ -188,5 +168,17 @@ export default class ShadowDomManager {
         </CacheProvider>
       </React.StrictMode>
     );
+  }
+
+  #refreshStyles() {
+    this.#cache?.sheet.flush();
+    this.#cache = createCache({
+      key: this._id,
+      prepend: true,
+      container: this.#hostElement.shadowRoot,
+    });
+    // Changing only the cache reinserts Emotion rules without resetting panel
+    // inputs, visibility, or any other state owned by the existing React tree.
+    this.#render();
   }
 }

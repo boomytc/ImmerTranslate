@@ -7,6 +7,9 @@ function stripOpeningMarkdownCodeFence(text) {
   if (/^\s*```[a-z0-9_-]*[ \t]*\r?\n/i.test(text)) {
     return text.replace(/^\s*```[a-z0-9_-]*[ \t]*\r?\n/i, "");
   }
+  if (/^\s*```[a-z0-9_-]*[ \t]+```\s*$/i.test(text)) {
+    return "";
+  }
   // 仅当语言标识后紧跟空白与真实正文（而非闭合围栏）时剥离语言标识
   if (/^\s*```[a-z0-9_-]+[ \t]+(?!```\s*$)(?=\S)/i.test(text)) {
     return text.replace(/^\s*```[a-z0-9_-]+[ \t]+/i, "");
@@ -27,12 +30,13 @@ export function stripMarkdownCodeBlock(text, startOnly = false) {
   if (!text) return "";
   if (startOnly) {
     const leading = text.trimStart();
-    // 流式场景下纯空白前缀或开头围栏行尚未闭合时暂缓剥离，
-    // 避免先写入空白再遇围栏导致内容倒退，或跨片 "```" + "json\n" 残留语言标识。
+    // 流式场景下纯空白前缀或开头围栏行尚未闭合（含行内空闭合围栏）时暂缓剥离，
+    // 避免先写入空白/残缺反引号导致内容倒退，或跨片 "```" + "json\n" 残留语言标识。
     if (
       !leading ||
       /^`{1,2}$/.test(leading) ||
-      /^```[a-z0-9_-]*[ \t]*\r?$/i.test(leading)
+      /^```[a-z0-9_-]*[ \t]*\r?$/i.test(leading) ||
+      /^```[a-z0-9_-]*[ \t]+`{1,3}[ \t]*$/i.test(leading)
     ) {
       return "";
     }
@@ -265,20 +269,6 @@ export const type = (o) => {
 };
 
 /**
- * 计算带盐 (salt) 的字符串的 SHA-256 哈希散列值 (常用于数据防篡改校验)
- * @param {string} text 输入文本
- * @param {string} salt 盐
- * @returns {Promise<string>} 16 进制字符串格式的 SHA-256 哈希值
- */
-export const sha256 = async (text, salt) => {
-  const data = new TextEncoder().encode(text + salt);
-  const digest = await crypto.subtle.digest({ name: "SHA-256" }, data);
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-};
-
-/**
  * 随机生成不重复的随机交互事件名称 (用于插件在 unsafeWindow 下隔离通信防冲突)
  * @returns {string}
  */
@@ -420,12 +410,16 @@ export const scheduleIdle = (cb, timeout = 200) => {
  */
 export const withTimeout = (task, timeout, timeoutMsg = "Task timed out") => {
   const promise = typeof task === "function" ? task() : task;
-  return Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(timeoutMsg)), timeout)
-    ),
-  ]);
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(timeoutMsg)), timeout);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  });
 };
 
 /**
@@ -439,18 +433,6 @@ export const truncateWords = (str, maxLength = 300) => {
   if (str.length <= maxLength) return str;
   const truncated = str.slice(0, maxLength);
   return truncated.slice(0, truncated.lastIndexOf(" ")) + " …";
-};
-
-/**
- * 生成介于 [min, max) 之间的随机数
- * @param {number} min
- * @param {number} max
- * @param {boolean} integer 是否返回整数，默认 true
- * @returns {number}
- */
-export const randomBetween = (min, max, integer = true) => {
-  const value = Math.random() * (max - min) + min;
-  return integer ? Math.floor(value) : value;
 };
 
 /**

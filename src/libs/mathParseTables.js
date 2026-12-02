@@ -316,7 +316,6 @@ export const DROP_ARG = new Set([
   "label",
   "tag",
   "color",
-  "textcolor",
 ]);
 
 /**

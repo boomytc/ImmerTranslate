@@ -89,35 +89,25 @@ function skipBalancedGroup(src, start) {
  * @param {string} key 已通过 new RegExp 校验的正则源码
  * @returns {boolean} true = 纯零宽模式
  */
+const QUANTIFIER_BRACE_STICKY = /\{\d+(?:,\d*)?\}/y;
+
 function isZeroWidthOnlyPattern(key) {
   if (typeof key !== "string") return false;
   const n = key.length;
   let i = 0;
+  let hasAtom = false;
   while (i < n) {
     const ch = key[i];
     if (ch === "\\") {
       const next = key[i + 1];
       if (next === "b" || next === "B") {
         i += 2; // \b \B 是零宽断言，不消费字符
+        hasAtom = true;
         continue;
       }
       return false; // 其余转义一律按可消费（\d \s \\ \1 等）
     }
     if (ch === "[") {
-      // 字符类：整类按可消费处理（类内 \b 是退格字符，与断言语义无关）
-      i += 1;
-      while (i < n) {
-        if (key[i] === "\\") {
-          i += 2;
-          continue;
-        }
-        if (key[i] === "]") break;
-        i += 1;
-      }
-      // 顶层字符类恒消费一个字符 = 可消费原子（计划 §2.2），判定为可消费。
-      // 越过 ] 后必须 return false 而非 continue：否则 [A-Z][a-z]+ / [0-9]+ / [^abc]
-      // 这类合法术语被误判纯零宽并从生产替换中静默丢弃（P1 回归锁定）。
-      // 环视组内的类不受影响：(?=[a-z]) 在上面的 lookaround 分支已整体跳过。
       return false;
     }
     if (ch === "(") {
@@ -129,9 +119,11 @@ function isZeroWidthOnlyPattern(key) {
           (key[i + 2] === "<" && (key[i + 3] === "=" || key[i + 3] === "!")));
       if (isLookaround) {
         i = skipBalancedGroup(key, i);
+        hasAtom = true;
         continue;
       }
       i += 1;
+      hasAtom = false;
       // 命名组 (?<name>、非捕获组 (?: 与内联修饰符组 (?i: 头部均为语法字符
       if (key[i] === "?") {
         i += 1;
@@ -151,9 +143,36 @@ function isZeroWidthOnlyPattern(key) {
       }
       continue;
     }
+    if (ch === ")") {
+      i += 1;
+      hasAtom = true;
+      continue;
+    }
+    if (ch === "{") {
+      if (hasAtom) {
+        QUANTIFIER_BRACE_STICKY.lastIndex = i;
+        const q = QUANTIFIER_BRACE_STICKY.exec(key);
+        if (q) {
+          i += q[0].length;
+          continue;
+        }
+      }
+      return false; // 非量词的字面量 '{'
+    }
+    if (ch === "}") return false; // 独立字面量 '}'
     if (ch === ".") return false; // 消费任意字符
-    if ("^$|?*+{})".includes(ch)) {
-      i += 1; // 语法字符，非原子
+    if (ch === "^" || ch === "$") {
+      i += 1;
+      hasAtom = true;
+      continue;
+    }
+    if (ch === "|") {
+      i += 1;
+      hasAtom = false;
+      continue;
+    }
+    if ("?*+".includes(ch)) {
+      i += 1; // 量词修饰符
       continue;
     }
     return false; // 其余字符 = 字面量，可消费
@@ -195,11 +214,10 @@ function countCaptureGroupsInSource(regexSrc) {
  *   一个分支参与捕获）是稳定不变量，不依赖用户捕获组的数量、命名或排列。
  *
  *   主扫描的 RegExpExecArray 已包含完整原文上的分支捕获槽，直接读取它们
- *   不会丢失 lookbehind/lookahead 上下文。仅当主匹配的槽位异常未对齐时，
- *   才用 phaseRegex 在完整原文上重放扫描兜底。
+ *   不会丢失 lookbehind/lookahead 上下文。
  *
  * 快路径：传入 buildTermsMatcher 物化的 matcher（其 termList 与本调用 termList
- * 同一引用）时，槽位表与 phaseRegex 直接复用，热路径零编译（Translator 逐文本
+ * 同一引用）时，槽位表直接复用，热路径零编译（Translator 逐文本
  * 节点扫描的关键性能保障）。matcher 为空或与 termList 不一致时走慢路径现场构建，
  * 行为与旧实现完全一致。
  *
@@ -213,89 +231,110 @@ function countCaptureGroupsInSource(regexSrc) {
  * @param {object} [matcher] buildTermsMatcher 物化的扫描上下文
  * @returns {{ output: string, spans: Array }}
  */
+/**
+ * 在合并分支时重编号模式内部的数值反向引用（\1..\9），避免外层包裹与前置分支偏移。
+ */
+function renumberBackreferences(src, offset, maxInnerGroups) {
+  if (!offset || maxInnerGroups <= 0 || !src.includes("\\")) return src;
+  let out = "";
+  let inClass = false;
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (inClass) {
+      if (ch === "\\" && i + 1 < src.length) {
+        out += ch + src[i + 1];
+        i += 2;
+        continue;
+      }
+      if (ch === "]") inClass = false;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "[") {
+      inClass = true;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "\\" && i + 1 < src.length) {
+      const next = src[i + 1];
+      if (next >= "1" && next <= "9") {
+        let end = i + 2;
+        while (end < src.length && src[end] >= "0" && src[end] <= "9") {
+          end += 1;
+        }
+        const rawNum = parseInt(src.slice(i + 1, end), 10);
+        if (rawNum >= 1 && rawNum <= maxInnerGroups) {
+          out += `\\${rawNum + offset}`;
+          i = end;
+          continue;
+        }
+      }
+      out += ch + next;
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function buildBranchSlotTable(termList) {
+  const branchBaseGroups = [];
+  const branchTermIndex = [];
+  const patterns = [];
+  let nextBaseGroup = 1;
+  for (let i = 0; i < termList.length; i++) {
+    const item = termList[i];
+    const patternSrc = item?.pattern;
+    if (!patternSrc) continue;
+    const totalGroups = countCaptureGroupsInSource(patternSrc);
+    const innerGroups = Math.max(0, totalGroups - 1);
+    const adjustedPattern = item.key
+      ? `(${renumberBackreferences(item.key, nextBaseGroup, innerGroups)})`
+      : patternSrc;
+    branchBaseGroups.push(nextBaseGroup);
+    branchTermIndex.push(i);
+    patterns.push(adjustedPattern);
+    nextBaseGroup += totalGroups;
+  }
+  return { branchBaseGroups, branchTermIndex, patterns };
+}
+
 function scanWithTerms(text, regex, termList, replacer, matcher) {
   if (termList.length === 0) return { output: text, spans: [] };
 
   let branchBaseGroups; // 分支 → 基座捕获组编号
   let branchTermIndex; // 分支 → 术语下标
-  let phaseRegex;
 
   if (matcher && matcher.termList === termList && matcher.regex) {
     // 快路径：全部扫描上下文来自 matcher，零编译
     regex = matcher.regex;
     branchBaseGroups = matcher.branchBaseGroups;
     branchTermIndex = matcher.branchTermIndex;
-    phaseRegex = matcher.phaseRegex;
   } else {
     // 慢路径：现场构建（兼容裸组合正则调用方）
-    // 非全局正则无法用 exec 循环（永远停在 index 0），统一补 g
     if (!regex.global) {
       regex = new RegExp(regex.source, `${regex.flags}g`);
     }
-
-    // 分支基座槽位表：与 buildTermsRegex 采用相同的「只物化带 pattern 的术语」规则，
-    // 保证槽位计算与组合正则逐字对应。无 pattern 的术语不会进入 alternation，映射直接排除。
-    branchBaseGroups = [];
-    branchTermIndex = [];
-    let nextBaseGroup = 1;
-    for (let i = 0; i < termList.length; i++) {
-      const patternSrc = termList[i]?.pattern;
-      if (!patternSrc) continue;
-      branchBaseGroups.push(nextBaseGroup);
-      branchTermIndex.push(i);
-      nextBaseGroup += countCaptureGroupsInSource(patternSrc);
-    }
-
-    // 槽位映射与 termList 严格对齐（每个术语恰好贡献一个分支）时才物化回退正则；
-    // 否则无法可靠反查，直接走原文保留兜底。phaseRegex 必须继承原正则全部 flags
-    //（i/m/s 等），否则外部 /gi 场景下预扫描大小写不敏感语义丢失，术语被静默放弃。
-    const mappingAligned = branchBaseGroups.length === termList.length;
-    phaseRegex = mappingAligned ? new RegExp(regex.source, regex.flags) : null;
+    ({ branchBaseGroups, branchTermIndex } = buildBranchSlotTable(termList));
   }
 
   // 复用共享正则/共享 matcher 时必须重置主扫描状态，保证跨调用幂等
   regex.lastIndex = 0;
-  let phaseLastIndex = 0; // 预扫描已推进到的位置（与主扫描 z 状态无关）
 
   const spans = [];
   let result = "";
   let cursor = 0;
   let match;
 
-  // 异常回退：主匹配的分支捕获槽位无法反查时，在完整原文上重放
-  // 组合正则直到当前 start。正常热路径不会调用 phaseRegex.exec。
-  const resolvePhaseTermIndex = (start, fullMatch) => {
-    if (!phaseRegex) return -1;
-    for (;;) {
-      phaseRegex.lastIndex = phaseLastIndex;
-      const token = phaseRegex.exec(text);
-      if (!token) return -1;
-      const idx = token.index;
-      phaseLastIndex = idx + (token[0].length === 0 ? 1 : token[0].length);
-      if (idx > start) return -1;
-      if (idx === start) {
-        if (token[0] !== fullMatch) return -1;
-        for (let b = 0; b < branchBaseGroups.length; b++) {
-          if (token[branchBaseGroups[b]] !== undefined) {
-            return branchTermIndex[b];
-          }
-        }
-        return -1;
-      }
-    }
-  };
-
   while ((match = regex.exec(text)) !== null) {
     const fullMatch = match[0];
     const start = match.index;
 
-    // 零宽命中守卫：静态层只拦"整个 pattern 纯零宽"，混合臂（如 a|(?=x)）的
-    // 零宽分支仍会在运行期命中。零宽命中不消费字符，照常 replacer+span 会在
-    // start===end 处凭空注入译文——直接跳过：不调 replacer、不产 span、
-    // 不推进 cursor，仅手动前进 lastIndex 防 exec 死循环。
-    // 已知边界（同位错过）：`(?=x)|x` on "x" 时，零宽臂赢得 alternation 优先级
-    // 后 lastIndex++，同位的消费分支不再被尝试，该处替换被错过。形态为
-    // "漏替换"而非"错误注入"，属"宁漏不误"设计取舍，不做代码级修复。
     if (fullMatch.length === 0) {
       regex.lastIndex++;
       continue;
@@ -307,9 +346,6 @@ function scanWithTerms(text, regex, termList, replacer, matcher) {
         termIndex = branchTermIndex[b];
         break;
       }
-    }
-    if (termIndex === -1) {
-      termIndex = resolvePhaseTermIndex(start, fullMatch);
     }
 
     if (termIndex === -1) {
@@ -520,7 +556,7 @@ export function parseTerms(termsString) {
 export function buildTermsRegex(parsedTerms) {
   const terms = toTermList(parsedTerms);
   if (terms.length === 0) return null;
-  const patterns = terms.map((t) => t.pattern).filter(Boolean);
+  const { patterns } = buildBranchSlotTable(terms);
   if (patterns.length === 0) return null;
   try {
     return new RegExp(patterns.join("|"), "g");
@@ -529,51 +565,23 @@ export function buildTermsRegex(parsedTerms) {
   }
 }
 
-/**
- * 一次物化术语扫描上下文（matcher），供热路径零编译复用。
- *
- * Translator 对每个文本节点调用一次 applyTermReplace；把组合正则、phase 回退
- * 正则、分支槽位表在规则解析时一次性物化，避免逐节点重建（每术语 1 次 new RegExp
- * 探针 + phaseRegex 编译）导致的页面级卡顿。
- *
- * 返回对象字段：
- *   - termList: 术语数组（与传入 parsed.terms 同一引用）
- *   - regex: 组合正则（g 标志）
- *   - phaseRegex: 异常回退正则（继承 regex 全部 flags；不对齐时为 null）
- *   - branchBaseGroups / branchTermIndex: 分支基座槽位表
- *   - mappingAligned: 槽位映射是否与 termList 严格对齐
- *   - flags: regex.flags
- *
- * 契约：物化后调用方不得就地变异 termList 条目的 key/pattern 字段；
- * 跨调用复用同一 matcher 是安全的（lastIndex 由 scanWithTerms 每次重置）。
- * 热更新时由调用方（Translator #parseTerms）整体重建 matcher 自然失效。
- *
- * @param {Array|object} parsedTerms
- * @returns {object|null} 无有效术语时返回 null
- */
 export function buildTermsMatcher(parsedTerms) {
   const termList = toTermList(parsedTerms);
   if (termList.length === 0) return null;
-  const regex = buildTermsRegex(termList);
-  if (!regex) return null;
-
-  // 分支基座槽位表：与组合正则逐字对应（只物化带 pattern 的术语）
-  const branchBaseGroups = [];
-  const branchTermIndex = [];
-  let nextBaseGroup = 1;
-  for (let i = 0; i < termList.length; i++) {
-    const patternSrc = termList[i]?.pattern;
-    if (!patternSrc) continue;
-    branchBaseGroups.push(nextBaseGroup);
-    branchTermIndex.push(i);
-    nextBaseGroup += countCaptureGroupsInSource(patternSrc);
+  const { branchBaseGroups, branchTermIndex, patterns } =
+    buildBranchSlotTable(termList);
+  if (patterns.length === 0) return null;
+  let regex;
+  try {
+    regex = new RegExp(patterns.join("|"), "g");
+  } catch {
+    return null;
   }
   const mappingAligned = branchBaseGroups.length === termList.length;
 
   return {
     termList,
     regex,
-    phaseRegex: mappingAligned ? new RegExp(regex.source, regex.flags) : null,
     branchBaseGroups,
     branchTermIndex,
     mappingAligned,
