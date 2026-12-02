@@ -3,7 +3,7 @@ import {
   OPT_TRANS_CLAUDE,
   OPT_TRANS_GEMINI,
 } from "../config/api";
-import { apiRequiresKey } from "./apiKey";
+import { apiRequiresKey, parseApiKeys } from "./apiKey";
 import { fetchHandle, fnPolyfill } from "./request";
 
 // 模型列表 URL 中可显式放置该占位符；存在占位符时不会额外注入 Authorization 头。
@@ -17,12 +17,7 @@ const MODEL_KEY_PLACEHOLDER = "{{key}}";
  * @returns {string} 首个有效 Key；无有效值时返回空字符串。
  */
 export function extractFirstApiKey(key = "") {
-  return (
-    String(key || "")
-      .split(/\n|,/)
-      .map((item) => item.trim())
-      .filter(Boolean)[0] || ""
-  );
+  return parseApiKeys(key)[0] || "";
 }
 
 /**

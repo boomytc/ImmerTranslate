@@ -3,16 +3,15 @@ import {
   DEFAULT_BATCH_SIZE,
   DEFAULT_BATCH_LENGTH,
 } from "../config";
+import { createAbortError } from "./request";
 
-const abortError = () =>
-  new DOMException("The operation was aborted.", "AbortError");
-
-export const normalizeBatchConcurrency = (batchConcurrency) => {
-  const configuredConcurrency = Number(batchConcurrency);
-  return Number.isFinite(configuredConcurrency) && configuredConcurrency >= 1
-    ? Math.floor(configuredConcurrency)
-    : 1;
+const normalizePositiveInt = (value, fallback) => {
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 1 ? Math.floor(num) : fallback;
 };
+
+export const normalizeBatchConcurrency = (batchConcurrency) =>
+  normalizePositiveInt(batchConcurrency, 1);
 
 /** Batch requests while keeping each caller's cancellation independent. */
 const BatchQueue = (
@@ -27,7 +26,10 @@ const BatchQueue = (
 ) => {
   const queue = [];
   const activeBatches = new Set();
+  const safeBatchSize = normalizePositiveInt(batchSize, 1);
+  const safeBatchLength = normalizePositiveInt(batchLength, 1);
   const concurrency = normalizeBatchConcurrency(batchConcurrency);
+  let queuedLength = 0;
   let timer = null;
 
   const clearTimer = () => {
@@ -43,15 +45,8 @@ const BatchQueue = (
     }
   };
 
-  const isQueueReadyImmediately = () => {
-    if (queue.length >= batchSize) return true;
-    let totalLength = 0;
-    for (const task of queue) {
-      totalLength += task.payload?.length || 0;
-      if (totalLength > batchLength) return true;
-    }
-    return false;
-  };
+  const isQueueReadyImmediately = () =>
+    queue.length >= safeBatchSize || queuedLength > safeBatchLength;
 
   const settle = (task, method, value) => {
     if (task.settled) return;
@@ -65,7 +60,7 @@ const BatchQueue = (
 
   const cancelTask = (task) => {
     if (task.settled) return;
-    settle(task, "reject", abortError());
+    settle(task, "reject", createAbortError());
 
     if (task.batch) {
       // Never change dispatched indexes: other results still use those IDs.
@@ -74,7 +69,10 @@ const BatchQueue = (
       }
     } else {
       const index = queue.indexOf(task);
-      if (index !== -1) queue.splice(index, 1);
+      if (index !== -1) {
+        queue.splice(index, 1);
+        queuedLength = Math.max(0, queuedLength - (task.payload?.length || 0));
+      }
       if (queue.length === 0) {
         clearTimer();
         notifyIdleIfEmpty();
@@ -105,10 +103,10 @@ const BatchQueue = (
     let truncatedByLength = false;
     for (const task of queue) {
       const textLength = task.payload?.length || 0;
-      if (count >= batchSize) {
+      if (count >= safeBatchSize) {
         break;
       }
-      if (length + textLength > batchLength && count > 0) {
+      if (length + textLength > safeBatchLength && count > 0) {
         truncatedByLength = true;
         break;
       }
@@ -121,18 +119,17 @@ const BatchQueue = (
     }
 
     const tasks = queue.splice(0, count);
+    queuedLength = Math.max(0, queuedLength - length);
     const batch = { tasks, controller: new AbortController() };
     activeBatches.add(batch);
     tasks.forEach((task) => {
       task.batch = batch;
     });
-    // 批次因 batchLength 截断或剩余队列已达到立即发车条件且仍有并发空位时，立刻调度下一批。
-    if (
-      activeBatches.size < concurrency &&
-      queue.length > 0 &&
-      (truncatedByLength || isQueueReadyImmediately())
-    ) {
-      scheduleProcessing(0);
+    // 仍有并发空位且队列非空时立即/按 batchInterval 调度下一批，避免剩余尾任务被长批次饿死。
+    if (activeBatches.size < concurrency && queue.length > 0) {
+      scheduleProcessing(
+        truncatedByLength || isQueueReadyImmediately() ? 0 : batchInterval
+      );
     }
 
     try {
@@ -152,11 +149,15 @@ const BatchQueue = (
           const task = tasks[item.id];
           if (!task || task.settled) continue;
           const isComplete = item.isComplete !== false;
-          task.args?.onStreamChunk?.({
-            id: item.id,
-            text: isComplete ? item.result : item.partialText,
-            isComplete,
-          });
+          try {
+            task.args?.onStreamChunk?.({
+              id: item.id,
+              text: isComplete ? item.result : item.partialText,
+              isComplete,
+            });
+          } catch {
+            // 单个调用方的渲染回调抛错不能毒害同批其他任务。
+          }
           // A callback can synchronously cancel its own request.
           if (isComplete) settle(task, "resolve", item.result);
         }
@@ -173,7 +174,7 @@ const BatchQueue = (
           throw new Error("responses format error");
         }
         tasks.forEach((task, index) => {
-          if (responses[index]) {
+          if (index < responses.length && responses[index] !== undefined) {
             settle(task, "resolve", responses[index]);
           } else {
             settle(
@@ -202,7 +203,10 @@ const BatchQueue = (
   };
 
   const addTask = (payload, args) => {
-    if (args?.signal?.aborted) return Promise.reject(abortError());
+    if (args?.signal?.aborted) {
+      notifyIdleIfEmpty();
+      return Promise.reject(createAbortError());
+    }
 
     return new Promise((resolve, reject) => {
       const task = {
@@ -215,6 +219,7 @@ const BatchQueue = (
         onAbort: null,
       };
       queue.push(task);
+      queuedLength += payload?.length || 0;
       if (args?.signal) {
         task.onAbort = () => cancelTask(task);
         args.signal.addEventListener("abort", task.onAbort, { once: true });

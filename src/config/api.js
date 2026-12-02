@@ -29,7 +29,6 @@ export const INPUT_PLACE_MODEL = "{{model}}"; // AI 模型名称占位符
 export const INPUT_PLACE_GLOSSARY = "{{glossary}}"; // 专业术语表占位符
 export const INPUT_PLACE_SEGMENTS = "{{segments}}"; // 聚合翻译文本片段占位符
 
-export const GEMINI_GENERATE_CONTENT_URL = `https://generativelanguage.googleapis.com/v1beta/models/${INPUT_PLACE_MODEL}:generateContent`;
 export const GEMINI_INTERACTIONS_URL =
   "https://generativelanguage.googleapis.com/v1/interactions";
 
@@ -620,6 +619,11 @@ const resolveGeminiCapability = ({ apiType, url = "", model = "" }) => {
 const resolveFixedCapability = (efforts, extra) => () =>
   createThinkingCapability(efforts, extra);
 
+const OPENAI_THINKING_CONFIG = Object.freeze({
+  adapter: "openai",
+  resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
+});
+
 // 新增同协议接口只需登记 adapter；新增模型能力则只修改对应 resolver。
 export const THINKING_API_REGISTRY = {
   [OPT_TRANS_DEEPSEEK]: {
@@ -671,34 +675,13 @@ export const THINKING_API_REGISTRY = {
         ? createOpenAIThinkingCapability(["high", "medium", "low"])
         : null,
   },
-  [OPT_TRANS_EPHONEAI]: {
-    adapter: "openai",
-    resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
-  },
-  [OPT_TRANS_APIMART]: {
-    adapter: "openai",
-    resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
-  },
-  [OPT_TRANS_OPENAI]: {
-    adapter: "openai",
-    resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
-  },
-  [OPT_TRANS_OLLAMA]: {
-    adapter: "openai",
-    resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
-  },
-  [OPT_TRANS_ORCAROUTER]: {
-    adapter: "openai",
-    resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
-  },
-  [OPT_TRANS_REQUESTY]: {
-    adapter: "openai",
-    resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
-  },
-  [OPT_TRANS_MODELSCOPE]: {
-    adapter: "openai",
-    resolveCapability: ({ model }) => getOpenAIThinkingCapability(model),
-  },
+  [OPT_TRANS_EPHONEAI]: OPENAI_THINKING_CONFIG,
+  [OPT_TRANS_APIMART]: OPENAI_THINKING_CONFIG,
+  [OPT_TRANS_OPENAI]: OPENAI_THINKING_CONFIG,
+  [OPT_TRANS_OLLAMA]: OPENAI_THINKING_CONFIG,
+  [OPT_TRANS_ORCAROUTER]: OPENAI_THINKING_CONFIG,
+  [OPT_TRANS_REQUESTY]: OPENAI_THINKING_CONFIG,
+  [OPT_TRANS_MODELSCOPE]: OPENAI_THINKING_CONFIG,
   [OPT_TRANS_MODELBEST]: {
     adapter: "modelbest",
     resolveCapability: resolveFixedCapability(null, {
@@ -883,6 +866,12 @@ export const normalizeThinkingSettings = ({
  * @returns {Object} 归一化后的接口配置；字段未变化时返回原对象引用。
  */
 export const normalizeApiThinkingSetting = (apiSetting = {}) => {
+  if (
+    !apiSetting ||
+    typeof apiSetting !== "object" ||
+    Array.isArray(apiSetting)
+  )
+    return apiSetting;
   if (!THINKING_API_REGISTRY[apiSetting.apiType]) return apiSetting;
 
   const normalized = normalizeThinkingSettings(apiSetting);
@@ -904,11 +893,20 @@ export const normalizeApiThinkingSettings = (transApis = []) => {
   if (!Array.isArray(transApis)) return transApis;
 
   let hasChanges = false;
-  const normalizedApis = transApis.map((apiSetting) => {
+  const normalizedApis = [];
+  for (const apiSetting of transApis) {
+    if (
+      !apiSetting ||
+      typeof apiSetting !== "object" ||
+      Array.isArray(apiSetting)
+    ) {
+      hasChanges = true;
+      continue;
+    }
     const normalized = normalizeApiThinkingSetting(apiSetting);
     if (normalized !== apiSetting) hasChanges = true;
-    return normalized;
-  });
+    normalizedApis.push(normalized);
+  }
   return hasChanges ? normalizedApis : transApis;
 };
 
@@ -1091,7 +1089,6 @@ export const OPT_LANGS_FROM = [
   ["auto", "AutoDetect - AutoDetect"],
   ...OPT_LANGS_TO,
 ];
-export const OPT_LANGS_MAP = new Map(OPT_LANGS_TO);
 export const OPT_LANGS_TO_REVERSED = OPT_LANGS_TO.map(([code, name]) => [
   code,
   name.split(" - ").reverse().join(" - "),

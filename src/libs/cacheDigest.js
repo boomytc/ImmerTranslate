@@ -21,5 +21,6 @@ const simpleHash = (text) => {
   );
 };
 
-/** 缓存 key 使用本地稳定 hash。签名只区分内容，不需要多套实现。 */
-export const getCacheDigest = (text, salt = "") => simpleHash(`${text}${salt}`);
+/** 缓存 key 使用本地稳定 hash。通过 JSON 序列化消除 salt 与 text 的边界拼接碰撞。 */
+export const getCacheDigest = (text, salt = "") =>
+  simpleHash(JSON.stringify([salt, text]));

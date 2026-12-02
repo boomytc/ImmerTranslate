@@ -1,5 +1,5 @@
 import queryString from "query-string";
-import { fetchData } from "../libs/fetch";
+import { fetchData, fnPolyfill } from "../libs/fetch";
 import {
   URL_CACHE_TRAN,
   URL_CACHE_BINGDICT,
@@ -39,8 +39,11 @@ import { getHttpCachePolyfill, putHttpCachePolyfill } from "../libs/cache";
 import { getBatchQueue, normalizeBatchConcurrency } from "../libs/batchQueue";
 import { isBuiltinAIAvailable } from "../libs/browser";
 import { chromeDetect, chromeTranslate } from "../libs/builtinAI";
-import { fnPolyfill } from "../libs/fetch";
-import { attachPoolSignal, resolveHttpTimeout } from "../libs/request";
+import {
+  attachPoolSignal,
+  createAbortError,
+  resolveHttpTimeout,
+} from "../libs/request";
 import { tryDetectLang } from "../libs/detect";
 import { getFetchPool } from "../libs/pool";
 import { trustedTypesHelper } from "../libs/trustedTypes";
@@ -60,7 +63,8 @@ const withCache = async (key, fn, { init = null, isValid } = {}) => {
   if (isValid && !isValid(value)) {
     return value;
   }
-  await putHttpCachePolyfill(key, init, value);
+  // 异步后台写盘不阻塞译文返回给 UI
+  void Promise.resolve(putHttpCachePolyfill(key, init, value)).catch(() => {});
   return value;
 };
 
@@ -153,13 +157,35 @@ function getPromptCacheFields(apiSetting = {}, promptScope, glossary = {}) {
   return fields;
 }
 
-async function getPromptCacheSig(apiSetting = {}, promptScope, glossary) {
-  const promptText = [
+const promptSigCache = new WeakMap();
+
+function getPromptCacheSig(apiSetting = {}, promptScope, glossary) {
+  const hasGlossary = Boolean(glossary && Object.keys(glossary).length > 0);
+  if (!hasGlossary && apiSetting && typeof apiSetting === "object") {
+    let scopeMap = promptSigCache.get(apiSetting);
+    if (!scopeMap) {
+      scopeMap = new Map();
+      promptSigCache.set(apiSetting, scopeMap);
+    }
+    const cached = scopeMap.get(promptScope);
+    if (cached !== undefined) return cached;
+    const sig = getCacheDigest(
+      JSON.stringify([
+        promptScope,
+        ...getPromptCacheFields(apiSetting, promptScope),
+      ]),
+      PROMPT_CACHE_SALT
+    ).slice(0, 16);
+    scopeMap.set(promptScope, sig);
+    return sig;
+  }
+
+  const promptText = JSON.stringify([
     promptScope,
     ...getPromptCacheFields(apiSetting, promptScope, glossary),
-  ].join("\n");
+  ]);
 
-  return (await getCacheDigest(promptText, PROMPT_CACHE_SALT)).slice(0, 16);
+  return getCacheDigest(promptText, PROMPT_CACHE_SALT).slice(0, 16);
 }
 
 const GITHUB_GIST_API = "https://api.github.com/gists";
@@ -211,12 +237,6 @@ export const apiUpdateGistFile = async (gistId, token, key, content) =>
     }),
   });
 
-/**
- * 通用轻量数据拉取函数。
- * @param {string} url 目标 URL
- * @returns {Promise<*>} 拉取的数据内容
- */
-export const apiFetch = (url) => fetchData(url);
 export const apiFetchText = (url) =>
   fetchData(url, undefined, { expect: "text" });
 
@@ -600,11 +620,11 @@ const apiBuiltinAITranslate = async ({
     return ["", true];
   }
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
   const { fetchInterval, fetchLimit, httpTimeout } = apiSetting;
-  const fetchPool = getFetchPool(fetchInterval, fetchLimit);
+  const fetchPool = getFetchPool(fetchInterval, fetchLimit, apiSetting.apiSlug);
   const translateOnce = (sourceLang) =>
     withTimeout(
       fetchPool.push(
@@ -693,7 +713,7 @@ export const apiTranslate = async ({
     throw new Error("The text cannot be empty.");
   }
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
   const { apiType, apiSlug, useBatchFetch } = apiSetting;
@@ -707,16 +727,16 @@ export const apiTranslate = async ({
 
   // 缓存键带上更新日期，日期变化后不再复用旧译文。
   // 覆盖完整 summary 与 context 摘要哈希，避免截断碰撞或不同语境误命中同一缓存。
-  const promptSig = await getPromptCacheSig(
+  const promptSig = getPromptCacheSig(
     apiSetting,
     getTranslatePromptCacheScope(apiSetting),
     glossary
   );
-  const reqSig = await getRequestConfigSig(apiSetting);
+  const reqSig = getRequestConfigSig(apiSetting);
   const hasDocContext = Boolean(docInfo?.summary || docInfo?.context);
   const ctxSig = hasDocContext
     ? getCacheDigest(
-        [docInfo?.summary || "", docInfo?.context || ""].join("\n"),
+        JSON.stringify([docInfo?.summary || "", docInfo?.context || ""]),
         PROMPT_CACHE_SALT
       )
     : "";
@@ -736,7 +756,7 @@ export const apiTranslate = async ({
 
   const loadTranslation = async () => {
     if (signal?.aborted) {
-      throw new DOMException("The operation was aborted.", "AbortError");
+      throw createAbortError();
     }
 
     let translation = [];
@@ -766,19 +786,22 @@ export const apiTranslate = async ({
         useContext && API_SPE_TYPES.context.has(apiType)
           ? 1
           : normalizeBatchConcurrency(batchConcurrency);
-      const key = [
+      const key = JSON.stringify([
         apiSlug,
         fromLang,
         toLang,
         textFormat,
         enableStream ? "stream" : "batch",
+        apiSetting.streamRenderMode || "disabled",
+        Boolean(usePool),
+        ctxSig,
         promptSig,
         reqSig,
         batchInterval,
         batchSize,
         batchLength,
         effectiveBatchConcurrency,
-      ].join("_");
+      ]);
       const queue = getBatchQueue(key, handleTranslate, {
         batchInterval,
         batchSize,
@@ -917,7 +940,7 @@ export const apiDict = async ({
     throw new Error("The text cannot be empty.");
   }
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
   const { apiType } = apiSetting;
@@ -935,13 +958,13 @@ export const apiDict = async ({
 
   const effectiveDocInfo = docInfo || getDocInfo();
   // 缓存需要区分页面信息和选区段落，否则同一个词在不同语境下会错误复用释义。
-  const contextSig = await getCacheDigest(
-    [
+  const contextSig = getCacheDigest(
+    JSON.stringify([
       effectiveDocInfo?.title || "",
       effectiveDocInfo?.description || "",
       effectiveDocInfo?.summary || "",
       context || "",
-    ].join("\n"),
+    ]),
     PROMPT_CACHE_SALT
   );
   const cacheOpts = {
@@ -950,8 +973,8 @@ export const apiDict = async ({
     fromLang,
     toLang,
     version: process.env.REACT_APP_VERSION,
-    promptSig: await getPromptCacheSig(apiSetting, PROMPT_CACHE_SCOPE_DICT),
-    reqSig: await getRequestConfigSig(apiSetting),
+    promptSig: getPromptCacheSig(apiSetting, PROMPT_CACHE_SCOPE_DICT),
+    reqSig: getRequestConfigSig(apiSetting),
     contextSig: contextSig.slice(0, 16),
   };
   const cacheInput = `${URL_CACHE_DICT}?${queryString.stringify(cacheOpts)}`;
@@ -963,7 +986,7 @@ export const apiDict = async ({
     }
   }
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
   const markdown = await handleDict({
@@ -980,7 +1003,7 @@ export const apiDict = async ({
   });
 
   if (useCache) {
-    putHttpCachePolyfill(cacheInput, null, { markdown });
+    putHttpCachePolyfill(cacheInput, null, { markdown }).catch(() => {});
   }
 
   return markdown;
@@ -1008,19 +1031,17 @@ export const apiSubtitle = async ({
   if (!events?.length) return [];
   const formattedEvents = formatIndexSubtitleEvents(events);
   // chunk 哈希同时包含 AI 输入和内部时间轴，避免相同首尾时间误命中旧字幕。
-  const chunkHash = (
-    await getCacheDigest(
-      JSON.stringify(
-        formattedEvents.map((item, index) => [
-          item.id,
-          item.text,
-          events[index]?.start,
-          events[index]?.end,
-          item.pauseMs || 0,
-        ])
-      ),
-      `subtitle-chunk-v${SUBTITLE_CACHE_VERSION}`
-    )
+  const chunkHash = getCacheDigest(
+    JSON.stringify(
+      formattedEvents.map((item, index) => [
+        item.id,
+        item.text,
+        events[index]?.start,
+        events[index]?.end,
+        item.pauseMs || 0,
+      ])
+    ),
+    `subtitle-chunk-v${SUBTITLE_CACHE_VERSION}`
   ).slice(0, 16);
   // 对完成变量替换的最终提示词签名，动态视频上下文无需再维护独立 contextSig。
   const renderedPrompt = buildSubtitleSystemPrompt({
@@ -1043,11 +1064,8 @@ export const apiSubtitle = async ({
     fromLang,
     toLang,
     segVer: SUBTITLE_CACHE_VERSION,
-    promptSig: (await getCacheDigest(renderedPrompt, PROMPT_CACHE_SALT)).slice(
-      0,
-      16
-    ),
-    reqSig: await getRequestConfigSig(apiSetting),
+    promptSig: getCacheDigest(renderedPrompt, PROMPT_CACHE_SALT).slice(0, 16),
+    reqSig: getRequestConfigSig(apiSetting),
   };
   const cacheInput = `${URL_CACHE_SUBTITLE}?${queryString.stringify(cacheOpts)}`;
 
@@ -1079,18 +1097,18 @@ export const apiSummarizeContext = async ({
   signal,
 }) => {
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
   const contentHash = getCacheDigest(
-    [title || "", description || "", transcript || ""].join("\n"),
+    JSON.stringify([title || "", description || "", transcript || ""]),
     "context-summary"
   );
   const cacheOpts = {
     apiSlug: apiSetting.apiSlug,
     videoId,
     version: process.env.REACT_APP_VERSION,
-    reqSig: await getRequestConfigSig(apiSetting),
+    reqSig: getRequestConfigSig(apiSetting),
     contentHash,
   };
   const cacheInput = `${URL_CACHE_CONTEXT}?${queryString.stringify(cacheOpts)}`;

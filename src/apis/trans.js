@@ -94,6 +94,8 @@ import {
 } from "../libs/stream";
 import { kissLog } from "../libs/log";
 import { fetchData, fetchStream } from "../libs/fetch";
+import { parseApiKeys } from "../libs/apiKey";
+import { createAbortError, mergeAbortSignals } from "../libs/request";
 import {
   httpStatusFromError,
   resolveOpenAIChatCompletionsUrl,
@@ -106,14 +108,10 @@ import { mapBoundaryItemToCue } from "../subtitle/subtitleBoundaryProtocol";
 const keyMap = new Map();
 const urlMap = new Map();
 
-// 轮询key/url
 // 轮询 Key / URL 负载均衡。
 // 用于在配置了多个 API 密钥或自定义 URL 端点时，分摊频率并降低单 Key 被限流限额的风险。
 const keyPick = (apiSlug, key = "", cacheMap) => {
-  const keys = key
-    .split(/\n|,/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const keys = parseApiKeys(key);
 
   if (keys.length === 0) {
     return "";
@@ -125,6 +123,21 @@ const keyPick = (apiSlug, key = "", cacheMap) => {
   cacheMap.set(apiSlug, curIndex);
 
   return keys[curIndex];
+};
+
+const escapeRegexLiteral = (str) =>
+  String(str).replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+
+/**
+ * 单趟模板占位符替换：避免链式注入（前一个字段的值包含后一个占位符）
+ * 与 String.prototype.replace 对 $& / $$ / $' 的特殊解释。
+ */
+const replacePlaceholders = (template, map) => {
+  const source = String(template || "");
+  const keys = Object.keys(map);
+  if (!source || keys.length === 0) return source;
+  const pattern = new RegExp(keys.map(escapeRegexLiteral).join("|"), "g");
+  return source.replace(pattern, (match) => String(map[match] ?? ""));
 };
 
 /**
@@ -140,17 +153,18 @@ const genSystemPrompt = ({
   texts,
   docInfo: { title = "", description = "", summary = "", context = "" } = {},
 }) =>
-  String(systemPrompt || "")
-    .replaceAll(INPUT_PLACE_TITLE, title)
-    .replaceAll(INPUT_PLACE_DESCRIPTION, description)
-    .replaceAll(INPUT_PLACE_SUMMARY, summary)
-    .replaceAll(INPUT_PLACE_CONTEXT, context)
-    .replaceAll(INPUT_PLACE_TONE, tone)
-    .replaceAll(INPUT_PLACE_FROM, from)
-    .replaceAll(INPUT_PLACE_TO, to)
-    .replaceAll(INPUT_PLACE_FROM_LANG, fromLang)
-    .replaceAll(INPUT_PLACE_TO_LANG, toLang)
-    .replaceAll(INPUT_PLACE_TEXT, texts[0]);
+  replacePlaceholders(systemPrompt, {
+    [INPUT_PLACE_TITLE]: title,
+    [INPUT_PLACE_DESCRIPTION]: description,
+    [INPUT_PLACE_SUMMARY]: summary,
+    [INPUT_PLACE_CONTEXT]: context,
+    [INPUT_PLACE_TONE]: tone,
+    [INPUT_PLACE_FROM]: from,
+    [INPUT_PLACE_TO]: to,
+    [INPUT_PLACE_FROM_LANG]: fromLang,
+    [INPUT_PLACE_TO_LANG]: toLang,
+    [INPUT_PLACE_TEXT]: texts?.[0] ?? "",
+  });
 
 // 构建 Hy-MT 官方范式的术语行：source translates to target。
 // 独立成行的块、行内替换和字幕提示词共用这一种文本形状。
@@ -175,61 +189,108 @@ const buildHyMtToneBlock = (tone) => {
 };
 
 // 构建独立上下文信息块
-const buildTitleBlock = (title) => {
-  const t = String(title || "").trim();
-  return t ? `Title: ${t}` : "";
+const buildContextFieldBlock = (label, value) => {
+  const text = String(value || "").trim();
+  return text ? `${label}: ${text}` : "";
 };
 
-const buildDescriptionBlock = (description) => {
-  const d = String(description || "").trim();
-  return d ? `Description: ${d}` : "";
-};
-
-const buildSummaryBlock = (summary) => {
-  const s = String(summary || "").trim();
-  return s ? `Summary: ${s}` : "";
-};
-
-const buildContextBlock = (context) => {
-  const c = String(context || "").trim();
-  return c ? `Context: ${c}` : "";
-};
-
-// 智能替换块级占位符：独立成行时展开或彻底抹除，行内时普通替换
-const renderBlockPlaceholder = (
+/**
+ * 单趟编译带块级占位符与正文载荷的用户提示词模板：
+ * 1. 先将正文占位符（{{text}} / {{segments}}）替换为全局唯一哨兵，
+ *    确保元信息字段里出现 {{text}} / {{segments}} 时不会被二次展开；
+ * 2. 单趟正则同时处理独立成行的块级占位符与行内元信息占位符，避免链式注入和 $& 破坏；
+ * 3. 先执行模板空白归一化，再回填正文哨兵，完整保留用户正文里的多空行与 $ 序列。
+ */
+const compilePromptTemplate = ({
   template,
-  placeholder,
-  blockContent,
-  inlineContent = blockContent
-) => {
-  if (!template.includes(placeholder)) return template;
-  const standaloneRegex = new RegExp(
-    `^[ \\t]*${placeholder.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")}[ \\t]*(?:\\r?\\n|$)`,
-    "gm"
-  );
-  if (blockContent && blockContent.trim()) {
-    template = template.replace(standaloneRegex, `${blockContent.trim()}\n\n`);
-  } else {
-    template = template.replace(standaloneRegex, "");
-  }
-  return template.replaceAll(
-    placeholder,
-    inlineContent ? String(inlineContent).trim() : ""
-  );
-};
+  blockEntries,
+  scalarMap,
+  payloadPlaceholder,
+  payloadValue,
+  appendPayloadIfMissing = false,
+  unreferencedConstraints = [],
+}) => {
+  const rawTemplate = String(template || "");
+  const payloadStr = String(payloadValue ?? "");
+  const hasPayloadPlaceholder =
+    Boolean(payloadPlaceholder) && rawTemplate.includes(payloadPlaceholder);
 
-// 按固定顺序替换所有块级占位符，批量与单句模板共用同一套顺序。
-const renderBlockPlaceholders = (template, blocks) =>
-  blocks.reduce(
-    (compiled, [placeholder, blockContent, inlineContent]) =>
-      renderBlockPlaceholder(
-        compiled,
-        placeholder,
-        blockContent,
-        inlineContent
-      ),
-    template
-  );
+  const blockMap = new Map();
+  const inlineMap = { ...scalarMap };
+  for (const [placeholder, blockContent, inlineContent] of blockEntries) {
+    blockMap.set(placeholder, String(blockContent ?? "").trim());
+    inlineMap[placeholder] = String(inlineContent ?? "").trim();
+  }
+
+  const blockKeys = [...blockMap.keys()].map(escapeRegexLiteral);
+  const inlineKeys = Object.keys(inlineMap).map(escapeRegexLiteral);
+  const parts = [];
+  if (blockKeys.length) {
+    parts.push(
+      `^[ \\t]*(?<standalone>${blockKeys.join("|")})[ \\t]*(?:\\r?\\n|$)`
+    );
+  }
+  if (inlineKeys.length) {
+    parts.push(`(?<inline>${inlineKeys.join("|")})`);
+  }
+  const combinedRegex = parts.length ? new RegExp(parts.join("|"), "gm") : null;
+
+  const renderTemplate = (sourceTemplate) => {
+    let rendered = combinedRegex
+      ? sourceTemplate.replace(combinedRegex, (...args) => {
+          const groups = args[args.length - 1] || {};
+          if (groups.standalone) {
+            const blockText = blockMap.get(groups.standalone);
+            return blockText ? `${blockText}\n\n` : "";
+          }
+          return String(inlineMap[groups.inline] ?? "");
+        })
+      : sourceTemplate;
+
+    if (unreferencedConstraints.length > 0) {
+      rendered = `${unreferencedConstraints.join("\n\n")}\n\n${rendered.trim()}`;
+    }
+
+    return rendered.replace(/\n{3,}/g, "\n\n").trim();
+  };
+
+  if (!hasPayloadPlaceholder) {
+    const compiled = renderTemplate(rawTemplate);
+    if (appendPayloadIfMissing) {
+      return compiled ? `${compiled}\n\n${payloadStr}` : payloadStr;
+    }
+    return compiled;
+  }
+
+  // 仅在需要回填正文占位符时生成唯一哨兵，并确认不会与模板或拼接后的渲染结果碰撞。
+  const expectedOccurrences = rawTemplate.split(payloadPlaceholder).length - 1;
+  const allValues = [
+    rawTemplate,
+    payloadStr,
+    ...blockEntries.flatMap(([, block, inline]) => [
+      String(block ?? ""),
+      String(inline ?? ""),
+    ]),
+    ...Object.values(scalarMap).map((v) => String(v ?? "")),
+    ...unreferencedConstraints,
+  ];
+  const containsToken = (token) =>
+    allValues.some((text) => text.includes(token));
+
+  let sentinel;
+  let compiled;
+  do {
+    sentinel = `__KISS_PROMPT_PAYLOAD_${Math.random().toString(36).slice(2, 10)}__`;
+    while (containsToken(sentinel)) {
+      sentinel += "_X";
+    }
+    compiled = renderTemplate(
+      rawTemplate.split(payloadPlaceholder).join(sentinel)
+    );
+  } while (compiled.split(sentinel).length - 1 !== expectedOccurrences);
+
+  return compiled.split(sentinel).join(payloadStr);
+};
 
 const genUserPrompt = ({
   nobatchUserPrompt,
@@ -253,6 +314,26 @@ const genUserPrompt = ({
   }
 
   const glossaryStr = formatHyMtGlossaryEntries(glossary).join("\n");
+  const glossaryBlock = buildHyMtGlossaryBlock(glossary);
+  const toneBlock = buildHyMtToneBlock(tone);
+  const blockEntries = [
+    [INPUT_PLACE_TITLE, buildContextFieldBlock("Title", title), title],
+    [
+      INPUT_PLACE_DESCRIPTION,
+      buildContextFieldBlock("Description", description),
+      description,
+    ],
+    [INPUT_PLACE_SUMMARY, buildContextFieldBlock("Summary", summary), summary],
+    [INPUT_PLACE_CONTEXT, buildContextFieldBlock("Context", context), context],
+    [INPUT_PLACE_GLOSSARY, glossaryBlock, glossaryStr],
+    [INPUT_PLACE_TONE, toneBlock, tone],
+  ];
+  const scalarMap = {
+    [INPUT_PLACE_FROM]: from,
+    [INPUT_PLACE_TO]: to,
+    [INPUT_PLACE_FROM_LANG]: fromLang,
+    [INPUT_PLACE_TO_LANG]: toLang,
+  };
 
   if (useBatchFetch) {
     if (batchUserPrompt && batchUserPrompt.trim()) {
@@ -273,14 +354,6 @@ const genUserPrompt = ({
           .join("\n");
       }
 
-      const glossaryBlock = buildHyMtGlossaryBlock(glossary);
-      const toneBlock = buildHyMtToneBlock(tone);
-      const titleBlock = buildTitleBlock(title);
-      const descriptionBlock = buildDescriptionBlock(description);
-      const summaryBlock = buildSummaryBlock(summary);
-      const contextBlock = buildContextBlock(context);
-
-      // 未显式声明占位符的非空术语和语气，参照 Hy-MT 范式自动前置注入（聚合场景丢弃上下文）
       const unreferencedConstraints = [];
       if (
         !batchUserPrompt.includes(INPUT_PLACE_GLOSSARY) &&
@@ -296,37 +369,15 @@ const genUserPrompt = ({
         unreferencedConstraints.push(toneBlock);
       }
 
-      let compiled = String(batchUserPrompt);
-
-      // 智能替换块级占位符（上下文各个独立字段、术语、语气）
-      compiled = renderBlockPlaceholders(compiled, [
-        [INPUT_PLACE_TITLE, titleBlock, title],
-        [INPUT_PLACE_DESCRIPTION, descriptionBlock, description],
-        [INPUT_PLACE_SUMMARY, summaryBlock, summary],
-        [INPUT_PLACE_CONTEXT, contextBlock, context],
-        [INPUT_PLACE_GLOSSARY, glossaryBlock, glossaryStr],
-        [INPUT_PLACE_TONE, toneBlock, tone],
-      ]);
-
-      // 替换其他常规文本占位符
-      compiled = compiled
-        .replaceAll(INPUT_PLACE_FROM, from)
-        .replaceAll(INPUT_PLACE_TO, to)
-        .replaceAll(INPUT_PLACE_FROM_LANG, fromLang)
-        .replaceAll(INPUT_PLACE_TO_LANG, toLang);
-
-      if (compiled.includes(INPUT_PLACE_SEGMENTS)) {
-        compiled = compiled.replaceAll(INPUT_PLACE_SEGMENTS, segmentsStr);
-      } else {
-        // 遗漏占位符自动末尾追加兜底
-        compiled = `${compiled.trim()}\n\n${segmentsStr}`;
-      }
-
-      if (unreferencedConstraints.length > 0) {
-        compiled = `${unreferencedConstraints.join("\n\n")}\n\n${compiled.trim()}`;
-      }
-
-      return compiled.replace(/\n{3,}/g, "\n\n").trim();
+      return compilePromptTemplate({
+        template: batchUserPrompt,
+        blockEntries,
+        scalarMap,
+        payloadPlaceholder: INPUT_PLACE_SEGMENTS,
+        payloadValue: segmentsStr,
+        appendPayloadIfMissing: true,
+        unreferencedConstraints,
+      });
     }
 
     const promptObj = {
@@ -336,19 +387,14 @@ const genUserPrompt = ({
 
     title && (promptObj.title = title);
     description && (promptObj.description = description);
+    summary && (promptObj.summary = summary);
+    context && (promptObj.context = context);
 
     Object.keys(glossary).length !== 0 && (promptObj.glossary = glossary);
     tone && (promptObj.tone = tone);
 
     return JSON.stringify(promptObj);
   }
-
-  const glossaryBlock = buildHyMtGlossaryBlock(glossary);
-  const toneBlock = buildHyMtToneBlock(tone);
-  const titleBlock = buildTitleBlock(title);
-  const descriptionBlock = buildDescriptionBlock(description);
-  const summaryBlock = buildSummaryBlock(summary);
-  const contextBlock = buildContextBlock(context);
 
   // 单句翻译：仅在有效翻译模板（包含待翻译文本占位符）或默认模板中前置注入未引用的术语和语气
   const unreferencedNobatchConstraints = [];
@@ -368,30 +414,14 @@ const genUserPrompt = ({
     }
   }
 
-  let compiled = String(nobatchUserPrompt || "");
-
-  // 智能替换块级占位符（上下文各个独立字段、术语、语气）
-  compiled = renderBlockPlaceholders(compiled, [
-    [INPUT_PLACE_TITLE, titleBlock, title],
-    [INPUT_PLACE_DESCRIPTION, descriptionBlock, description],
-    [INPUT_PLACE_SUMMARY, summaryBlock, summary],
-    [INPUT_PLACE_CONTEXT, contextBlock, context],
-    [INPUT_PLACE_GLOSSARY, glossaryBlock, glossaryStr],
-    [INPUT_PLACE_TONE, toneBlock, tone],
-  ]);
-
-  compiled = compiled
-    .replaceAll(INPUT_PLACE_FROM, from)
-    .replaceAll(INPUT_PLACE_TO, to)
-    .replaceAll(INPUT_PLACE_FROM_LANG, fromLang)
-    .replaceAll(INPUT_PLACE_TO_LANG, toLang)
-    .replaceAll(INPUT_PLACE_TEXT, texts[0]);
-
-  if (unreferencedNobatchConstraints.length > 0) {
-    compiled = `${unreferencedNobatchConstraints.join("\n\n")}\n\n${compiled.trim()}`;
-  }
-
-  return compiled.replace(/\n{3,}/g, "\n\n").trim();
+  return compilePromptTemplate({
+    template: nobatchUserPrompt,
+    blockEntries,
+    scalarMap,
+    payloadPlaceholder: INPUT_PLACE_TEXT,
+    payloadValue: texts?.[0] ?? "",
+    unreferencedConstraints: unreferencedNobatchConstraints,
+  });
 };
 
 // 统一生成最终字幕系统提示词；缓存签名与实际请求必须复用同一结果。
@@ -407,16 +437,17 @@ export const buildSubtitleSystemPrompt = ({
 }) => {
   const aiGlossary = parseAITerms(aiTerms);
   const glossaryStr = formatHyMtGlossaryEntries(aiGlossary).join("\n");
-  return String(subtitlePrompt || "")
-    .replaceAll(INPUT_PLACE_TITLE, title)
-    .replaceAll(INPUT_PLACE_DESCRIPTION, description)
-    .replaceAll(INPUT_PLACE_SUMMARY, summary)
-    .replaceAll(INPUT_PLACE_TONE, tone)
-    .replaceAll(INPUT_PLACE_GLOSSARY, glossaryStr)
-    .replaceAll(INPUT_PLACE_FROM, from)
-    .replaceAll(INPUT_PLACE_TO, to)
-    .replaceAll(INPUT_PLACE_FROM_LANG, fromLang)
-    .replaceAll(INPUT_PLACE_TO_LANG, toLang);
+  return replacePlaceholders(subtitlePrompt, {
+    [INPUT_PLACE_TITLE]: title,
+    [INPUT_PLACE_DESCRIPTION]: description,
+    [INPUT_PLACE_SUMMARY]: summary,
+    [INPUT_PLACE_TONE]: tone,
+    [INPUT_PLACE_GLOSSARY]: glossaryStr,
+    [INPUT_PLACE_FROM]: from,
+    [INPUT_PLACE_TO]: to,
+    [INPUT_PLACE_FROM_LANG]: fromLang,
+    [INPUT_PLACE_TO_LANG]: toLang,
+  });
 };
 
 // 字幕用户消息保持为纯 JSON，避免只读上下文污染模型的边界编号。
@@ -1124,7 +1155,12 @@ const genAzureAI = ({ texts, from, to, url, key, region }) => {
     from,
     to,
   });
-  url = url.endsWith("&") ? `${url}${params}` : `${url}&${params}`;
+  const separator = url.includes("?")
+    ? url.endsWith("&") || url.endsWith("?")
+      ? ""
+      : "&"
+    : "?";
+  url = `${url}${separator}${params}`;
   const headers = {
     "Content-type": "application/json",
     "Ocp-Apim-Subscription-Key": key,
@@ -1139,8 +1175,7 @@ const genDeepl = ({ texts, from, to, url, key }) => {
   const body = {
     text: texts,
     target_lang: to,
-    source_lang: from,
-    // split_sentences: "0",
+    ...(from ? { source_lang: from } : {}),
   };
   const headers = {
     "Content-type": "application/json",
@@ -1160,8 +1195,9 @@ const genDeeplX = ({ texts, from, to, url, key }) => {
   const headers = {
     "Content-type": "application/json",
   };
-  if (key) {
-    headers.Authorization = `Bearer ${key}`;
+  const trimmedKey = parseApiKeys(key)[0] || "";
+  if (trimmedKey) {
+    headers.Authorization = `Bearer ${trimmedKey}`;
   }
 
   return { url, body, headers };
@@ -1220,61 +1256,73 @@ const buildSystemRoleMessages = (systemPrompt) =>
       ]
     : [];
 
-const genOpenAI = ({
-  url,
-  key,
-  systemPrompt,
-  userPrompt,
-  model,
-  temperature,
-  maxTokens,
-  hisMsgs = [],
-  useStream = false,
-  apiType,
-  thinkingMode,
-  thinkingEffort,
-}) => {
-  const userMsg = {
-    role: "user",
-    content: userPrompt,
-  };
-  const body = {
-    model,
-    messages: [...buildSystemRoleMessages(systemPrompt), ...hisMsgs, userMsg],
-    temperature,
-    max_completion_tokens: maxTokens,
-    stream: useStream,
-  };
-
-  // Astra 不支持 temperature，与是否显式设置思考强度无关。
-  // https://developers.openai.com/api/docs/guides/latest-model
-  if (isGPT6Astra(model)) delete body.temperature;
-
-  applyThinkingParameters(body, {
-    apiType,
+/**
+ * 统一 OpenAI 兼容对话请求生成器工厂。
+ * 通过声明式参数吸收各网关在 token 字段名、Astra temperature 过滤、来源 Header 与可选鉴权上的差异。
+ */
+const createOpenAIChatGenerator =
+  ({
+    tokenField = "max_completion_tokens",
+    fixedApiType = null,
+    dropAstraTemp = false,
+    extraHeaders = null,
+    optionalAuth = false,
+  } = {}) =>
+  ({
     url,
+    key,
+    systemPrompt,
+    userPrompt,
     model,
+    temperature,
+    maxTokens,
+    hisMsgs = [],
+    useStream = false,
+    apiType,
     thinkingMode,
     thinkingEffort,
-  });
+  }) => {
+    const userMsg = {
+      role: "user",
+      content: userPrompt,
+    };
+    const body = {
+      model,
+      messages: [...buildSystemRoleMessages(systemPrompt), ...hisMsgs, userMsg],
+      temperature,
+      [tokenField]: maxTokens,
+      stream: useStream,
+    };
 
-  const headers = {
-    "Content-type": "application/json",
-    Authorization: `Bearer ${key}`, // OpenAI
-    // "api-key": key, // Azure OpenAI
+    // Astra 不支持 temperature，与是否显式设置思考强度无关。
+    if (dropAstraTemp && isGPT6Astra(model)) delete body.temperature;
+
+    applyThinkingParameters(body, {
+      apiType: fixedApiType || apiType,
+      url,
+      model,
+      thinkingMode,
+      thinkingEffort,
+    });
+
+    const headers = {
+      "Content-type": "application/json",
+      ...(!optionalAuth || key ? { Authorization: `Bearer ${key}` } : {}),
+      ...(extraHeaders || {}),
+    };
+
+    return { url, body, headers, userMsg };
   };
 
-  return { url, body, headers, userMsg };
-};
+const genOpenAI = createOpenAIChatGenerator({
+  tokenField: "max_completion_tokens",
+  dropAstraTemp: true,
+});
 
-const genModelBest = (args) => {
-  const request = genOpenAI(args);
-  if (request.body && "max_completion_tokens" in request.body) {
-    request.body.max_tokens = request.body.max_completion_tokens;
-    delete request.body.max_completion_tokens;
-  }
-  return request;
-};
+const genModelBest = createOpenAIChatGenerator({
+  tokenField: "max_tokens",
+  dropAstraTemp: true,
+});
 
 const getQwenMtDomains = (tone = "") => {
   const normalizedTone = String(tone).trim();
@@ -1442,47 +1490,9 @@ const genGemini = ({
   return { url, body, headers, userMsg };
 };
 
-const genGemini2 = ({
-  url,
-  key,
-  systemPrompt,
-  userPrompt,
-  model,
-  temperature,
-  maxTokens,
-  hisMsgs = [],
-  useStream = false,
-  apiType,
-  thinkingMode,
-  thinkingEffort,
-}) => {
-  const userMsg = {
-    role: "user",
-    content: userPrompt,
-  };
-  const body = {
-    model,
-    messages: [...buildSystemRoleMessages(systemPrompt), ...hisMsgs, userMsg],
-    temperature,
-    max_tokens: maxTokens,
-    stream: useStream,
-  };
-
-  applyThinkingParameters(body, {
-    apiType,
-    url,
-    model,
-    thinkingMode,
-    thinkingEffort,
-  });
-
-  const headers = {
-    "Content-type": "application/json",
-    Authorization: `Bearer ${key}`,
-  };
-
-  return { url, body, headers, userMsg };
-};
+const genGemini2 = createOpenAIChatGenerator({
+  tokenField: "max_tokens",
+});
 
 const genClaude = ({
   url,
@@ -1528,146 +1538,39 @@ const genClaude = ({
   return { url, body, headers, userMsg };
 };
 
-const genOpenRouter = ({
-  url,
-  key,
-  systemPrompt,
-  userPrompt,
-  model,
-  temperature,
-  maxTokens,
-  hisMsgs = [],
-  useStream = false,
-  thinkingMode,
-  thinkingEffort,
-}) => {
-  const userMsg = {
-    role: "user",
-    content: userPrompt,
-  };
-  const body = {
-    model,
-    messages: [...buildSystemRoleMessages(systemPrompt), ...hisMsgs, userMsg],
-    temperature,
-    max_tokens: maxTokens,
-    stream: useStream,
-  };
-
-  applyThinkingParameters(body, {
-    apiType: OPT_TRANS_OPENROUTER,
-    url,
-    model,
-    thinkingMode,
-    thinkingEffort,
-  });
-
-  const headers = {
-    "Content-type": "application/json",
-    Authorization: `Bearer ${key}`,
+const genOpenRouter = createOpenAIChatGenerator({
+  tokenField: "max_tokens",
+  fixedApiType: OPT_TRANS_OPENROUTER,
+  extraHeaders: {
     "HTTP-Referer": "https://github.com/boomytc/ImmerTranslate",
     "X-OpenRouter-Title": "ImmerTranslate",
-  };
-
-  return { url, body, headers, userMsg };
-};
-
-// OrcaRouter 与 Requesty 的请求体、鉴权与来源标识完全一致，只差思考参数的引擎类型。
-const genGatewayOpenAI = (
-  {
-    url,
-    key,
-    systemPrompt,
-    userPrompt,
-    model,
-    temperature,
-    maxTokens,
-    hisMsgs = [],
-    useStream = false,
-    thinkingMode,
-    thinkingEffort,
   },
-  apiType
-) => {
-  const userMsg = {
-    role: "user",
-    content: userPrompt,
-  };
-  const body = {
-    model,
-    messages: [...buildSystemRoleMessages(systemPrompt), ...hisMsgs, userMsg],
-    temperature,
-    max_completion_tokens: maxTokens,
-    stream: useStream,
-  };
+});
 
-  // 与 OpenAI 直连保持一致，Astra 不发送自动生成的温度参数。
-  if (isGPT6Astra(model)) delete body.temperature;
-
-  applyThinkingParameters(body, {
-    apiType,
-    url,
-    model,
-    thinkingMode,
-    thinkingEffort,
-  });
-
-  const headers = {
-    "Content-type": "application/json",
-    Authorization: `Bearer ${key}`,
-    // 聚合网关的调用来源标识，便于在控制台区分本扩展的用量
-    "HTTP-Referer": "https://github.com/boomytc/ImmerTranslate",
-    "X-Title": "ImmerTranslate",
-  };
-
-  return { url, body, headers, userMsg };
+const GATEWAY_HEADERS = {
+  "HTTP-Referer": "https://github.com/boomytc/ImmerTranslate",
+  "X-Title": "ImmerTranslate",
 };
 
-const genOrcaRouter = (args) => genGatewayOpenAI(args, OPT_TRANS_ORCAROUTER);
+const genOrcaRouter = createOpenAIChatGenerator({
+  tokenField: "max_completion_tokens",
+  fixedApiType: OPT_TRANS_ORCAROUTER,
+  dropAstraTemp: true,
+  extraHeaders: GATEWAY_HEADERS,
+});
 
-const genRequesty = (args) => genGatewayOpenAI(args, OPT_TRANS_REQUESTY);
+const genRequesty = createOpenAIChatGenerator({
+  tokenField: "max_completion_tokens",
+  fixedApiType: OPT_TRANS_REQUESTY,
+  dropAstraTemp: true,
+  extraHeaders: GATEWAY_HEADERS,
+});
 
-const genOllama = ({
-  url,
-  key,
-  systemPrompt,
-  userPrompt,
-  model,
-  temperature,
-  maxTokens,
-  hisMsgs = [],
-  useStream = false,
-  thinkingMode,
-  thinkingEffort,
-}) => {
-  const userMsg = {
-    role: "user",
-    content: userPrompt,
-  };
-  const body = {
-    model,
-    messages: [...buildSystemRoleMessages(systemPrompt), ...hisMsgs, userMsg],
-    temperature,
-    max_tokens: maxTokens,
-  };
-
-  applyThinkingParameters(body, {
-    apiType: OPT_TRANS_OLLAMA,
-    url,
-    model,
-    thinkingMode,
-    thinkingEffort,
-  });
-  body.stream = useStream;
-
-  const headers = {
-    "Content-type": "application/json",
-  };
-  if (key) {
-    headers.Authorization = `Bearer ${key}`;
-  }
-
-  return { url, body, headers, userMsg };
-};
+const genOllama = createOpenAIChatGenerator({
+  tokenField: "max_tokens",
+  fixedApiType: OPT_TRANS_OLLAMA,
+  optionalAuth: true,
+});
 
 const genCloudflareAI = ({ texts, from, to, url, key }) => {
   const body = {
@@ -1690,7 +1593,7 @@ const genCustom = ({ texts, fromLang, toLang, url, key, useBatchFetch }) => {
     : { text: texts[0], from: fromLang, to: toLang };
   const headers = {
     "Content-type": "application/json",
-    Authorization: `Bearer ${key}`,
+    ...(key ? { Authorization: `Bearer ${key}` } : {}),
   };
 
   return { url, body, headers };
@@ -1764,22 +1667,23 @@ const genInit = ({
     headers,
   };
   if (method !== "GET" && method !== "HEAD" && body) {
-    let payload = JSON.stringify(body);
-    const id = body?.params?.id;
+    if (typeof body === "string" || body instanceof URLSearchParams) {
+      init.body = body instanceof URLSearchParams ? body.toString() : body;
+    } else {
+      let payload = JSON.stringify(body);
+      const id = body?.params?.id;
 
-    // REVIEW: 极其硬核的 WAF (网关指纹防火墙) 特征规避设计！
-    // 很多公开的 JSON-RPC 翻译网关由于序列化格式完全一致，极易被 WAF 通过报文指纹拦截阻断。
-    // 此处针对 body 中的随机 id 动态对方法字段进行了微小的空格格式抖动（在冒号前或后加入空格），
-    // 能够破坏 WAF 的静态字符串指纹匹配，达到长期稳定抗封防盾的效果。
-    if (id) {
-      payload = payload.replace(
-        'method":"',
-        (id + 3) % 13 === 0 || (id + 5) % 29 === 0
-          ? 'method" : "'
-          : 'method": "'
-      );
+      // 针对 JSON-RPC 翻译网关对 method 冒号做轻量格式抖动以规避静态指纹拦截。
+      if (id) {
+        payload = payload.replace(
+          'method":"',
+          (id + 3) % 13 === 0 || (id + 5) % 29 === 0
+            ? 'method" : "'
+            : 'method": "'
+        );
+      }
+      Object.assign(init, { body: payload });
     }
-    Object.assign(init, { body: payload });
   }
 
   return [url, init, userMsg];
@@ -2035,15 +1939,23 @@ export const parseTransRes = async (
           ];
         });
       }
-      if (Array.isArray(res) || Array.isArray(res?.[0])) {
-        return res?.[0]?.map((_, i) => [
+      if (Array.isArray(res?.[0])) {
+        return res[0].map((_, i) => [
           textFormat === "text"
-            ? decodeHTMLTranslationText(res?.[0]?.[i])
-            : res?.[0]?.[i],
-          Array.isArray(res?.[1]) ? res?.[1]?.[i] : res?.[1],
+            ? decodeHTMLTranslationText(res[0][i])
+            : res[0][i],
+          Array.isArray(res[1]) ? res[1][i] : res[1],
         ]);
       }
-      return [[res?.sentences?.map((item) => item.trans).join(" "), res?.src]];
+      return [
+        [
+          (res?.sentences || [])
+            .filter((item) => item?.trans)
+            .map((item) => item.trans)
+            .join(""),
+          res?.src,
+        ],
+      ];
     case OPT_TRANS_GOOGLE_CLOUD:
       return res?.data?.translations?.map((item) => [
         textFormat === "text"
@@ -2100,15 +2012,13 @@ export const parseTransRes = async (
     }
     case OPT_TRANS_GEMINI:
       // Gemini Interactions steps may include thought items.
-      // Their context replay semantics are outside this history-correctness fix.
       if (history && Array.isArray(res?.steps)) {
         history.clear();
         history.add(...res.steps);
       } else {
-        // Gemini generateContent 路径行为未变更：modelMsg 可为 undefined，由既有守卫拦截。
         modelMsg = res?.candidates?.[0]?.content;
         if (history && userMsg && modelMsg) {
-          history.add(userMsg, modelMsg);
+          history.addPair(userMsg, modelMsg);
         }
       }
       return parseAIRes(geminiResponseText(res), useBatchFetch);
@@ -2132,20 +2042,19 @@ export const parseTransRes = async (
     default:
   }
 
-  throw new Error("parse translate result: apiType not matched", apiType);
+  throw new Error(`parse translate result: apiType not matched: ${apiType}`);
 };
 
 /**
- * 从各家 AI 接口响应中抽取 AI 词典正文。
- *
- * AI 词典使用 Markdown 原文展示，不走翻译结果的 JSON 行解析逻辑，
- * 因此这里只提取模型 message/content 文本并保留其格式。
+ * 统一从各家 AI 非流式响应中提取正文文本（复用于 AI 词典、字幕断句与上下文摘要）。
  *
  * @param {*} res 接口原始响应
  * @param {string} apiType API 类型
- * @returns {string} 模型生成的 Markdown 内容
+ * @param {Object} [options]
+ * @param {boolean} [options.throwOnUnknown=false] 未知类型是否抛出异常
+ * @returns {string} 提取出的文本内容
  */
-function parseDictRes(res, apiType) {
+function extractAIResponseText(res, apiType, { throwOnUnknown = false } = {}) {
   if (OPENAI_COMPAT_TYPES.has(apiType)) {
     return res?.choices?.[0]?.message?.content || "";
   }
@@ -2157,11 +2066,45 @@ function parseDictRes(res, apiType) {
       return extractClaudeText(res?.content);
     case OPT_TRANS_CUSTOMIZE:
       if (typeof res === "string") return res;
-      return res?.text || res?.result || "";
+      if (typeof res?.text === "string" && res.text) return res.text;
+      if (typeof res?.result === "string" && res.result) return res.result;
+      return (
+        (typeof res?.choices?.[0]?.message?.content === "string" &&
+          res.choices[0].message.content) ||
+        geminiText(res?.candidates?.[0]?.content?.parts) ||
+        extractClaudeText(res?.content) ||
+        ""
+      );
     default:
+      if (throwOnUnknown) {
+        throw new Error(
+          `parse dictionary result: apiType not matched: ${apiType}`
+        );
+      }
+      return "";
   }
+}
 
-  throw new Error("parse dictionary result: apiType not matched", apiType);
+/**
+ * 统一的 SSE JSON 增量解析迭代器：复用于词典、翻译与字幕流式通道。
+ * 忽略单帧 JSON 解析异常，但透传供应商显式错误（isAIStreamTerminal）与取消信号。
+ */
+async function* iterateStreamDeltas(input, init, apiType, fetchOpts) {
+  for await (const rawData of fetchStream(input, init, fetchOpts)) {
+    if (fetchOpts?.signal?.aborted) {
+      throw createAbortError();
+    }
+    try {
+      const json = JSON.parse(rawData);
+      const delta = getStreamDelta(json, apiType);
+      if (delta) {
+        yield delta;
+      }
+    } catch (error) {
+      if (error?.isAIStreamTerminal) throw error;
+      // 忽略单个 SSE 数据帧解析失败，等待后续帧继续输出。
+    }
+  }
 }
 
 /**
@@ -2196,11 +2139,12 @@ export const handleDict = async ({
   signal,
 }) => {
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
   const {
     apiType,
+    apiSlug,
     fetchInterval,
     fetchLimit,
     httpTimeout,
@@ -2220,54 +2164,66 @@ export const handleDict = async ({
     ...apiSetting,
     tone: "",
     useBatchFetch: false,
-    useStream: enableStream,
     nobatchPrompt: dictPrompt,
     nobatchUserPrompt: dictUserPrompt ?? defaultDictUserPrompt,
   };
   const dictDocInfo = docInfo || getDocInfo();
+  const buildDictRequest = (useStream) =>
+    genTransReq({
+      ...requestApiSetting,
+      useStream,
+      texts: [text],
+      from,
+      to,
+      fromLang,
+      toLang,
+      docInfo: {
+        ...(dictDocInfo || {}),
+        context,
+      },
+    });
+  const poolOpts = {
+    usePool: true,
+    poolKey: apiSlug,
+    fetchInterval,
+    fetchLimit,
+    httpTimeout,
+    signal,
+  };
+  const runNonStreamDict = async (reqInput, reqInit) => {
+    const res = await fetchData(reqInput, reqInit, poolOpts);
+    if (!res) {
+      throw new Error("dictionary got empty response");
+    }
+    const markdown = extractAIResponseText(res, apiType, {
+      throwOnUnknown: true,
+    });
+    if (!markdown) {
+      throw new Error("dictionary got empty content");
+    }
+    return markdown;
+  };
 
   // 将选区段落作为 docInfo.context 注入，使默认词典提示词中的 {{context}} 可被替换。
-  const [input, init] = await genTransReq({
-    ...requestApiSetting,
-    texts: [text],
-    from,
-    to,
-    fromLang,
-    toLang,
-    docInfo: {
-      ...(dictDocInfo || {}),
-      context,
-    },
-  });
+  const [input, init] = await buildDictRequest(enableStream);
 
   if (enableStream) {
     try {
       let rawContent = "";
       let lastEmitted = "";
 
-      for await (const rawData of fetchStream(input, init, {
-        useCache: false,
-        usePool: true,
-        fetchInterval,
-        fetchLimit,
-        httpTimeout,
-        signal,
-      })) {
-        try {
-          const json = JSON.parse(rawData);
-          const delta = getStreamDelta(json, apiType);
-          if (!delta) continue;
-
-          rawContent += delta;
-          // 累积原始文本并在开头围栏行完整后再剥离，避免跨片残留语言标识。
-          const displayContent = stripMarkdownCodeBlock(rawContent, true);
-          if (displayContent && displayContent !== lastEmitted) {
-            lastEmitted = displayContent;
-            onStreamChunk({ markdown: displayContent });
-          }
-        } catch (error) {
-          if (error?.isAIStreamTerminal) throw error;
-          // 忽略单个 SSE 数据帧解析失败，等待后续帧继续输出。
+      for await (const delta of iterateStreamDeltas(
+        input,
+        init,
+        apiType,
+        poolOpts
+      )) {
+        rawContent += delta;
+        // 累积原始文本并在开头围栏行完整后再剥离，避免跨片残留语言标识。
+        const displayContent = stripMarkdownCodeBlock(rawContent, true);
+        if (displayContent && displayContent !== lastEmitted) {
+          lastEmitted = displayContent;
+          onStreamChunk({ markdown: displayContent });
         }
       }
 
@@ -2286,58 +2242,11 @@ export const handleDict = async ({
     }
 
     // 流式协议异常时自动降级为普通请求，保留 AI 词典功能可用性。
-    const [fallbackInput, fallbackInit] = await genTransReq({
-      ...requestApiSetting,
-      useStream: false,
-      texts: [text],
-      from,
-      to,
-      fromLang,
-      toLang,
-      docInfo: {
-        ...(dictDocInfo || {}),
-        context,
-      },
-    });
-
-    const fallbackRes = await fetchData(fallbackInput, fallbackInit, {
-      useCache: false,
-      usePool: true,
-      fetchInterval,
-      fetchLimit,
-      httpTimeout,
-      signal,
-    });
-    if (!fallbackRes) {
-      throw new Error("dictionary got empty response");
-    }
-
-    const fallbackMarkdown = parseDictRes(fallbackRes, apiType);
-    if (!fallbackMarkdown) {
-      throw new Error("dictionary got empty content");
-    }
-
-    return fallbackMarkdown;
+    const [fallbackInput, fallbackInit] = await buildDictRequest(false);
+    return runNonStreamDict(fallbackInput, fallbackInit);
   }
 
-  const res = await fetchData(input, init, {
-    useCache: false,
-    usePool: true,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    signal,
-  });
-  if (!res) {
-    throw new Error("dictionary got empty response");
-  }
-
-  const markdown = parseDictRes(res, apiType);
-  if (!markdown) {
-    throw new Error("dictionary got empty content");
-  }
-
-  return markdown;
+  return runNonStreamDict(input, init);
 };
 
 /**
@@ -2394,6 +2303,7 @@ export async function* handleTranslate(
 
   const fetchOpts = {
     usePool,
+    poolKey: apiSlug,
     fetchInterval,
     fetchLimit,
     httpTimeout,
@@ -2435,34 +2345,62 @@ export async function* handleTranslate(
       googleUrl: requestInput,
     });
 
-  // 免费 Google 的多段请求走 translate_a/t，并按 URL 长度切开，避免 GET 超长。
+  // 免费 Google 的多段请求走 translate_a/t，按 URL 长度切块后经请求池并发拉取，
+  // 严格按全局偏移打标并校验块内长度一致，防止局部短返回导致后续所有译文错位。
   const collectGoogleKeylessTranslations = async (requestTexts) => {
-    const parts = [];
-    for (const chunk of chunkGoogleGtxTexts(requestTexts)) {
-      if (signal?.aborted) {
-        throw new DOMException("The operation was aborted.", "AbortError");
-      }
-      const [chunkInput, chunkInit, chunkUserMsg] = await getRequest(
-        false,
-        chunk,
-        { ...apiSetting, key: "", _useGoogleT: true }
+    const chunks = chunkGoogleGtxTexts(requestTexts);
+    let offset = 0;
+    const chunkDescriptors = chunks.map((chunk) => {
+      const startOffset = offset;
+      offset += chunk.length;
+      return { chunk, startOffset };
+    });
+
+    const batchController = new AbortController();
+    const chunkSignal = mergeAbortSignals([signal, batchController.signal]);
+    const chunkFetchOpts = { ...fetchOpts, signal: chunkSignal };
+
+    try {
+      const chunkResults = await Promise.all(
+        chunkDescriptors.map(async ({ chunk, startOffset }) => {
+          if (chunkSignal?.aborted) {
+            throw createAbortError();
+          }
+          const [chunkInput, chunkInit, chunkUserMsg] = await getRequest(
+            false,
+            chunk,
+            { ...apiSetting, key: "", _useGoogleT: true }
+          );
+          const response = await fetchData(
+            chunkInput,
+            chunkInit,
+            chunkFetchOpts
+          );
+          if (!response) {
+            throw new Error("translate got empty response");
+          }
+          const parsed = await parseGoogleResponse(
+            response,
+            chunk,
+            chunkInput,
+            chunkUserMsg
+          );
+          if (!Array.isArray(parsed) || parsed.length !== chunk.length) {
+            throw new Error(
+              `Google batch chunk length mismatch: expected ${chunk.length}, got ${parsed?.length ?? 0}`
+            );
+          }
+          return parsed.map((item, idx) => ({
+            id: startOffset + idx,
+            result: item,
+          }));
+        })
       );
-      const response = await fetchData(chunkInput, chunkInit, fetchOpts);
-      if (!response) {
-        throw new Error("translate got empty response");
-      }
-      const parsed = await parseGoogleResponse(
-        response,
-        chunk,
-        chunkInput,
-        chunkUserMsg
-      );
-      if (!parsed?.length) {
-        throw new Error("translate got an unexpected result");
-      }
-      parts.push(...parsed);
+      return chunkResults.flat();
+    } catch (err) {
+      batchController.abort(err);
+      throw err;
     }
-    return parts;
   };
 
   const googleKeylessBatch =
@@ -2563,10 +2501,10 @@ export async function* handleTranslate(
         init,
         {
           apiType,
+          apiSlug,
           history,
           userMsg,
           useBatchFetch: apiSetting.useBatchFetch,
-          batchProtocol: apiSetting.batchProtocol,
           usePool,
           fetchInterval,
           fetchLimit,
@@ -2615,10 +2553,10 @@ async function* handleTranslateStreamInternal(
   init,
   {
     apiType,
+    apiSlug,
     history,
     userMsg,
     useBatchFetch,
-    batchProtocol,
     usePool,
     fetchInterval,
     fetchLimit,
@@ -2638,87 +2576,61 @@ async function* handleTranslateStreamInternal(
   const realtimeParser =
     streamRenderMode === "realtime" ? createRealtimeStreamParser() : null;
   let isJsonFormat = false;
+  let detectedFormat = null;
   let formatDetected = false;
 
   try {
-    for await (const rawData of fetchStream(input, init, {
+    for await (const delta of iterateStreamDeltas(input, init, apiType, {
       usePool,
+      poolKey: apiSlug,
       fetchInterval,
       fetchLimit,
       httpTimeout,
       signal,
     })) {
-      try {
-        const json = JSON.parse(rawData);
-        const delta = getStreamDelta(json, apiType);
+      rawContent += delta;
+      const nextContent = stripMarkdownCodeBlock(rawContent, true);
+      let contentDelta = "";
+      if (nextContent) {
+        if (!fullContent) {
+          contentDelta = nextContent;
+        } else if (nextContent.startsWith(fullContent)) {
+          contentDelta = nextContent.slice(fullContent.length);
+        }
+        fullContent = nextContent;
+      }
 
-        if (delta) {
-          rawContent += delta;
-          const nextContent = stripMarkdownCodeBlock(rawContent, true);
-          let contentDelta = "";
-          if (nextContent) {
-            if (!fullContent) {
-              contentDelta = nextContent;
-            } else if (nextContent.startsWith(fullContent)) {
-              contentDelta = nextContent.slice(fullContent.length);
-            }
-            fullContent = nextContent;
+      if (!contentDelta) {
+        continue;
+      }
+
+      if (!useBatchFetch) {
+        if (streamRenderMode === "realtime") {
+          yield { id: 0, partialText: fullContent, isComplete: false };
+        }
+        continue;
+      }
+
+      // 中间态必须先于同一段的最终结果发出，避免较晚到达的 partial
+      // 回调覆盖已经完成的译文。
+      if (realtimeParser && streamRenderMode === "realtime") {
+        const items = realtimeParser.write(contentDelta);
+        for (const { id, partialText, isComplete } of items) {
+          if (!isComplete && isValidSegmentId(id) && !processedIds.has(id)) {
+            yield { id, partialText, isComplete: false };
           }
+        }
+      }
 
-          if (!contentDelta) {
-            continue;
-          }
-
-          if (!useBatchFetch) {
-            if (streamRenderMode === "realtime") {
-              yield { id: 0, partialText: fullContent, isComplete: false };
-            }
-            continue;
-          }
-
-          // 中间态必须先于同一段的最终结果发出，避免较晚到达的 partial
-          // 回调覆盖已经完成的译文。
-          if (realtimeParser && streamRenderMode === "realtime") {
-            const items = realtimeParser.write(contentDelta);
-            for (const { id, partialText, isComplete } of items) {
-              if (
-                !isComplete &&
-                isValidSegmentId(id) &&
-                !processedIds.has(id)
-              ) {
-                yield { id, partialText, isComplete: false };
-              }
-            }
-          }
-
-          if (!formatDetected) {
-            const { isJson, detected } = detectStreamFormat(fullContent);
-            if (detected) {
-              formatDetected = true;
-              isJsonFormat = isJson;
-              // 格式检测成功后，将累积的内容写入解析器
-              if (isJsonFormat) {
-                for (const { id, translation } of jsonParser.write(
-                  fullContent
-                )) {
-                  if (!isValidSegmentId(id) || processedIds.has(id)) continue;
-                  processedIds.add(id);
-                  results[id] = translation;
-                  yield { id, result: translation };
-                }
-              } else {
-                for (const { id, translation } of parseStreamingSegments(
-                  fullContent,
-                  processedIds
-                )) {
-                  if (!isValidSegmentId(id) || results[id]) continue;
-                  results[id] = translation;
-                  yield { id, result: translation };
-                }
-              }
-            }
-          } else if (isJsonFormat) {
-            for (const { id, translation } of jsonParser.write(contentDelta)) {
+      if (!formatDetected) {
+        const { isJson, detected, type } = detectStreamFormat(fullContent);
+        if (detected) {
+          formatDetected = true;
+          isJsonFormat = isJson;
+          detectedFormat = type || (isJson ? "json" : null);
+          // 格式检测成功后，将累积的内容写入解析器
+          if (isJsonFormat) {
+            for (const { id, translation } of jsonParser.write(fullContent)) {
               if (!isValidSegmentId(id) || processedIds.has(id)) continue;
               processedIds.add(id);
               results[id] = translation;
@@ -2727,7 +2639,8 @@ async function* handleTranslateStreamInternal(
           } else {
             for (const { id, translation } of parseStreamingSegments(
               fullContent,
-              processedIds
+              processedIds,
+              detectedFormat
             )) {
               if (!isValidSegmentId(id) || results[id]) continue;
               results[id] = translation;
@@ -2735,14 +2648,33 @@ async function* handleTranslateStreamInternal(
             }
           }
         }
-      } catch (e) {
-        if (e?.isAIStreamTerminal) throw e;
-        // 忽略解析错误
+      } else if (isJsonFormat) {
+        for (const { id, translation } of jsonParser.write(contentDelta)) {
+          if (!isValidSegmentId(id) || processedIds.has(id)) continue;
+          processedIds.add(id);
+          results[id] = translation;
+          yield { id, result: translation };
+        }
+      } else {
+        for (const { id, translation } of parseStreamingSegments(
+          fullContent,
+          processedIds,
+          detectedFormat
+        )) {
+          if (!isValidSegmentId(id) || results[id]) continue;
+          results[id] = translation;
+          yield { id, result: translation };
+        }
       }
     }
 
     if (isJsonFormat) {
-      jsonParser.end();
+      for (const { id, translation } of jsonParser.end()) {
+        if (!isValidSegmentId(id) || processedIds.has(id)) continue;
+        processedIds.add(id);
+        results[id] = translation;
+        yield { id, result: translation };
+      }
     }
   } catch (error) {
     kissLog("handleTranslateStream error", error);
@@ -2775,8 +2707,7 @@ async function* handleTranslateStreamInternal(
     }
   }
 
-  // 仅在聚合批量翻译（useBatchFetch === true）时，检查是否存在小模型遗漏的 ID
-  // 若有缺失段落，在 yield 任何最终补偿结果前直接抛出异常，触发外层回退到非流式重试并补齐
+  // 聚合模式缺失段落，或单段流式返回空正文时，均抛出异常触发外层自动降级非流式重试。
   if (useBatchFetch) {
     const stillMissing = results.some((r) => !r);
     if (stillMissing) {
@@ -2787,6 +2718,8 @@ async function* handleTranslateStreamInternal(
         `Stream translation incomplete, missing ids: [${missingIds.join(", ")}]`
       );
     }
+  } else if (!results[0]) {
+    throw new Error("Stream translation returned empty content");
   }
 
   // 完整性校验通过后，才安全发出最终补充的段落
@@ -2796,7 +2729,7 @@ async function* handleTranslateStreamInternal(
 
   if (history && userMsg) {
     if (apiType === OPT_TRANS_GEMINI) {
-      history.add(userMsg, {
+      history.addPair(userMsg, {
         role: "model",
         parts: [{ text: finalContent }],
       });
@@ -2832,10 +2765,24 @@ export const handleSubtitle = async ({
   onSubtitleChunk,
   signal,
 }) => {
-  const { apiType, fetchInterval, fetchLimit, httpTimeout, useStream } =
-    apiSetting;
+  const {
+    apiType,
+    apiSlug,
+    fetchInterval,
+    fetchLimit,
+    httpTimeout,
+    useStream,
+  } = apiSetting;
   const enableStream =
     Boolean(onSubtitleChunk) && useStream && API_SPE_TYPES.stream.has(apiType);
+  const poolOpts = {
+    usePool: true,
+    poolKey: apiSlug,
+    fetchInterval,
+    fetchLimit,
+    httpTimeout,
+    signal,
+  };
 
   const [input, init] = await genTransReq({
     ...apiSetting,
@@ -2854,12 +2801,9 @@ export const handleSubtitle = async ({
       const subtitles = await handleSubtitleStreamInternal(input, init, {
         events,
         apiType,
-        fetchInterval,
-        fetchLimit,
-        httpTimeout,
+        poolOpts,
         fromLang: from,
         onSubtitleChunk,
-        signal,
       });
       if (subtitles?.length) {
         return subtitles;
@@ -2881,111 +2825,64 @@ export const handleSubtitle = async ({
     });
   }
 
-  const res = await fetchData(input, init, {
-    usePool: true,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    signal,
-  });
+  const res = await fetchData(input, init, poolOpts);
   if (!res) {
     kissLog("subtitle got empty response");
     return [];
   }
 
-  if (OPENAI_COMPAT_TYPES.has(apiType)) {
-    return parseSTRes(res?.choices?.[0]?.message?.content ?? "", events, from);
+  if (apiType === OPT_TRANS_CUSTOMIZE) {
+    return res;
   }
 
-  switch (apiType) {
-    case OPT_TRANS_GEMINI: {
-      const { thinkingMode } = apiSetting;
-      const thinkingWasOn =
-        thinkingMode && thinkingMode !== "auto" && thinkingMode !== "disabled";
+  if (apiType === OPT_TRANS_GEMINI) {
+    const { thinkingMode } = apiSetting;
+    const thinkingWasOn =
+      thinkingMode && thinkingMode !== "auto" && thinkingMode !== "disabled";
 
-      // REVIEW: 本地 AI (Gemini Nano) 强大的降级容灾容错逻辑！
-      // 字幕翻译时，如果开启了推理链 (Thinking)，可能会因推理产生大量额外 Token，
-      // 触发 Gemini 发生 finishReason === "MAX_TOKENS" 的阶段性提前截断中止。
-      // 遇到该截断限制时，此处自动将推理降到当前模型支持的最低等级并重新发送重试，
-      // 尽量保留输出 token 以取得完整字幕。
-      const outputWasTruncated = Array.isArray(res?.steps)
-        ? res?.status === "incomplete" || res?.status === "budget_exceeded"
-        : res?.candidates?.[0]?.finishReason === "MAX_TOKENS";
-      if (outputWasTruncated && thinkingWasOn) {
-        if (signal?.aborted) {
-          throw new DOMException("The operation was aborted.", "AbortError");
-        }
-        // 运行时只在实际发生截断重试时归一化一次关闭状态，普通请求不再解析模型能力。
-        const retryThinkingSettings = normalizeThinkingSettings({
-          ...apiSetting,
-          thinkingMode: "disabled",
-          thinkingEffort: "_default",
-        });
-        const [retryInput, retryInit] = await genTransReq({
-          ...apiSetting,
-          // Gemini 字幕重试同样需要完整 JSON/VTT 结果，避免把 SSE 当普通响应解析。
-          useStream: false,
-          ...retryThinkingSettings,
-          events,
-          from,
-          to,
-          fromLang: from,
-          toLang: to,
-          docInfo,
-        });
-        const retryRes = await fetchData(retryInput, retryInit, {
-          usePool: true,
-          fetchInterval,
-          fetchLimit,
-          httpTimeout,
-          signal,
-        });
-        const retryText = geminiResponseText(retryRes);
-        if (retryText) {
-          return parseSTRes(retryText, events, from);
-        }
+    // 字幕翻译触发 MAX_TOKENS 截断时，自动关闭思考重试一次以尽量拿到完整字幕。
+    const outputWasTruncated = Array.isArray(res?.steps)
+      ? res?.status === "incomplete" || res?.status === "budget_exceeded"
+      : res?.candidates?.[0]?.finishReason === "MAX_TOKENS";
+    if (outputWasTruncated && thinkingWasOn) {
+      if (signal?.aborted) {
+        throw createAbortError();
       }
-      return parseSTRes(geminiResponseText(res), events, from);
+      const retryThinkingSettings = normalizeThinkingSettings({
+        ...apiSetting,
+        thinkingMode: "disabled",
+        thinkingEffort: "_default",
+      });
+      const [retryInput, retryInit] = await genTransReq({
+        ...apiSetting,
+        useStream: false,
+        ...retryThinkingSettings,
+        events,
+        from,
+        to,
+        fromLang: from,
+        toLang: to,
+        docInfo,
+      });
+      const retryRes = await fetchData(retryInput, retryInit, poolOpts);
+      const retryText = geminiResponseText(retryRes);
+      if (retryText) {
+        return parseSTRes(retryText, events, from);
+      }
     }
-    case OPT_TRANS_CLAUDE:
-      return parseSTRes(extractClaudeText(res?.content), events, from);
-    case OPT_TRANS_CUSTOMIZE:
-      return res;
-    default:
   }
 
-  return [];
+  const rawText = extractAIResponseText(res, apiType);
+  return rawText ? parseSTRes(rawText, events, from) : [];
 };
 
 /**
  * 处理字幕断句的 SSE 流式响应。
- *
- * @param {string} input 请求地址。
- * @param {Object} init Fetch 初始化参数。
- * @param {Object} options 流式解析上下文。
- * @param {Array<Object>} options.events 当前字幕事件列表，用于把 s/e 索引映射回时间轴。
- * @param {string} options.apiType 翻译接口类型。
- * @param {number} options.fetchInterval 请求池间隔。
- * @param {number} options.fetchLimit 请求池并发限制。
- * @param {number} options.httpTimeout 请求超时时间。
- * @param {string} options.fromLang 源语言，用于按语言规则重建字幕原文。
- * @param {Function} options.onSubtitleChunk 新句子完成时触发的回调。
- * @param {AbortSignal} options.signal 取消信号。
- * @returns {Promise<Array<Object>>} 最终完整字幕数组。
  */
 async function handleSubtitleStreamInternal(
   input,
   init,
-  {
-    events,
-    apiType,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    fromLang,
-    onSubtitleChunk,
-    signal,
-  }
+  { events, apiType, poolOpts, fromLang, onSubtitleChunk }
 ) {
   const parser = createStreamingSubtitleParser(events, { fromLang });
   let fullContent = "";
@@ -3008,28 +2905,14 @@ async function handleSubtitleStreamInternal(
     }
   };
 
-  for await (const rawData of fetchStream(input, init, {
-    usePool: true,
-    fetchInterval,
-    fetchLimit,
-    httpTimeout,
-    signal,
-  })) {
-    if (signal?.aborted) {
-      throw new DOMException("The operation was aborted.", "AbortError");
-    }
-
-    try {
-      const json = JSON.parse(rawData);
-      const delta = getStreamDelta(json, apiType);
-      if (!delta) continue;
-
-      fullContent += delta;
-      appendSubtitles(parser.write(delta), false);
-    } catch (error) {
-      if (error?.isAIStreamTerminal) throw error;
-      // 单个 SSE 分片异常不终止整条字幕流，等待后续分片或最终兜底解析补齐。
-    }
+  for await (const delta of iterateStreamDeltas(
+    input,
+    init,
+    apiType,
+    poolOpts
+  )) {
+    fullContent += delta;
+    appendSubtitles(parser.write(delta), false);
   }
 
   appendSubtitles(parser.end(), false);
@@ -3066,10 +2949,11 @@ export const handleSummarize = async ({
   signal,
 }) => {
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
-  const { apiType, fetchInterval, fetchLimit, httpTimeout } = apiSetting;
+  const { apiType, apiSlug, fetchInterval, fetchLimit, httpTimeout } =
+    apiSetting;
 
   const userPrompt = [
     title && `Title: ${title}`,
@@ -3081,20 +2965,25 @@ export const handleSummarize = async ({
 
   const [input, init] = await genTransReq({
     ...apiSetting,
-    // 字幕上下文总结需要一次性文本结果，不能继承段落翻译的流式输出设置。
+    // 字幕上下文总结需要一次性文本结果，且作为纯正文经 {{text}} 传入，
+    // 清空 tone/aiTerms/reqHook，避免视频原文里的占位符或用户翻译钩子破坏摘要请求。
     useStream: false,
-    texts: [""],
+    texts: [userPrompt],
     from: "auto",
     to: "en",
     fromLang: "auto",
     toLang: "en",
     useBatchFetch: false,
+    tone: "",
+    aiTerms: "",
+    reqHook: "",
     nobatchPrompt: summarizeSystemPrompt,
-    nobatchUserPrompt: userPrompt,
+    nobatchUserPrompt: INPUT_PLACE_TEXT,
   });
 
   const res = await fetchData(input, init, {
     usePool: true,
+    poolKey: apiSlug,
     fetchInterval,
     fetchLimit,
     httpTimeout,
@@ -3103,24 +2992,5 @@ export const handleSummarize = async ({
 
   if (!res) return "";
 
-  if (OPENAI_COMPAT_TYPES.has(apiType)) {
-    return res?.choices?.[0]?.message?.content?.trim() || "";
-  }
-
-  switch (apiType) {
-    case OPT_TRANS_GEMINI:
-      return geminiResponseText(res).trim() || "";
-    case OPT_TRANS_CLAUDE:
-      return extractClaudeText(res?.content).trim() || "";
-    case OPT_TRANS_CUSTOMIZE:
-      if (typeof res === "string") return res.trim();
-      return (
-        res?.choices?.[0]?.message?.content?.trim() ||
-        geminiText(res?.candidates?.[0]?.content?.parts).trim() ||
-        extractClaudeText(res?.content).trim() ||
-        ""
-      );
-    default:
-      return "";
-  }
+  return extractAIResponseText(res, apiType).trim();
 };

@@ -128,11 +128,7 @@ const parseTranslations = (doc) => {
  */
 export const apiZdic = async (text) => {
   const url = `${ZDIC_HOST}/hans/${encodeURIComponent(text)}`;
-  const str = await fetchData(
-    url,
-    { credentials: "omit" },
-    { useCache: false }
-  );
+  const str = await fetchData(url, { credentials: "omit" });
 
   if (!str) {
     return null;

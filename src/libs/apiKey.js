@@ -1,6 +1,7 @@
 import {
   OPT_TRANS_BAIDU,
   OPT_TRANS_BUILTINAI,
+  OPT_TRANS_CUSTOMIZE,
   OPT_TRANS_DEEPLFREE,
   OPT_TRANS_DEEPLX,
   OPT_TRANS_GOOGLE,
@@ -34,6 +35,7 @@ export const isBuiltinAiSupported = () => {
  */
 export const KEYLESS_API_TYPES = new Set([
   OPT_TRANS_BUILTINAI,
+  OPT_TRANS_CUSTOMIZE,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_MICROSOFT,
   OPT_TRANS_DEEPLFREE,
@@ -44,6 +46,20 @@ export const KEYLESS_API_TYPES = new Set([
   OPT_TRANS_OLLAMA,
   OPT_TRANS_DEEPLX,
 ]);
+
+/**
+ * 解析逗号或换行分隔的多密钥配置，自动去除空白与空条目。
+ *
+ * @param {string|null|undefined} key 原始密钥字符串。
+ * @returns {string[]} 有效密钥列表。
+ */
+export function parseApiKeys(key) {
+  if (key == null) return [];
+  return String(key)
+    .split(/[\n,]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 export function apiTypeOf(api) {
   return String(api?.apiType || api?.apiSlug || "").trim();
@@ -62,7 +78,7 @@ export function apiRequiresKey(api) {
  */
 export function isMissingRequiredApiKey(api) {
   if (!api) return false;
-  return apiRequiresKey(api) && !String(api.key || "").trim();
+  return apiRequiresKey(api) && parseApiKeys(api.key).length === 0;
 }
 
 /**
@@ -81,7 +97,7 @@ export const configuredByokApis = (transApis = []) => {
       if (apiType === OPT_TRANS_BUILTINAI && !builtinSupported) {
         return false;
       }
-      return Boolean(String(api.key || "").trim() || !apiRequiresKey(api));
+      return Boolean(parseApiKeys(api.key).length > 0 || !apiRequiresKey(api));
     })
     .sort((left, right) => (left.sortOrder || 0) - (right.sortOrder || 0));
 };

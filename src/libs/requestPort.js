@@ -1,22 +1,15 @@
 import { browser } from "./browser";
 import { PORT_REQUEST_FETCH } from "../config";
+import { normalizeHttpStatus } from "./response";
 
-const aborted = () =>
-  new DOMException("The operation was aborted.", "AbortError");
-
-const validHttpStatus = (status) =>
-  typeof status === "number" &&
-  Number.isInteger(status) &&
-  status >= 100 &&
-  status <= 599
-    ? status
-    : undefined;
+const createAbortError = (message = "The operation was aborted.") =>
+  new DOMException(message, "AbortError");
 
 /** A dedicated port binds one ordinary request to its caller's lifetime. */
 export function requestThroughPort(args, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(aborted());
+      reject(createAbortError());
       return;
     }
     const port = browser.runtime.connect({ name: PORT_REQUEST_FETCH });
@@ -34,25 +27,25 @@ export function requestThroughPort(args, signal) {
       }
       callback(value);
     };
-    const onAbort = () => finish(reject, aborted());
+    const onAbort = () => finish(reject, createAbortError());
     const onDisconnect = () => {
       const message = browser.runtime.lastError?.message;
       finish(
         reject,
         signal?.aborted
-          ? aborted()
+          ? createAbortError()
           : new Error(message || "Background request port disconnected.")
       );
     };
     const onMessage = (message) => {
-      if (message.type === "result") finish(resolve, message.data);
-      else if (message.type === "error") {
+      if (message?.type === "result") finish(resolve, message.data);
+      else if (message?.type === "error") {
         const error = new Error(
           message.error?.message || "Background request failed."
         );
         error.name = message.error?.name || "Error";
-        const status = validHttpStatus(message.error?.status);
-        if (status !== undefined) {
+        const status = normalizeHttpStatus(message.error?.status);
+        if (status) {
           error.status = status;
         }
         finish(reject, error);
@@ -93,6 +86,11 @@ export function handleRequestPort(port, execute) {
       port.postMessage(message);
     } catch {
       onDisconnect();
+      try {
+        port.disconnect();
+      } catch {
+        /* 对端可能已经关闭。 */
+      }
     }
   };
   const start = async (args = {}) => {
@@ -108,13 +106,13 @@ export function handleRequestPort(port, execute) {
       });
       post({ type: "result", data });
     } catch (error) {
-      const status = validHttpStatus(error?.status);
+      const status = normalizeHttpStatus(error?.status);
       post({
         type: "error",
         error: {
           name: error?.name,
           message: error?.message,
-          ...(status !== undefined ? { status } : {}),
+          ...(status ? { status } : {}),
         },
       });
     } finally {
@@ -122,7 +120,7 @@ export function handleRequestPort(port, execute) {
     }
   };
   const onMessage = (message) => {
-    if (message.action === "start") start(message.args);
+    if (message?.action === "start") start(message.args);
   };
   port.onDisconnect.addListener(onDisconnect);
   port.onMessage.addListener(onMessage);

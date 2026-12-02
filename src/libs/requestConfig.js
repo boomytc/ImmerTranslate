@@ -1,7 +1,8 @@
 import { getCacheDigest } from "./cacheDigest";
+import { parseApiKeys } from "./apiKey";
 
 /** 缓存签名盐。字段集合变化时递增，避免新旧指纹撞车。 */
-export const REQUEST_CONFIG_SALT = "request-config-v1";
+export const REQUEST_CONFIG_SALT = "request-config-v2";
 
 /**
  * 进入指纹的请求配置。
@@ -25,20 +26,30 @@ export const REQUEST_CONFIG_FIELDS = [
   "resHook",
   "useContext",
   "contextSize",
+  "useBatchFetch",
 ];
 
-const BOOLEAN_FIELDS = new Set(["useContext"]);
+const BOOLEAN_FIELDS = new Set(["useContext", "useBatchFetch"]);
 const MIN_SECRET_LENGTH = 8;
 
 const collectSecrets = (key) => {
-  const secrets = String(key ?? "")
-    .split(/[\n,]/)
-    .map((item) => item.trim())
-    .filter((item) => item.length >= MIN_SECRET_LENGTH);
+  const secrets = parseApiKeys(key).filter(
+    (item) => item.length >= MIN_SECRET_LENGTH
+  );
 
   return [...new Set(secrets)].sort(
     (left, right) => right.length - left.length
   );
+};
+
+const canonicalizeValue = (value) => {
+  if (value == null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(canonicalizeValue);
+  const sorted = {};
+  for (const key of Object.keys(value).sort()) {
+    sorted[key] = canonicalizeValue(value[key]);
+  }
+  return sorted;
 };
 
 const encodeField = (field, value) => {
@@ -51,7 +62,7 @@ const encodeField = (field, value) => {
     return Number.isFinite(value) ? String(value) : "";
   }
   if (typeof value === "boolean") return value ? "1" : "0";
-  return JSON.stringify(value);
+  return JSON.stringify(canonicalizeValue(value));
 };
 
 const redactSecrets = (text, secrets) => {
@@ -83,15 +94,27 @@ export const buildRequestConfigPayload = (apiSetting = {}) => {
   return JSON.stringify(entries);
 };
 
+const requestConfigSigCache = new WeakMap();
+
 /**
  * 请求配置指纹。只返回摘要前 16 位，调用方把它放进缓存键或批队列键。
+ * 按不可变 apiSetting 对象引用缓存，热路径零重复序列化与哈希计算。
  * @param {Object} [apiSetting]
- * @returns {Promise<string>}
+ * @returns {string}
  */
-export const getRequestConfigSig = async (apiSetting = {}) =>
-  (
-    await getCacheDigest(
+export const getRequestConfigSig = (apiSetting = {}) => {
+  if (apiSetting && typeof apiSetting === "object") {
+    const cached = requestConfigSigCache.get(apiSetting);
+    if (cached !== undefined) return cached;
+    const sig = getCacheDigest(
       buildRequestConfigPayload(apiSetting),
       REQUEST_CONFIG_SALT
-    )
+    ).slice(0, 16);
+    requestConfigSigCache.set(apiSetting, sig);
+    return sig;
+  }
+  return getCacheDigest(
+    buildRequestConfigPayload(apiSetting),
+    REQUEST_CONFIG_SALT
   ).slice(0, 16);
+};

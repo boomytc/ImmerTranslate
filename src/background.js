@@ -1,7 +1,6 @@
 import browser from "webextension-polyfill";
 import { writeSiteRule } from "./libs/ruleEditorStorage";
 import {
-  MSG_FETCH,
   PORT_REQUEST_FETCH,
   MSG_GET_HTTPCACHE,
   MSG_PUT_HTTPCACHE,
@@ -44,10 +43,11 @@ import { getSettingWithDefault, tryInitDefaultData } from "./libs/storage";
 import { trySyncSettingAndRules } from "./libs/sync";
 import { fetchHandle, fetchStreamNative } from "./libs/fetch";
 import { handleRequestPort } from "./libs/requestPort";
+import { normalizeHttpStatus } from "./libs/response";
 import { tryClearCaches, getHttpCache, putHttpCache } from "./libs/cache";
-import { sendTabMsg, broadcastPageCommand } from "./libs/msg";
+import { sendTabMsg, broadcastPageCommand, getCurTabId } from "./libs/msg";
 import { saveRuleMessage } from "./libs/rules";
-import { getCurTabId } from "./libs/msg";
+import { splitEntryList } from "./libs/siteMatch";
 import { INJECT_SOURCE_PREFIX, injectInternalCss } from "./libs/injector";
 import { kissLog, logger } from "./libs/log";
 import { chromeDetect, chromeTranslate } from "./libs/builtinAI";
@@ -226,21 +226,57 @@ async function updateIcon(isActive, tabId) {
 const CSP_RULE_START_ID = 1;
 const ORI_RULE_START_ID = 10000;
 
+const TWO_LEVEL_PUBLIC_SUFFIXES = new Set([
+  "com.cn",
+  "org.cn",
+  "net.cn",
+  "gov.cn",
+  "edu.cn",
+  "co.uk",
+  "org.uk",
+  "ac.uk",
+  "co.jp",
+  "ne.jp",
+  "or.jp",
+  "com.au",
+  "net.au",
+  "org.au",
+  "co.kr",
+  "com.tw",
+  "com.hk",
+  "com.sg",
+  "com.br",
+]);
+
 /**
  * 从一个 URL 或域名字符串中提取可注册域名 (registrable domain, 即 eTLD+1)。
- * 例如 "https://dict.youdao.com/xxx" -> "youdao.com"。
+ * 例如 "https://dict.youdao.com/xxx" -> "youdao.com"、"https://a.b.co.uk" -> "b.co.uk"。
  * 用于 DNR 的 excludedInitiatorDomains，使其能匹配目标站点的所有子域名页面。
  * @param {string} input URL 或域名（可不带协议）
  * @returns {string} 可注册域名；解析失败时返回空字符串
  */
 function getRegistrableDomain(input) {
   try {
-    const hostname = new URL(
+    const rawHost = new URL(
       /^[a-z]+:\/\//i.test(input) ? input : `https://${input}`
     ).hostname;
+    const hostname = rawHost.toLowerCase().replace(/\.+$/, "");
+    if (!hostname) return "";
+    // IPv4 / IPv6 / localhost 直接返回完整主机名，避免截断成非法后缀。
+    if (
+      hostname === "localhost" ||
+      hostname.includes(":") ||
+      /^\d+(?:\.\d+){3}$/.test(hostname)
+    ) {
+      return hostname;
+    }
     const labels = hostname.split(".").filter(Boolean);
-    // 取最后两段作为可注册域名（足以覆盖有道等常见翻译源场景）
-    return labels.length <= 2 ? hostname : labels.slice(-2).join(".");
+    if (labels.length <= 2) return hostname;
+    const lastTwo = labels.slice(-2).join(".");
+    if (TWO_LEVEL_PUBLIC_SUFFIXES.has(lastTwo) && labels.length >= 3) {
+      return labels.slice(-3).join(".");
+    }
+    return lastTwo;
   } catch (err) {
     kissLog("getRegistrableDomain error", err);
     return "";
@@ -264,40 +300,62 @@ let separateWindowBoundsRevision = 0;
 let separateWindowBoundsRead = 0;
 let separateWindowHydrated = false;
 let separateWindowHydratePromise = null;
+let separateWindowOpenPromise = null;
+let separateWindowSessionTimer = null;
+let separateWindowSessionQueue = Promise.resolve();
 
 function getSessionStorage() {
   return browser.storage?.session || null;
 }
 
-function persistSeparateWindowSession() {
+function flushSeparateWindowSession() {
   const sessionStorage = getSessionStorage();
   if (!sessionStorage) return;
 
-  if (separateWindowId === null) {
-    if (typeof sessionStorage.remove === "function") {
-      void Promise.resolve(
-        sessionStorage.remove([SEPARATE_WINDOW_SESSION_KEY])
-      ).catch((err) => {
-        kissLog("clear separate window session state", err);
-      });
-    }
-    return;
-  }
-
-  if (typeof sessionStorage.set === "function") {
-    void Promise.resolve(
-      sessionStorage.set({
-        [SEPARATE_WINDOW_SESSION_KEY]: {
+  const snapshot =
+    separateWindowId === null
+      ? null
+      : {
           separateWindowId,
           lastKnownBounds,
           separateWindowFitPending,
           separateWindowFitSize,
-        },
-      })
-    ).catch((err) => {
+        };
+
+  separateWindowSessionQueue = separateWindowSessionQueue
+    .catch(() => {})
+    .then(() => {
+      if (snapshot === null) {
+        if (typeof sessionStorage.remove === "function") {
+          return sessionStorage.remove([SEPARATE_WINDOW_SESSION_KEY]);
+        }
+        return undefined;
+      }
+      if (typeof sessionStorage.set === "function") {
+        return sessionStorage.set({
+          [SEPARATE_WINDOW_SESSION_KEY]: snapshot,
+        });
+      }
+      return undefined;
+    })
+    .catch((err) => {
       kissLog("save separate window session state", err);
     });
+}
+
+function persistSeparateWindowSession({ immediate = false } = {}) {
+  if (separateWindowSessionTimer !== null) {
+    clearTimeout(separateWindowSessionTimer);
+    separateWindowSessionTimer = null;
   }
+  if (immediate || separateWindowId === null) {
+    flushSeparateWindowSession();
+    return;
+  }
+  separateWindowSessionTimer = setTimeout(() => {
+    separateWindowSessionTimer = null;
+    flushSeparateWindowSession();
+  }, 150);
 }
 
 async function findSeparateWindowIdFromContexts() {
@@ -563,77 +621,89 @@ async function persistSeparateWindowBounds(bounds) {
 
 /**
  * 读取上次保存的窗口位置与大小，启动/聚焦翻译独立窗口。
+ * 并发调用复用同一在途 Promise，避免连点快捷键打开两个独立窗口。
  */
-async function openSeparateWindowWithSavedBounds() {
-  try {
-    await ensureSeparateWindowState();
-
-    // 窗口单例机制。若窗口已存在，直接聚焦避免重复创建。
-    if (separateWindowId !== null) {
-      const allWindows = await browser.windows.getAll();
-      const existingWin = allWindows.find((w) => w.id === separateWindowId);
-      if (existingWin) {
-        await browser.windows.update(separateWindowId, { focused: true });
-        kissLog("Separate window is ready");
-        return existingWin;
-      }
-      separateWindowId = null;
-      lastKnownBounds = null;
-      separateWindowFitPending = false;
-      separateWindowFitSize = null;
-      persistSeparateWindowSession();
-    }
-
-    const stored = await browser.storage.local.get(STOKEY_SEPARATE_WINDOW);
-    const saved = stored && stored[STOKEY_SEPARATE_WINDOW];
-    const bounds = Object.assign(
-      {},
-      DEFAULT_SEPARATE_WINDOW_BOUNDS,
-      saved || {}
-    );
-
-    // Center and fit only on the first opening, preserving saved user bounds.
-    if (!saved) {
-      const centered = await centerOnFocusedWindow(bounds);
-      if (centered) Object.assign(bounds, centered);
-    }
-
-    const win = await browser.windows.create({
-      url: "popup.html#tranbox",
-      type: "popup", // 以弹出窗口（无地址栏、无工具栏）形式创建
-      left: Math.round(bounds.left),
-      top: Math.round(bounds.top),
-      width: Math.round(bounds.width),
-      height: Math.round(bounds.height),
-      focused: true,
-    });
-
-    separateWindowId = win.id;
-    lastKnownBounds = {
-      left: win.left,
-      top: win.top,
-      width: win.width,
-      height: win.height,
-    };
-    // Use the browser's actual creation size, which can differ from the request.
-    // Repeated initial bounds and position-only changes still allow fitting.
-    separateWindowFitPending = !saved;
-    separateWindowFitSize = saved
-      ? null
-      : { width: Math.round(win.width), height: Math.round(win.height) };
-    persistSeparateWindowSession();
-
-    return win;
-  } catch (err) {
-    kissLog("open separate window error", err);
+function openSeparateWindowWithSavedBounds() {
+  if (separateWindowOpenPromise) {
+    return separateWindowOpenPromise;
   }
+  separateWindowOpenPromise = (async () => {
+    try {
+      await ensureSeparateWindowState();
+
+      // 窗口单例机制。若窗口已存在，直接聚焦避免重复创建。
+      if (separateWindowId !== null) {
+        const allWindows = await browser.windows.getAll();
+        const existingWin = allWindows.find((w) => w.id === separateWindowId);
+        if (existingWin) {
+          await browser.windows.update(separateWindowId, { focused: true });
+          kissLog("Separate window is ready");
+          return existingWin;
+        }
+        separateWindowId = null;
+        lastKnownBounds = null;
+        separateWindowFitPending = false;
+        separateWindowFitSize = null;
+        persistSeparateWindowSession({ immediate: true });
+      }
+
+      const stored = await browser.storage.local.get(STOKEY_SEPARATE_WINDOW);
+      const saved = stored && stored[STOKEY_SEPARATE_WINDOW];
+      const bounds = Object.assign(
+        {},
+        DEFAULT_SEPARATE_WINDOW_BOUNDS,
+        saved || {}
+      );
+
+      // Center and fit only on the first opening, preserving saved user bounds.
+      if (!saved) {
+        const centered = await centerOnFocusedWindow(bounds);
+        if (centered) Object.assign(bounds, centered);
+      }
+
+      const win = await browser.windows.create({
+        url: "popup.html#tranbox",
+        type: "popup", // 以弹出窗口（无地址栏、无工具栏）形式创建
+        left: Math.round(bounds.left),
+        top: Math.round(bounds.top),
+        width: Math.round(bounds.width),
+        height: Math.round(bounds.height),
+        focused: true,
+      });
+
+      separateWindowId = win.id;
+      lastKnownBounds = {
+        left: win.left,
+        top: win.top,
+        width: win.width,
+        height: win.height,
+      };
+      // Use the browser's actual creation size, which can differ from the request.
+      // Repeated initial bounds and position-only changes still allow fitting.
+      separateWindowFitPending = !saved;
+      separateWindowFitSize = saved
+        ? null
+        : { width: Math.round(win.width), height: Math.round(win.height) };
+      persistSeparateWindowSession({ immediate: true });
+
+      return win;
+    } catch (err) {
+      kissLog("open separate window error", err);
+    } finally {
+      separateWindowOpenPromise = null;
+    }
+  })();
+  return separateWindowOpenPromise;
 }
+
+const MAX_BOUNDS_REFRESH_RETRIES = 3;
 
 /**
  * 从实际的窗口实例中同步并更新内存缓存的坐标尺寸。
  * @param {number} windowId 窗口 ID
+ * @param {number} [attempt=0] 当前重试次数
  */
-async function updateCacheFromActual(windowId) {
+async function updateCacheFromActual(windowId, attempt = 0) {
   const read = ++separateWindowBoundsRead;
   const revision = separateWindowBoundsRevision;
   try {
@@ -641,9 +711,10 @@ async function updateCacheFromActual(windowId) {
     if (read !== separateWindowBoundsRead || windowId !== separateWindowId)
       return;
     if (revision !== separateWindowBoundsRevision) {
+      if (attempt >= MAX_BOUNDS_REFRESH_RETRIES) return;
       // Another update may have cached an older snapshot while this read was
       // pending. Read again instead of dropping the only notification of a move.
-      return updateCacheFromActual(windowId);
+      return updateCacheFromActual(windowId, attempt + 1);
     }
     cacheSeparateWindowBounds(win);
   } catch (e) {
@@ -892,15 +963,11 @@ async function applyCspRules({ csplist, orilist } = {}) {
 
     // 2. 构造并处理 CSP 移除过滤规则
     if (csplist !== undefined) {
-      let processedCspList = csplist;
-      if (typeof processedCspList === "string") {
-        processedCspList = processedCspList
-          .split(/\n|,/)
-          .map((url) => url.trim())
-          .filter(Boolean);
-      } else if (!Array.isArray(processedCspList)) {
-        processedCspList = [];
-      }
+      const processedCspList = Array.isArray(csplist)
+        ? csplist
+        : typeof csplist === "string"
+          ? splitEntryList(csplist)
+          : [];
 
       // 获取所有属于 CSP 段的旧规则 ID，准备予以清理
       const oldCspRuleIds = oldRules
@@ -930,15 +997,11 @@ async function applyCspRules({ csplist, orilist } = {}) {
 
     // 3. 构造并处理 Origin 请求头重写伪装规则
     if (orilist !== undefined) {
-      let processedOriList = orilist;
-      if (typeof processedOriList === "string") {
-        processedOriList = processedOriList
-          .split(/\n|,/)
-          .map((url) => url.trim())
-          .filter(Boolean);
-      } else if (!Array.isArray(processedOriList)) {
-        processedOriList = [];
-      }
+      const processedOriList = Array.isArray(orilist)
+        ? orilist
+        : typeof orilist === "string"
+          ? splitEntryList(orilist)
+          : [];
 
       // 获取所有属于 Origin 修改段的旧规则 ID，准备清理
       const oldOriRuleIds = oldRules
@@ -1011,14 +1074,16 @@ async function getUiLanguage() {
  * 监听扩展安装/升级事件 (onInstalled)。
  * 此时触发数据库默认初始化、右键菜单生成、CSP 网络过滤器注册、以及拉取网络订阅规则。
  */
-browser.runtime.onInstalled.addListener(async (details) => {
+browser.runtime.onInstalled.addListener(async () => {
   const uiLang = await getUiLanguage();
   await tryInitDefaultData(uiLang);
 
   const { contextMenuType, csplist, orilist } = await getSettingWithDefault();
 
-  addContextMenus(contextMenuType);
-  updateCspRules({ csplist, orilist });
+  await Promise.allSettled([
+    addContextMenus(contextMenuType),
+    updateCspRules({ csplist, orilist }),
+  ]);
 });
 
 /**
@@ -1031,14 +1096,12 @@ browser.runtime.onStartup.addListener(async () => {
 
   applyLogLevel(logLevel);
 
-  if (clearCache) {
-    tryClearCaches();
-  }
-
-  addContextMenus(contextMenuType);
-
-  updateCspRules({ csplist, orilist });
-  trySyncSettingAndRules();
+  await Promise.allSettled([
+    clearCache ? tryClearCaches() : Promise.resolve(),
+    addContextMenus(contextMenuType),
+    updateCspRules({ csplist, orilist }),
+    trySyncSettingAndRules(),
+  ]);
 });
 
 /**
@@ -1068,7 +1131,6 @@ const messageHandlers = {
     Number.isInteger(sender?.frameId) ? sender.frameId : undefined,
   [MSG_VALIDATE_DOCUMENT]: (args, sender) =>
     isCurrentPopupDocument(sender?.tab?.id, args),
-  [MSG_FETCH]: (args) => fetchHandle(args), // 跨域请求代理
   [MSG_GET_HTTPCACHE]: (args) => getHttpCache(args), // 读取翻译 HTTP 缓存
   [MSG_PUT_HTTPCACHE]: (args) => putHttpCache(args), // 存入翻译 HTTP 缓存
   [MSG_OPEN_OPTIONS]: (args) => openOptionsPage(args), // 打开设置选项页
@@ -1096,7 +1158,11 @@ const messageHandlers = {
       ? updateCacheFromActual(args.windowId)
       : undefined;
   },
-  [MSG_UPDATE_ICON]: (args, sender) => updateIcon(args, sender?.tab?.id), // 变更页面的插件高亮图标
+  [MSG_UPDATE_ICON]: (args, sender) => {
+    const tabId = validTabId(sender?.tab);
+    if (tabId === undefined) return;
+    return updateIcon(args, tabId);
+  }, // 变更页面的插件高亮图标
   // Content scripts publish the current page rule so an open toolbar popup can
   // listen. The popup receives the same runtime message; nothing else to do.
   [MSG_TRANS_CURRULE]: () => undefined,
@@ -1104,15 +1170,18 @@ const messageHandlers = {
 
 /**
  * 注册全局统一的 runtime.onMessage 消息通道监听器。
+ * 非 async 实现：未知 action 或非对象消息直接返回 undefined，避免吞掉其它监听器的应答。
  */
-browser.runtime.onMessage.addListener(async (message, sender) => {
+browser.runtime.onMessage.addListener((message, sender) => {
   if (!message || typeof message !== "object") {
-    throw new Error("Invalid message payload");
+    return undefined;
   }
   const { action, args } = message;
-  const handler = messageHandlers[action];
+  const handler = Object.prototype.hasOwnProperty.call(messageHandlers, action)
+    ? messageHandlers[action]
+    : null;
   if (!handler) {
-    throw new Error(`Message action is unavailable: ${action}`);
+    return undefined;
   }
 
   if (action !== MSG_SET_LOGLEVEL) {
@@ -1120,7 +1189,7 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
   }
 
   // 执行对应的处理器并回传结果给发送方 (Content Script / Popup)
-  return handler(args, sender);
+  return Promise.resolve().then(() => handler(args, sender));
 });
 
 /**
@@ -1160,14 +1229,6 @@ browser.commands?.onCommand?.addListener?.((command, tab) => {
   );
 });
 
-const validHttpStatus = (status) =>
-  typeof status === "number" &&
-  Number.isInteger(status) &&
-  status >= 100 &&
-  status <= 599
-    ? status
-    : undefined;
-
 /**
  * 专门处理 SSE/翻译大模型的流式数据请求通道。
  * 使用 for-await 逐帧读取流式 chunk，通过 port.postMessage 实时推送到前台，避免 onMessage 一次性通信无法传输流数据的限制。
@@ -1190,12 +1251,20 @@ async function handleStreamFetch(port, args) {
       return true;
     } catch {
       handleDisconnect();
+      try {
+        port.disconnect();
+      } catch {
+        /* 对端可能已经断开。 */
+      }
       return false;
     }
   };
   port.onDisconnect.addListener(handleDisconnect);
 
   try {
+    // 立即断开的端口不能触发外部 HTTP 副作用。
+    await Promise.resolve();
+    if (disconnected) return;
     for await (const chunk of fetchStreamNative(input, init, {
       httpTimeout: opts?.httpTimeout,
       signal: controller.signal,
@@ -1207,15 +1276,15 @@ async function handleStreamFetch(port, args) {
     // 只有 Port 仍连接时才发送完成信号，避免断开后继续 postMessage。
     safePostMessage({ type: "done" });
   } catch (error) {
-    // 过滤用户主动取消导致的 AbortError，保留真正的远端请求错误。
-    if (error?.name !== "AbortError") {
-      const status = validHttpStatus(error?.status);
+    // 只要端口尚未断开（包括后台超时导致的 AbortError），必须回报错误避免前台永久挂起。
+    if (!disconnected) {
+      const status = normalizeHttpStatus(error?.status);
       safePostMessage({
         type: "error",
         error: {
           message: error?.message || String(error),
           name: error?.name || "Error",
-          ...(status !== undefined ? { status } : {}),
+          ...(status ? { status } : {}),
         },
       });
     }
@@ -1243,7 +1312,7 @@ browser.runtime.onConnect.addListener((port) => {
       cleanup();
     };
     const onMessage = (message) => {
-      if (!started && message.action === "start") {
+      if (!started && message?.action === "start") {
         started = true;
         cleanup();
         handleStreamFetch(port, message.args);

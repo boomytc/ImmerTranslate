@@ -6,17 +6,16 @@ import { DEFAULT_USER_AGENT } from "../config";
  * @param {Array<string>} params.texts 待翻译的原文数组
  * @param {string} params.from 原语言
  * @param {string} params.to 目标翻译语言
- * @returns {{url: string, body: Object, headers: Object}} 百度翻译 API 接口所需请求的 url、参数及请求头
+ * @returns {{url: string, body: string, headers: Object}} 百度翻译 API 接口所需请求的 url、参数及请求头
  */
 export const genBaidu = ({ texts, from, to }) => {
-  const body = {
+  const body = new URLSearchParams({
     from,
     to,
-    // REVIEW: 百度此接口设计仅支持单文本翻译。此处将 texts 数组用空格连接（join(" ")）合并为单字符串发送，
-    // 翻译返回后也是单一译文，这会丢失原文多段落的物理映射结构，适合简单行内句级翻译，不适合复杂的段落级双语对照翻译。
+    // 百度此接口设计仅支持单文本翻译，使用表单编码与 content-type 保持一致。
     query: texts.join(" "),
     source: "txt",
-  };
+  }).toString();
 
   const url = "https://fanyi.baidu.com/transapi";
   const headers = {

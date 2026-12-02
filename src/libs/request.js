@@ -15,6 +15,23 @@ import { requestThroughPort } from "./requestPort";
 export const DEFAULT_HTTP_TIMEOUT_MS = DEFAULT_HTTP_TIMEOUT * 1000;
 
 /**
+ * 构造标准 AbortError，统一取消路径的异常名称与语义。
+ *
+ * @param {string} [message="The operation was aborted."] 错误信息。
+ * @returns {DOMException}
+ */
+export const createAbortError = (message = "The operation was aborted.") =>
+  new DOMException(message, "AbortError");
+
+/**
+ * 判断错误是否为 AbortError。
+ *
+ * @param {*} error 待检测对象。
+ * @returns {boolean}
+ */
+export const isAbortError = (error) => error?.name === "AbortError";
+
+/**
  * 读取当前请求应使用的 HTTP 超时时间。
  * 调用方传入的 httpTimeout 单位为秒，并优先于模块默认值。
  *
@@ -35,22 +52,31 @@ export const mergeAbortSignals = (signals = []) => {
   const activeSignals = signals.filter(Boolean);
   if (activeSignals.length === 0) return undefined;
   if (activeSignals.length === 1) return activeSignals[0];
+  for (const signal of activeSignals) {
+    if (signal.aborted) return signal;
+  }
   if (AbortSignal?.any) return AbortSignal.any(activeSignals);
 
   const controller = new AbortController();
+  const listeners = [];
+  const cleanup = () => {
+    for (const [signal, handler] of listeners) {
+      signal.removeEventListener("abort", handler);
+    }
+    listeners.length = 0;
+  };
   const abort = (signal) => {
     if (!controller.signal.aborted) {
+      cleanup();
       controller.abort(signal?.reason);
     }
   };
 
   for (const signal of activeSignals) {
-    if (signal.aborted) {
-      abort(signal);
-      break;
-    }
+    const handler = () => abort(signal);
+    listeners.push([signal, handler]);
     // 这里必须监听每一路取消信号，确保用户取消与超时取消都能穿透到同一个底层 fetch。
-    signal.addEventListener("abort", () => abort(signal), { once: true });
+    signal.addEventListener("abort", handler, { once: true });
   }
 
   return controller.signal;
@@ -130,9 +156,7 @@ export const fnPolyfill = ({ fn, msg = MSG_FETCH, ...args }) => {
   if (isExt && !isBg()) {
     const signal = mergeAbortSignals([args.opts?.signal, args.init?.signal]);
     if (signal?.aborted) {
-      return Promise.reject(
-        new DOMException("The operation was aborted.", "AbortError")
-      );
+      return Promise.reject(createAbortError());
     }
     const safeArgs = {
       ...args,
@@ -146,8 +170,7 @@ export const fnPolyfill = ({ fn, msg = MSG_FETCH, ...args }) => {
     if (signal) {
       let abortBySignal;
       const abortPromise = new Promise((_, reject) => {
-        abortBySignal = () =>
-          reject(new DOMException("The operation was aborted.", "AbortError"));
+        abortBySignal = () => reject(createAbortError());
         // Non-HTTP functions (such as built-in AI) retain one-shot messaging.
         // Their callers can stop waiting without retaining the listener.
         signal.addEventListener("abort", abortBySignal, { once: true });

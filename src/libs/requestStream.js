@@ -10,12 +10,13 @@ import { isBg } from "./browser";
 import { PORT_STREAM_FETCH } from "../config";
 import { createSSEParser, createAsyncQueue } from "./stream";
 import {
+  createAbortError,
   createTimeoutSignal,
   DEFAULT_HTTP_TIMEOUT_MS,
   mergeAbortSignals,
   resolveHttpTimeout,
 } from "./request";
-import { createHttpError } from "./response";
+import { createHttpError, normalizeHttpStatus } from "./response";
 
 /**
  * 浏览器原生 fetch 的 SSE 流式请求。
@@ -60,23 +61,35 @@ export async function* fetchStreamNative(input, init = {}, opts = {}) {
   };
   signal?.addEventListener?.("abort", cancelOnAbort, { once: true });
 
+  const throwIfAborted = () => {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : createAbortError();
+    }
+  };
+
   try {
     while (true) {
       const { done, value } = await reader.read();
+      throwIfAborted();
       if (done) break;
 
       for (const data of parseSSE(decoder.decode(value, { stream: true }))) {
+        throwIfAborted();
         yield data;
       }
     }
 
+    throwIfAborted();
     const trailing = decoder.decode();
     if (trailing) {
       for (const data of parseSSE(trailing)) {
+        throwIfAborted();
         yield data;
       }
     }
+    throwIfAborted();
     for (const data of parseSSE.flush()) {
+      throwIfAborted();
       yield data;
     }
   } finally {
@@ -92,8 +105,8 @@ const deserializePortError = (rawError) => {
     if (rawError.name) {
       err.name = rawError.name;
     }
-    const status = Number(rawError.status);
-    if (Number.isInteger(status) && status >= 100 && status <= 599) {
+    const status = normalizeHttpStatus(rawError.status);
+    if (status) {
       err.status = status;
     }
     return err;
@@ -106,8 +119,8 @@ const deserializePortError = (rawError) => {
   const err = new Error(message);
   try {
     const parsed = JSON.parse(message);
-    const status = Number(parsed?.status);
-    if (Number.isInteger(status) && status >= 100 && status <= 599) {
+    const status = normalizeHttpStatus(parsed?.status);
+    if (status) {
       err.status = status;
     }
   } catch {
@@ -129,7 +142,7 @@ async function* fetchStreamViaPort(input, init, opts) {
   const { signal: initSignal, ...serializableInit } = init || {};
   const signal = mergeAbortSignals([initSignal, optSignal]);
   if (signal?.aborted) {
-    throw new DOMException("The operation was aborted.", "AbortError");
+    throw createAbortError();
   }
 
   const asyncQueue = createAsyncQueue();
@@ -192,13 +205,13 @@ async function* fetchStreamViaPort(input, init, opts) {
     const lastError = browser.runtime.lastError;
     settleError(
       signal?.aborted
-        ? new DOMException("The operation was aborted.", "AbortError")
+        ? createAbortError()
         : new Error(lastError?.message || "Port disconnected")
     );
   };
 
   const abortBySignal = () => {
-    settleError(new DOMException("The operation was aborted.", "AbortError"));
+    settleError(createAbortError());
     disconnectPort();
   };
 
@@ -226,7 +239,7 @@ async function* fetchStreamViaPort(input, init, opts) {
   }
 
   try {
-    yield* asyncQueue.iterate();
+    yield* asyncQueue.iterate(signal);
   } finally {
     settled = true;
     cleanup();

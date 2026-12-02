@@ -1,17 +1,10 @@
 import { DEFAULT_FETCH_INTERVAL, DEFAULT_FETCH_LIMIT } from "../config";
 import { kissLog } from "./log";
-
-const isAbortError = (error) => error?.name === "AbortError";
-
-const httpStatus = (error) => {
-  const status = Number(error?.status);
-  return Number.isInteger(status) && status >= 100 && status <= 599
-    ? status
-    : 0;
-};
+import { normalizeHttpStatus } from "./response";
+import { createAbortError, isAbortError } from "./request";
 
 const NETWORK_ERROR_PATTERN =
-  /failed to fetch|networkerror|network error|load failed|fetch failed|net::err_|econnreset|etimedout|timeout/i;
+  /failed to fetch|networkerror|network error|load failed|fetch failed|net::err_|econnreset|etimedout|timed out|timeout/i;
 
 const isNetworkError = (error) => {
   const name = error?.name || "";
@@ -23,13 +16,15 @@ const isNetworkError = (error) => {
 
 // 有 HTTP 状态时只重试 429 和 5xx。没有状态时只重试网络错误，4xx 不再重试。
 const isRetryableError = (error) => {
-  const status = httpStatus(error);
+  const status = normalizeHttpStatus(error?.status);
   if (status) return status === 429 || status >= 500;
   return isNetworkError(error);
 };
 
-const cancellationError = (message = "The operation was aborted.") =>
-  new DOMException(message, "AbortError");
+const normalizePoolLimit = (limit) => {
+  const num = Number(limit);
+  return Number.isFinite(num) && num >= 1 ? Math.floor(num) : 1;
+};
 
 /**
  * 任务池（TaskPool）
@@ -46,6 +41,7 @@ class TaskPool {
   #currentConcurrent = 0; // 当前正在执行的任务数
   #lastExecutionTime = 0; // 上一个任务的启动时间戳，用于计算延迟
   #schedulerTimer = null; // 用于调度下一个任务的延迟定时器
+  #microtaskScheduled = false; // 0 延迟微任务调度标志
   #retryTimers = new Set(); // 已失败、正在等待重试间隔的定时器
   #pendingRetries = new Set(); // 已离开队列、尚未重新入队的重试任务
   #inflight = new Set(); // 已开始执行、尚未结束的任务
@@ -62,8 +58,11 @@ class TaskPool {
     limit = DEFAULT_FETCH_LIMIT,
     retryInterval = 1000
   ) {
-    this.#interval = interval;
-    this.#limit = limit;
+    this.#interval =
+      Number.isFinite(interval) && interval >= 0
+        ? interval
+        : DEFAULT_FETCH_INTERVAL;
+    this.#limit = normalizePoolLimit(limit);
     this.#retryInterval = retryInterval;
   }
 
@@ -88,7 +87,7 @@ class TaskPool {
     task.resolve(value);
   }
 
-  #cancelTask(task, error = cancellationError()) {
+  #cancelTask(task, error = createAbortError()) {
     if (task.settled) return;
 
     const queueIndex = this.#pool.indexOf(task);
@@ -119,13 +118,27 @@ class TaskPool {
     );
   }
 
+  #dispatchNext() {
+    if (this.#currentConcurrent < this.#limit && this.#pool.length > 0) {
+      const task = this.#pool.shift();
+      if (task) {
+        this.#lastExecutionTime = Date.now();
+        this.#execute(task);
+      }
+    }
+
+    if (this.#pool.length > 0) {
+      this.#scheduleNext();
+    }
+  }
+
   /**
    * 调度器
    * 负责从队列中取出任务，并在满足并发限制和时间间隔约束时执行它。
    */
   #scheduleNext() {
-    // 如果已经有调度定时器正在等待，则不再重复调度
-    if (this.#schedulerTimer) {
+    // 如果已经有调度定时器或微任务正在等待，则不再重复调度
+    if (this.#schedulerTimer || this.#microtaskScheduled) {
       return;
     }
 
@@ -139,21 +152,20 @@ class TaskPool {
     // 计算距离上一次任务启动是否已满足最小间隔，如果不满足则计算所需延迟
     const delay = Math.max(0, this.#interval - timeSinceLast);
 
+    if (delay === 0) {
+      const scheduledGen = this.#generation;
+      this.#microtaskScheduled = true;
+      queueMicrotask(() => {
+        if (scheduledGen !== this.#generation) return;
+        this.#microtaskScheduled = false;
+        this.#dispatchNext();
+      });
+      return;
+    }
+
     this.#schedulerTimer = setTimeout(() => {
       this.#schedulerTimer = null;
-      // 在定时器触发后，重新检查并发限制和队列状态
-      if (this.#currentConcurrent < this.#limit && this.#pool.length > 0) {
-        const task = this.#pool.shift();
-        if (task) {
-          this.#lastExecutionTime = Date.now();
-          this.#execute(task);
-        }
-      }
-
-      // 如果队列中还有任务，继续调度下一个
-      if (this.#pool.length > 0) {
-        this.#scheduleNext();
-      }
+      this.#dispatchNext();
     }, delay);
   }
 
@@ -163,7 +175,7 @@ class TaskPool {
       task.generation !== this.#generation ||
       task.externalSignal?.aborted
     ) {
-      this.#rejectTask(task, cancellationError());
+      this.#rejectTask(task, createAbortError());
       return;
     }
 
@@ -208,7 +220,7 @@ class TaskPool {
     ) {
       this.#rejectTask(
         task,
-        cancellationError(
+        createAbortError(
           task.externalSignal?.aborted
             ? "The operation was aborted."
             : "The task pool was cleared."
@@ -226,7 +238,7 @@ class TaskPool {
     try {
       const result = await task.fn(task.args, controller.signal);
       if (this.#isCancelled(task, controller.signal)) {
-        this.#rejectTask(task, cancellationError("The task pool was cleared."));
+        this.#rejectTask(task, createAbortError("The task pool was cleared."));
         return;
       }
       this.#resolveTask(task, result);
@@ -237,7 +249,7 @@ class TaskPool {
           task,
           isAbortError(err)
             ? err
-            : cancellationError("The task pool was cleared.")
+            : createAbortError("The task pool was cleared.")
         );
         return;
       }
@@ -268,7 +280,7 @@ class TaskPool {
    */
   push(fn, args, { signal } = {}) {
     if (signal?.aborted) {
-      return Promise.reject(cancellationError());
+      return Promise.reject(createAbortError());
     }
 
     return new Promise((resolve, reject) => {
@@ -287,11 +299,10 @@ class TaskPool {
       };
 
       if (signal) {
-        task.onExternalAbort = () =>
-          this.#cancelTask(task, cancellationError());
+        task.onExternalAbort = () => this.#cancelTask(task, createAbortError());
         signal.addEventListener("abort", task.onExternalAbort, { once: true });
         if (signal.aborted) {
-          this.#cancelTask(task, cancellationError());
+          this.#cancelTask(task, createAbortError());
           return;
         }
       }
@@ -307,11 +318,18 @@ class TaskPool {
    * @param {number} limit - 新的最大并发数
    */
   update(interval, limit) {
+    let shrunkInterval = false;
     if (Number.isFinite(interval) && interval >= 0) {
+      if (interval < this.#interval) shrunkInterval = true;
       this.#interval = interval;
     }
     if (Number.isFinite(limit) && limit >= 1) {
-      this.#limit = limit;
+      this.#limit = normalizePoolLimit(limit);
+    }
+
+    if (shrunkInterval && this.#schedulerTimer) {
+      clearTimeout(this.#schedulerTimer);
+      this.#schedulerTimer = null;
     }
 
     this.#scheduleNext();
@@ -324,7 +342,7 @@ class TaskPool {
    */
   clear() {
     this.#generation += 1;
-    const error = cancellationError("The task pool was cleared.");
+    const error = createAbortError("The task pool was cleared.");
 
     for (const task of this.#pool) {
       this.#rejectTask(task, error);
@@ -335,6 +353,7 @@ class TaskPool {
       clearTimeout(this.#schedulerTimer);
       this.#schedulerTimer = null;
     }
+    this.#microtaskScheduled = false;
 
     for (const timer of this.#retryTimers) {
       clearTimeout(timer);
@@ -354,29 +373,33 @@ class TaskPool {
 }
 
 /**
- * 全局共享的请求池实例
+ * 按提供方隔离的请求池表，避免慢速免费接口（如 DeepLFree）拖慢其他接口。
  */
-let fetchPool;
+const fetchPools = new Map();
 
 /**
- * 获取请求池实例（单例模式）
+ * 获取请求池实例（按 poolKey 隔离）
  * @param {number} [interval] - 任务最小启动间隔
  * @param {number} [limit] - 最大并发数
+ * @param {string} [poolKey="default"] - 池隔离键（如 apiSlug）
  * @returns {TaskPool}
  */
-export const getFetchPool = (interval, limit) => {
+export const getFetchPool = (interval, limit, poolKey = "default") => {
+  const key = String(poolKey || "default");
   const hasInterval = Number.isFinite(interval) && interval >= 0;
   const hasLimit = Number.isFinite(limit) && limit >= 1;
-  if (!fetchPool) {
-    fetchPool = new TaskPool(
+  let pool = fetchPools.get(key);
+  if (!pool) {
+    pool = new TaskPool(
       hasInterval ? interval : DEFAULT_FETCH_INTERVAL,
       hasLimit ? limit : DEFAULT_FETCH_LIMIT
     );
+    fetchPools.set(key, pool);
   } else if (hasInterval || hasLimit) {
-    fetchPool.update(
+    pool.update(
       hasInterval ? interval : undefined,
       hasLimit ? limit : undefined
     );
   }
-  return fetchPool;
+  return pool;
 };

@@ -7,6 +7,17 @@
 import { blobToBase64 } from "./utils";
 
 /**
+ * 规范化 HTTP 状态码为 100..599 整数，非法值返回 0。
+ *
+ * @param {*} status 原始状态码。
+ * @returns {number} 合法 HTTP 状态码或 0。
+ */
+export const normalizeHttpStatus = (status) => {
+  const num = Number(status);
+  return Number.isInteger(num) && num >= 100 && num <= 599 ? num : 0;
+};
+
+/**
  * 把非 2xx 响应变成带 HTTP status 的 Error。
  * 消息仍是 JSON，方便现有日志和文案从 message 里取状态与错误体。
  *
@@ -53,7 +64,7 @@ export const parseResponse = async (res, expect = null) => {
     throw await createHttpError(res);
   }
 
-  const contentType = res.headers.get("Content-Type") || "";
+  const contentType = (res.headers.get("Content-Type") || "").toLowerCase();
   if (expect === "blob") return res.blob();
   if (expect === "text") return res.text();
   if (expect === "json") return res.json();

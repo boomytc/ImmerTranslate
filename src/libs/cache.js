@@ -22,9 +22,12 @@ const MAX_HTTP_CACHE_ENTRIES = 2000;
 const EVICT_CHECK_WRITE_INTERVAL = 50;
 const EVICT_CHECK_TIME_INTERVAL_MS = 60 * 1000;
 
+const EVICT_DELETE_CHUNK_SIZE = 32;
+
 let cacheWritesSinceEvict = 0;
 let lastEvictCheckAt = 0;
 let pendingEvictPromise = null;
+let cacheClearGeneration = 0;
 
 const stripInitSignal = (init) => {
   if (!init || typeof init !== "object") return init;
@@ -43,18 +46,26 @@ const isCacheResponseExpired = (response) => {
   const maxAgeSec = maxAgeMatch
     ? Number(maxAgeMatch[1])
     : DEFAULT_CACHE_TIMEOUT;
-  if (!Number.isFinite(maxAgeSec) || maxAgeSec <= 0) {
+  if (!Number.isFinite(maxAgeSec)) {
     return false;
+  }
+  if (maxAgeSec <= 0) {
+    return true;
   }
   return Date.now() - cachedAt > maxAgeSec * 1000;
 };
 
-const evictOverflowCacheEntries = async (cache) => {
+const evictOverflowCacheEntries = async (cache, generation) => {
   const keys = await cache.keys();
   const overflow = keys.length - MAX_HTTP_CACHE_ENTRIES;
   if (overflow <= 0) return;
-  for (let i = 0; i < overflow; i++) {
-    await cache.delete(keys[i]);
+  for (let i = 0; i < overflow; i += EVICT_DELETE_CHUNK_SIZE) {
+    if (generation !== cacheClearGeneration) return;
+    const chunk = keys.slice(
+      i,
+      Math.min(overflow, i + EVICT_DELETE_CHUNK_SIZE)
+    );
+    await Promise.all(chunk.map((key) => cache.delete(key)));
   }
 };
 
@@ -71,15 +82,17 @@ const maybeEvictOverflowCacheEntries = async (cache) => {
     return;
   }
 
+  const generation = cacheClearGeneration;
   pendingEvictPromise = (async () => {
     try {
       while (
-        cacheWritesSinceEvict >= EVICT_CHECK_WRITE_INTERVAL ||
-        Date.now() - lastEvictCheckAt >= EVICT_CHECK_TIME_INTERVAL_MS
+        generation === cacheClearGeneration &&
+        (cacheWritesSinceEvict >= EVICT_CHECK_WRITE_INTERVAL ||
+          Date.now() - lastEvictCheckAt >= EVICT_CHECK_TIME_INTERVAL_MS)
       ) {
         cacheWritesSinceEvict = 0;
         lastEvictCheckAt = Date.now();
-        await evictOverflowCacheEntries(cache);
+        await evictOverflowCacheEntries(cache, generation);
       }
     } catch (err) {
       kissLog("evict cache", err);
@@ -101,6 +114,10 @@ export const tryClearCaches = async () => {
     if (isExt && !isBg()) {
       return (await sendBgMsg(MSG_CLEAR_CACHES)) === true;
     }
+    cacheClearGeneration += 1;
+    if (pendingEvictPromise) {
+      await pendingEvictPromise.catch(() => {});
+    }
     await caches.delete(CACHE_NAME);
     cacheWritesSinceEvict = 0;
     lastEvictCheckAt = Date.now();
@@ -113,16 +130,8 @@ export const tryClearCaches = async () => {
 
 /**
  * 构造缓存所用的 Request 对象。
- * 由于浏览器原生 CacheStorage (caches) 仅支持拦截/匹配 GET 类型的网络请求，而网页翻译接口大多使用 POST 方法。
- * 本函数通过将 POST 请求的 Body (包含待翻译原文的 JSON 字符串) 拼接在 URL 路径末尾，
- * 并将方法重置为 GET，从而巧妙实现了对 POST 翻译请求的本地缓存与命中。
- *
- * REVIEW:
- * 该转换方案在处理段落切分翻译（通常文本较短，限制在数千字符内）时工作极其良好，是一个非常有想象力的方案。
- * 但需注意：当单次发送的原文极长时，拼接了 Body 后的 URL 长度可能会超出浏览器或 Web 服务器对 URL 长度的限制（如 IE/Chrome 的 2083 字符上限），
- * 导致 Request 对象初始化抛错或匹配失效。
- * 后期若要支持不限制长度的自定义接口，建议将 Body 字符串进行 MD5 或 SHA-256 散列哈希处理，把哈希值拼在 URL 后面作为缓存 Key，
- * 这既能缩短 URL 规避限制，又能保障缓存安全性。
+ * CacheStorage 仅支持 GET 请求，因此对非 GET 请求计算 method+body 摘要写入
+ * `__cache_body` 查询参数并转为 GET，避免直接拼入长 Body 导致 URL 过长或泄漏原文。
  * @param {string} input
  * @param {Object} init
  * @returns {Promise<Request>} 虚拟转换后的 GET 缓存 Request 对象

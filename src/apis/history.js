@@ -3,6 +3,42 @@ import { DEFAULT_CONTEXT_SIZE } from "../config";
 // 全局缓存各 AI 翻译平台实例的对话上下文历史
 const historyMap = new Map();
 
+const isReplyRole = (role) => role === "assistant" || role === "model";
+
+const normalizeMaxSize = (maxSize) => {
+  if (
+    maxSize === null ||
+    maxSize === undefined ||
+    (typeof maxSize === "string" && maxSize.trim() === "")
+  ) {
+    return DEFAULT_CONTEXT_SIZE;
+  }
+  const num = Number(maxSize);
+  return Number.isFinite(num) && num >= 0
+    ? Math.floor(num)
+    : DEFAULT_CONTEXT_SIZE;
+};
+
+const normalizeReplyMsg = (replyMsg) => {
+  if (!replyMsg || !isReplyRole(replyMsg.role)) return null;
+  if (replyMsg.role === "model" && Array.isArray(replyMsg.parts)) {
+    const contentParts = replyMsg.parts.filter(
+      (part) =>
+        part &&
+        !part.thought &&
+        typeof part.text === "string" &&
+        part.text.length > 0
+    );
+    return contentParts.length > 0
+      ? { role: "model", parts: contentParts }
+      : null;
+  }
+  if (typeof replyMsg.content === "string" && replyMsg.content.length > 0) {
+    return { role: replyMsg.role, content: replyMsg.content };
+  }
+  return null;
+};
+
 /**
  * 闭包封装的单通道消息历史记录环形队列。
  * 用于大模型翻译时提供历史对话上下文，以便 AI 能够根据前后文进行更自然的语境翻译。
@@ -10,13 +46,47 @@ const historyMap = new Map();
  */
 const MsgHistory = (maxSize = DEFAULT_CONTEXT_SIZE) => {
   const messages = [];
+  let limit = normalizeMaxSize(maxSize);
+
+  const trimToLimit = () => {
+    const isClean = messages.every((m, i) =>
+      i % 2 === 0 ? m?.role === "user" : isReplyRole(m?.role)
+    );
+    if (isClean) {
+      const k = Math.floor(limit / 2);
+      if (k < 1) {
+        messages.length = 0;
+        return;
+      }
+      if (messages.length % 2 === 1) {
+        messages.pop();
+      }
+      while (messages.length > 2 * k) {
+        messages.splice(0, 2);
+      }
+    } else {
+      const extra = messages.length - limit;
+      if (extra > 0) {
+        messages.splice(0, extra);
+      }
+    }
+  };
+
+  /**
+   * 动态更新最大条数并在容量收紧时立即裁剪。
+   */
+  const setMaxSize = (nextMaxSize) => {
+    if (nextMaxSize === undefined) return;
+    limit = normalizeMaxSize(nextMaxSize);
+    trimToLimit();
+  };
 
   /**
    * 追加新的对话消息，并自动维护队列长度不超过 maxSize
    */
   const add = (...msgs) => {
     messages.push(...msgs.filter(Boolean));
-    const extra = messages.length - maxSize;
+    const extra = messages.length - limit;
     if (extra > 0) {
       // 头部截断移除多余的老数据
       messages.splice(0, extra);
@@ -24,35 +94,26 @@ const MsgHistory = (maxSize = DEFAULT_CONTEXT_SIZE) => {
   };
 
   /**
-   * 成对写入一轮 user/assistant 对话，并按完整轮次维护队列长度。
-   * 守卫不满足（缺 userMsg、非 assistant 角色、正文为空或非字符串）时整对不写，
-   * 绝不留下孤立 user。仅持久化 {role, content} 两字段，响应其余字段不进入历史。
+   * 成对写入一轮 user/(assistant|model) 对话，并按完整轮次维护队列长度。
+   * 守卫不满足（非 user、非 assistant/model、正文为空）时整对不写，绝不留下孤立消息。
    * 污染历史（role 交替破坏或混入非标准条目）走逐条截断回退通道，不改写既有条目。
    */
   const addPair = (userMsg, assistantMsg) => {
-    if (
-      !userMsg ||
-      assistantMsg?.role !== "assistant" ||
-      typeof assistantMsg?.content !== "string" ||
-      assistantMsg.content.length === 0
-    ) {
-      return;
-    }
-    const finalAssistantMsg = {
-      role: assistantMsg.role,
-      content: assistantMsg.content,
-    };
-    // 先于容量取整执行：存量头部孤立 assistant（旧逐条截断遗留）总能被清理
-    while (messages[0]?.role === "assistant") {
+    if (userMsg?.role !== "user") return;
+    const finalAssistantMsg = normalizeReplyMsg(assistantMsg);
+    if (!finalAssistantMsg) return;
+
+    // 先于容量取整执行：存量头部孤立回复（旧逐条截断遗留）总能被清理
+    while (isReplyRole(messages[0]?.role)) {
       messages.shift();
     }
-    const k = Math.floor(maxSize / 2);
+    const k = Math.floor(limit / 2);
     if (k < 1) {
       return;
     }
-    // 干净谓词仅按 role 交替判定，content 形态不参与路由
-    const isCleanHistory = messages.every(
-      (m, i) => m?.role === (i % 2 === 0 ? "user" : "assistant")
+    // 干净谓词仅按 role 交替判定，content/parts 形态不参与路由
+    const isCleanHistory = messages.every((m, i) =>
+      i % 2 === 0 ? m?.role === "user" : isReplyRole(m?.role)
     );
     if (isCleanHistory) {
       if (messages.length % 2 === 1) {
@@ -61,13 +122,13 @@ const MsgHistory = (maxSize = DEFAULT_CONTEXT_SIZE) => {
       }
       messages.push(userMsg, finalAssistantMsg);
       while (messages.length > 2 * k) {
-        // 从最旧完整轮次成对删除，避免奇数容量产生孤立 assistant
+        // 从最旧完整轮次成对删除，避免奇数容量产生孤立 assistant/model
         messages.splice(0, 2);
       }
     } else {
       // 污染回退：追加不静默失败，按 add 同款逐条截断保持容量有界
       messages.push(userMsg, finalAssistantMsg);
-      const extra = messages.length - maxSize;
+      const extra = messages.length - limit;
       if (extra > 0) {
         messages.splice(0, extra);
       }
@@ -93,6 +154,7 @@ const MsgHistory = (maxSize = DEFAULT_CONTEXT_SIZE) => {
     addPair,
     getAll,
     clear,
+    setMaxSize,
   };
 };
 
@@ -104,7 +166,9 @@ const MsgHistory = (maxSize = DEFAULT_CONTEXT_SIZE) => {
  */
 export const getMsgHistory = (apiSlug, maxSize) => {
   if (historyMap.has(apiSlug)) {
-    return historyMap.get(apiSlug);
+    const existing = historyMap.get(apiSlug);
+    existing.setMaxSize(maxSize);
+    return existing;
   }
 
   const msgHistory = MsgHistory(maxSize);
