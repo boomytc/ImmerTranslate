@@ -8,12 +8,15 @@
  * @param {string} cssString CSS source.
  * @returns {string[]} Declarations with their original whitespace and comments.
  */
+const HEX_ESCAPE_STICKY = /[\da-f]{1,6}(?:\r\n|[ \t\n\r\f])?/iy;
+const URL_QUOTED_STICKY = /(?:[ \t\n\r\f]|\/\*[\s\S]*?\*\/)*["']/y;
+
 export const splitCssDeclarations = (cssString) => {
   if (!cssString) return [];
 
   const parts = [];
   let buffer = "";
-  let depth = 0;
+  const brackets = [];
   let quote = null;
   let inComment = false;
   let inUnquotedUrl = false;
@@ -28,7 +31,7 @@ export const splitCssDeclarations = (cssString) => {
         buffer += cssString[++i];
       } else if (char === ")") {
         inUnquotedUrl = false;
-        depth = Math.max(0, depth - 1);
+        if (brackets[brackets.length - 1] === "(") brackets.pop();
       }
       continue;
     }
@@ -43,8 +46,18 @@ export const splitCssDeclarations = (cssString) => {
     if (quote) {
       buffer += char;
       if (char === "\\" && i + 1 < cssString.length) {
-        buffer += cssString[++i];
-      } else if (char === quote) {
+        if (cssString[i + 1] === "\r" && cssString[i + 2] === "\n") {
+          buffer += "\r\n";
+          i += 2;
+        } else {
+          buffer += cssString[++i];
+        }
+      } else if (
+        char === quote ||
+        char === "\n" ||
+        char === "\r" ||
+        char === "\f"
+      ) {
         quote = null;
       }
       continue;
@@ -56,9 +69,8 @@ export const splitCssDeclarations = (cssString) => {
       continue;
     }
     if (char === "\\" && i + 1 < cssString.length) {
-      const escape = cssString
-        .slice(i + 1)
-        .match(/^[\da-f]{1,6}(?:\r\n|[ \t\n\r\f])?/i);
+      HEX_ESCAPE_STICKY.lastIndex = i + 1;
+      const escape = HEX_ESCAPE_STICKY.exec(cssString);
       if (escape) {
         const codePoint = parseInt(escape[0], 16);
         name +=
@@ -89,16 +101,23 @@ export const splitCssDeclarations = (cssString) => {
       continue;
     }
     if (char === "(") {
-      depth++;
+      brackets.push("(");
       if (name.toLowerCase() === "url") {
-        inUnquotedUrl = !/^[ \t\n\r\f]*["']/.test(cssString.slice(i + 1));
+        URL_QUOTED_STICKY.lastIndex = i + 1;
+        inUnquotedUrl = !URL_QUOTED_STICKY.test(cssString);
       }
-    } else if (char === ")") {
-      depth = Math.max(0, depth - 1);
+    } else if (char === "[" || char === "{") {
+      brackets.push(char);
+    } else if (
+      (char === ")" && brackets[brackets.length - 1] === "(") ||
+      (char === "]" && brackets[brackets.length - 1] === "[") ||
+      (char === "}" && brackets[brackets.length - 1] === "{")
+    ) {
+      brackets.pop();
     }
     name = /[-\w\u0080-\uffff#@]/.test(char) ? name + char : "";
 
-    if (char === ";" && depth === 0) {
+    if (char === ";" && brackets.length === 0) {
       parts.push(buffer);
       buffer = "";
       continue;
@@ -129,8 +148,14 @@ export const parseCssDeclaration = (declaration) => {
     if (inComment) {
       if (char === "*" && declaration[i + 1] === "/") {
         inComment = false;
+        property += " ";
         i += 1;
       }
+      continue;
+    }
+
+    if (char === "\\" && i + 1 < declaration.length) {
+      property += char + declaration[++i];
       continue;
     }
 

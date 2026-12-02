@@ -3,8 +3,6 @@ import {
   splitCssDeclarations,
 } from "../../libs/cssDeclarations";
 
-export { splitCssDeclarations };
-
 /**
  * 将 CSS 字符串解析成键值对 JavaScript 对象
  */
@@ -39,15 +37,34 @@ export const objectToCss = (obj) => {
  * 提取并解析 rgba() 或 rgb() 颜色字符串的 R、G、B、A 属性
  */
 export const parseRgba = (rgbaString) => {
-  const match = rgbaString?.match(
-    /rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/
+  const commaMatch = rgbaString?.match(
+    /rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/i
   );
-  if (match) {
+  if (commaMatch) {
+    const a = commaMatch[4] !== undefined ? parseFloat(commaMatch[4]) : 1;
     return {
-      r: parseInt(match[1], 10),
-      g: parseInt(match[2], 10),
-      b: parseInt(match[3], 10),
-      a: match[4] !== undefined ? parseFloat(match[4]) : 1,
+      r: parseInt(commaMatch[1], 10),
+      g: parseInt(commaMatch[2], 10),
+      b: parseInt(commaMatch[3], 10),
+      a: Number.isFinite(a) ? a : 1,
+    };
+  }
+  const spaceMatch = rgbaString?.match(
+    /rgba?\s*\(\s*(\d+)\s+(\d+)\s+(\d+)\s*(?:\/\s*([\d.]+%?))?\s*\)/i
+  );
+  if (spaceMatch) {
+    const rawAlpha = spaceMatch[4];
+    const a =
+      rawAlpha === undefined
+        ? 1
+        : rawAlpha.endsWith("%")
+          ? parseFloat(rawAlpha) / 100
+          : parseFloat(rawAlpha);
+    return {
+      r: parseInt(spaceMatch[1], 10),
+      g: parseInt(spaceMatch[2], 10),
+      b: parseInt(spaceMatch[3], 10),
+      a: Number.isFinite(a) ? a : 1,
     };
   }
   return null;
@@ -103,9 +120,11 @@ export const parseFontSize = (fontSizeStr) => {
     };
   }
 
-  const trimmed = fontSizeStr.trim();
+  const trimmed = String(fontSizeStr)
+    .replace(/\s*!\s*important\s*$/i, "")
+    .trim();
   const clampMatch = trimmed.match(
-    /^clamp\s*\(\s*([\d.]+)([a-z%]+)\s*,\s*([\d.]+)([a-z%]+)\s*,\s*([\d.]+)([a-z%]+)\s*\)$/i
+    /^clamp\s*\(\s*(\d+(?:\.\d+)?|\.\d+)([a-z%]+)\s*,\s*(\d+(?:\.\d+)?|\.\d+)([a-z%]+)\s*,\s*(\d+(?:\.\d+)?|\.\d+)([a-z%]+)\s*\)$/i
   );
   if (clampMatch) {
     const preferred = parseFloat(clampMatch[3]);
@@ -125,7 +144,7 @@ export const parseFontSize = (fontSizeStr) => {
     };
   }
 
-  const simpleMatch = trimmed.match(/^([\d.]+)([a-z%]+)$/i);
+  const simpleMatch = trimmed.match(/^(\d+(?:\.\d+)?|\.\d+)([a-z%]+)$/i);
   if (simpleMatch) {
     const value = parseFloat(simpleMatch[1]);
     const unit = simpleMatch[2].toLowerCase();
@@ -234,13 +253,13 @@ export const parsePadding = (paddingStr) => {
   if (!paddingStr) return buildPaddingRange(0.5, 1, "em");
 
   const normalized = String(paddingStr)
-    .replace(/\s*!important\s*$/i, "")
+    .replace(/\s*!\s*important\s*$/i, "")
     .trim();
   if (!normalized) return buildPaddingRange(0.5, 1, "em");
 
   const parts = normalized.split(/\s+/);
   const parseToken = (token) => {
-    const match = token.match(/^([\d.]+)([a-z%]*)$/i);
+    const match = token.match(/^(\d+(?:\.\d+)?|\.\d+)([a-z%]*)$/i);
     if (!match) return null;
     const value = parseFloat(match[1]);
     if (!Number.isFinite(value)) return null;
@@ -254,10 +273,10 @@ export const parsePadding = (paddingStr) => {
     if (parsed) {
       return buildPaddingRange(parsed.value, parsed.value, parsed.unit || "em");
     }
-  } else if (parts.length >= 2) {
+  } else if (parts.length === 2) {
     const v = parseToken(parts[0]);
     const h = parseToken(parts[1]);
-    if (v && h) {
+    if (v && h && (!v.unit || !h.unit || v.unit === h.unit)) {
       return buildPaddingRange(v.value, h.value, v.unit || h.unit || "em");
     }
   }
@@ -284,7 +303,7 @@ export const colorToHex = (colorStr) => {
     transparent: "#ffffff",
   };
   const lower = String(colorStr)
-    .replace(/\s*!important\s*$/i, "")
+    .replace(/\s*!\s*important\s*$/i, "")
     .toLowerCase()
     .trim();
   if (namedColors[lower]) return namedColors[lower];

@@ -17,7 +17,6 @@ const messages = {
     "Click a page element to lock it; right-click cancels picking",
   ],
   exit: ["退出编辑", "Exit editor"],
-  dock: ["切换停靠方向", "Switch dock side"],
   purpose: ["规则用途", "Rule purpose"],
   currentGroup: ["当前规则组", "Current rule group"],
   pagePreview: ["页面预览", "Page preview"],
@@ -25,17 +24,8 @@ const messages = {
   personal: ["个人规则", "Personal rule"],
   builtin: ["内置网站规则", "Built-in site rule"],
   global: ["全局规则", "Global rule"],
-  none: ["未匹配", "None matched"],
-  sourceHelp: [
-    "修改先保留为草稿；点击保存规则后写入个人规则，并保留其他配置。",
-    "Changes stay in a draft until you save the personal rule. Other settings are retained.",
-  ],
   empty: ["此组没有定位条目", "No selectors in this group"],
   candidates: ["比较定位方式", "Compare selectors"],
-  candidateHelp: [
-    "选择候选只预览；确认添加后加入草稿，点击保存规则后生效。",
-    "Candidates only preview. Confirm to add to the draft, then save the rule to apply it.",
-  ],
   navigateHelp: [
     "← / → 按页面顺序切换匹配；红色高亮为当前项",
     "← / → Browse matches in page order; red highlights the current match",
@@ -55,7 +45,6 @@ const messages = {
   add: ["确认添加定位", "Add selector to draft"],
   update: ["确认定位修改", "Update selector in draft"],
   delete: ["删除定位条目", "Remove selector"],
-  cancelEdit: ["取消替换", "Cancel replacement"],
   inherit: ["恢复此组继承", "Restore group inheritance"],
   clear: ["清空此组", "Clear group"],
   inheritHelp: [
@@ -65,26 +54,8 @@ const messages = {
   undo: ["撤销", "Undo"],
   redo: ["重做", "Redo"],
   whole: ["预计翻译范围", "Estimated translation scope"],
-  entry: ["当前条目匹配", "Current selector matches"],
   original: ["返回原文", "Show original"],
   translation: ["查看译文", "Show translation"],
-  matches: ["个匹配", "matches"],
-  excluded: ["个超出范围／被排除", "outside roots / excluded"],
-  hidden: ["个无可见矩形", "without visible rectangles"],
-  previous: ["上一个匹配", "Previous match"],
-  next: ["下一个匹配", "Next match"],
-  legend: [
-    "实线：匹配范围　虚线：范围外／排除",
-    "Solid: matches · dashed: outside roots / excluded",
-  ],
-  previewHelp: [
-    "只统计当前已加载 DOM。边框表示候选容器；内部排除和保留项仍生效。语言、长度等过滤可能进一步缩小范围。",
-    "Counts cover loaded DOM only. Borders mark candidate containers; internal exclusions and kept content still apply. Language and length filters may further reduce the scope.",
-  ],
-  boundary: [
-    "本版支持普通 DOM；iframe、Shadow DOM 内部和 Canvas 文字暂不支持选取。",
-    "This version supports ordinary DOM. Picking inside iframes, shadow roots and canvas text is not supported.",
-  ],
   saved: ["已保存到本地并应用", "Saved locally and applied"],
   save: ["保存规则", "Save rule"],
   unsaved: ["尚未保存", "Unsaved changes"],
@@ -108,6 +79,10 @@ const messages = {
   "invalid-pattern": [
     "请输入网站匹配规则；* 为全局规则保留。",
     "Enter a site pattern; * is reserved for the global rule.",
+  ],
+  "invalid-selector-prefix": [
+    "选择器不能以 + 或 - 开头",
+    "Selector cannot start with + or -",
   ],
   "duplicate-pattern": [
     "已存在相同的网站匹配规则，请修改后重试。",

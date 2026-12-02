@@ -56,6 +56,7 @@ export const DEFAULT_RULE = {
   selectStyle: "", // 改变翻译目标节点本身的 CSS 样式 (如清除行高限制等)
   parentStyle: "", // 改变翻译目标节点父级的 CSS 样式
   grandStyle: "", // 改变翻译目标节点祖父级的 CSS 样式
+  injectCss: "", // 注入到页面中的自定义 CSS
   transOnly: GLOBAL_KEY, // 是否仅显示译文而不显示原文 (单语翻译)
   transOnlyRevert: GLOBAL_KEY, // 仅译文模式下，鼠标悬浮时是否临时恢复显示原文
   transOnlyRevertDelay: GLOBAL_KEY, // 悬浮恢复原文的延迟时间 (秒)
@@ -152,7 +153,7 @@ const RULES_MAP = {
     ignoreSelector: `+button, +code, +footer, +form, +header, +mark, +nav, +pre, +.reply`,
     autoScan: `false`,
   },
-  "twitter.com, https://x.com": {
+  "twitter.com, x.com": {
     selector: `[data-testid='tweetText'], [data-testid='twitter-article-title'], [data-testid='UserDescription'], .public-DraftStyleDefault-block, span.text-body, div.css-175oi2r.r-3pj75a div.css-175oi2r>span, div.css-175oi2r.r-3pj75a li>span, div.r-1s2bzr4>div.r-16dba41, div.r-16y2uox>div.r-1jeg54m`,
     keepSelector: `img, svg, a, span:has(a), div:has(a)`,
     ignoreSelector: `+[data-testid='videoPlayer'], +[data-testid^='tweetTextarea']`,

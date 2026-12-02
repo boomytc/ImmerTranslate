@@ -35,31 +35,35 @@ export const truncateMiddle = (str, maxLen = 45) => {
   return `${str.slice(0, frontChars)}${ellipsis}${str.slice(-backChars)}`;
 };
 
+const safeDecode = (value) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
 /**
  * 從 file:// URL 提取檔案匹配選項
- * @param {string} href - file:// URL
+ * @param {URL} url - file:// URL 物件
  * @returns {string[]} 匹配選項陣列，由精確到寬鬆排序
  * @example
  * "file:///C:/docs/article.txt" -> ["/C:/docs/article.txt", "/C:/docs/*", "*.txt", "article.txt"]
  * "file:///home/user/test.md" -> ["/home/user/test.md", "/home/user/*", "*.md", "test.md"]
  */
-const getFileOptions = (href) => {
-  const path = href.replace(/^file:\/\//, "");
-  const filename = path.substring(path.lastIndexOf("/") + 1);
-  const dir = path.substring(0, path.lastIndexOf("/"));
-  const ext = filename.includes(".")
-    ? filename.substring(filename.lastIndexOf("."))
-    : "";
+const getFileOptions = (url) => {
+  const path = safeDecode(url.pathname || "");
+  const slashIdx = path.lastIndexOf("/");
+  const filename = slashIdx >= 0 ? path.substring(slashIdx + 1) : path;
+  const dir = slashIdx > 0 ? path.substring(0, slashIdx) : "";
+  const dotIdx = filename.lastIndexOf(".");
+  const ext = dotIdx > 0 ? filename.substring(dotIdx) : "";
 
   const options = [];
 
   // 完整路徑（最精確）
   if (path) {
-    try {
-      options.push(decodeURIComponent(path));
-    } catch {
-      options.push(path);
-    }
+    options.push(path);
   }
   // 目錄萬用
   if (dir) {
@@ -71,29 +75,15 @@ const getFileOptions = (href) => {
   }
   // 檔名（最寬鬆）
   if (filename && filename !== path) {
-    try {
-      options.push(decodeURIComponent(filename));
-    } catch {
-      options.push(filename);
-    }
+    options.push(filename);
   }
 
   return options;
 };
 
-/**
- * 從 hostname 生成通配符選項
- * @param {string} hostname - 主機名稱
- * @returns {string[]} 匹配選項陣列，由精確到寬鬆排序
- * @example
- * "localhost" -> ["localhost"]
- * "example.com" -> ["example.com", "*.example.com"]
- * "foo.example.com" -> ["foo.example.com", "*.example.com"]
- * "foo.bar.example.com" -> ["foo.bar.example.com", "*.bar.example.com", "*.*.example.com"]
- * "a.b.c.example.com" -> ["a.b.c.example.com", "*.b.c.example.com", "*.*.c.example.com", "*.*.*.example.com"]
- * "192.168.1.1" -> ["192.168.1.1"]
- */
-const getWildcardOptions = (hostname) => {
+const getWildcardOptions = (rawHostname) => {
+  const hostname = String(rawHostname || "").replace(/\.$/, "");
+  if (!hostname) return [];
   if (isIPAddress(hostname)) {
     return [hostname];
   }
@@ -111,52 +101,35 @@ const getWildcardOptions = (hostname) => {
   // 逐層往上替換成 *
   // foo.bar.example.com -> [foo.bar.example.com, *.bar.example.com, *.*.example.com]
   const options = [hostname];
-  const mainDomain = parts.slice(-2).join(".");
-
   for (let i = 1; i <= parts.length - 2; i++) {
     const wildcards = "*.".repeat(i);
     const remainingParts = parts.slice(i).join(".");
-    // 避免重複：*.example.com 與 *.*.example.com 不同
-    if (remainingParts !== mainDomain || i === 1) {
-      options.push(`${wildcards}${remainingParts}`);
-    }
+    options.push(`${wildcards}${remainingParts}`);
   }
 
   return options;
 };
 
-/**
- * 生成網域匹配選項
- * @param {string} href - 完整 URL
- * @returns {string[]} 可選的匹配模式陣列，由精確到寬鬆排序
- * @example
- * "https://example.com/page" -> ["example.com", "*.example.com"]
- * "http://localhost:3000/" -> ["localhost:3000", "localhost:*", "localhost"]
- * "http://192.168.1.1:8080/" -> ["192.168.1.1:8080", "192.168.1.1:*", "192.168.1.1"]
- * "https://foo.bar.example.com/" -> ["foo.bar.example.com", "*.bar.example.com", "*.*.example.com"]
- * "http://dev.example.com:8080/" -> ["dev.example.com:8080", "dev.example.com:*", "dev.example.com", "*.example.com"]
- * "file:///C:/docs/article.txt" -> ["/C:/docs/article.txt", "/C:/docs/*", "*.txt", "article.txt"]
- * "chrome-extension://xxx/" -> []
- */
 export const getDomainOptions = (href) => {
   if (!href || typeof href !== "string") {
     return [];
   }
 
   try {
-    if (href.startsWith("file")) {
-      return getFileOptions(href);
+    const url = new URL(href);
+    const { hostname, port, protocol } = url;
+
+    if (protocol === "file:") {
+      return getFileOptions(url);
     }
 
-    if (!href.startsWith("http")) {
+    if (protocol !== "http:" && protocol !== "https:") {
       return [];
     }
 
-    const url = new URL(href);
-    const { hostname, port, protocol } = url;
     const defaultPort = protocol === "https:" ? "443" : "80";
-
     const wildcardOptions = getWildcardOptions(hostname);
+    if (!wildcardOptions.length) return [];
 
     // 非預設 port 時，加入 port 相關選項
     if (port && port !== defaultPort) {

@@ -2,17 +2,15 @@ import { DEFAULT_RULE, GLOBLA_RULE } from "../config";
 import {
   findMatchingRule,
   hostnamePattern,
+  isValidSiteRulePattern,
   matchesRulePattern,
   mergeRules,
   resolveRuleContext,
 } from "./rules";
 import { getDomainOptions } from "./url";
 import { getRulesWithDefault } from "./storage";
-import {
-  EMPTY_SELECTOR,
-  SELECTOR_FIELDS,
-  splitSelectorList,
-} from "./selectorList";
+import { isSameStorageValue } from "./storageEquality";
+import { EMPTY_SELECTOR, splitSelectorList } from "./selectorList";
 import { saveSiteRule } from "./ruleEditorStorage";
 import {
   ancestorElements,
@@ -257,11 +255,12 @@ export class RuleEditorSession {
           matchesRulePattern(this.href, context.site.pattern) &&
           findMatchingRule(rules, this.href)?.pattern !==
             context.site.pattern) ||
-        JSON.stringify(personal) !==
-          JSON.stringify(context.site || context.personal) ||
-        JSON.stringify(global) !== JSON.stringify(context.global)
+        !isSameStorageValue(personal, context.site || context.personal) ||
+        !isSameStorageValue(global, context.global)
       ) {
-        this.emit({ error: "rule-conflict" });
+        if (this.state.error !== "rule-conflict") {
+          this.emit({ error: "rule-conflict" });
+        }
       }
     } catch {
       /* A failed background read must not discard the draft. */
@@ -302,7 +301,11 @@ export class RuleEditorSession {
     this.baseline = {
       ...DEFAULT_RULE,
       ...(context.site || context.personal),
-      pattern: context.site?.pattern || getDomainOptions(this.href)[0],
+      pattern: (
+        context.site?.pattern ||
+        getDomainOptions(this.href)[0] ||
+        ""
+      ).trim(),
     };
     this.draft = { ...this.baseline };
   }
@@ -357,19 +360,30 @@ export class RuleEditorSession {
       return [this.context?.effective[field] || ""];
     }
   }
-  source(selector) {
-    const field = this.state.field;
-    const personal = splitSelectorList(this.context?.personal?.[field] || "");
-    if (
-      personal.includes(selector) ||
-      personal.includes(`+${selector}`) ||
-      personal.includes(`+ ${selector}`)
-    )
-      return "personal";
-    const inherited = splitSelectorList(this.context?.inherited[field] || "");
-    if (!inherited.includes(selector)) return "personal";
-    const global = splitSelectorList(this.context?.global[field] || "");
-    return global.includes(selector) ? "global" : "builtin";
+  buildSourceSets(field = this.state.field) {
+    const safeSplit = (value) => {
+      try {
+        return splitSelectorList(value || "");
+      } catch {
+        return [];
+      }
+    };
+    const personalRaw = safeSplit(this.context?.personal?.[field]);
+    const personal = new Set();
+    for (const item of personalRaw) {
+      personal.add(item);
+      if (item.startsWith("+")) personal.add(item.slice(1).trim());
+    }
+    return {
+      personal,
+      inherited: new Set(safeSplit(this.context?.inherited?.[field])),
+      global: new Set(safeSplit(this.context?.global?.[field])),
+    };
+  }
+  source(selector, sets = this.buildSourceSets()) {
+    if (sets.personal.has(selector)) return "personal";
+    if (!sets.inherited.has(selector)) return "personal";
+    return sets.global.has(selector) ? "global" : "builtin";
   }
   classify(elements) {
     const rule = this.context.effective;
@@ -383,29 +397,36 @@ export class RuleEditorSession {
   }
   refresh() {
     if (this.disposed || !this.context || this.state.loading) return;
-    try {
-      const entries = this.list().map((selector) => {
+    const sourceSets = this.buildSourceSets();
+    const entries = this.list().map((selector) => {
+      try {
+        return {
+          selector,
+          count: queryPage(selector).length,
+          source: this.source(selector, sourceSets),
+        };
+      } catch {
+        return { selector, count: 0, source: "personal", invalid: true };
+      }
+    });
+    const candidates = this.state.candidates
+      .map((candidate) => {
         try {
           return {
-            selector,
-            count: queryPage(selector).length,
-            source: this.source(selector),
+            ...candidate,
+            count: queryPage(candidate.selector).length,
           };
         } catch {
-          return { selector, count: 0, source: "personal", invalid: true };
+          return { ...candidate, count: 0 };
         }
-      });
-      const candidates = this.state.candidates
-        .map((candidate) => ({
-          ...candidate,
-          count: queryPage(candidate.selector).length,
-        }))
-        .sort(compareCandidates);
+      })
+      .sort(compareCandidates);
+    try {
       const removed = this.state.selected && !this.state.selected.isConnected;
       const matches = this.state.whole
         ? this.translator.previewRule().targets
         : queryPage(this.state.input);
-      const classified = this.classify(matches);
+      const { classified, validation } = this.classifySafe(matches);
       const matchIndex = matches.indexOf(this.activeMatch);
       if (matchIndex < 0) this.activeMatch = null;
       if (!this.state.picking && !this.state.translated)
@@ -424,7 +445,7 @@ export class RuleEditorSession {
         matchIndex: matchIndex + 1,
         excluded: classified.filter((entry) => entry.excluded).length,
         hidden,
-        validation: "",
+        validation,
         ...(removed
           ? {
               selected: null,
@@ -437,7 +458,13 @@ export class RuleEditorSession {
     } catch (error) {
       this.activeMatch = null;
       this.highlights.show([]);
-      this.emit({ matches: [], matchIndex: 0, validation: error.message });
+      this.emit({
+        entries,
+        candidates,
+        matches: [],
+        matchIndex: 0,
+        validation: error.message,
+      });
     }
   }
   selectElement(element) {
@@ -537,6 +564,16 @@ export class RuleEditorSession {
     this.emit({ whole, picking: false });
     this.refresh();
   }
+  classifySafe(matches) {
+    try {
+      return { classified: this.classify(matches), validation: "" };
+    } catch (classifyErr) {
+      return {
+        classified: matches.map((element) => ({ element, excluded: false })),
+        validation: classifyErr.message,
+      };
+    }
+  }
   navigate(direction) {
     // Resolve pending selector input and dynamic page changes before moving.
     clearTimeout(this.inputTimer);
@@ -555,7 +592,8 @@ export class RuleEditorSession {
       block: "center",
       behavior: "smooth",
     });
-    this.highlights.show(this.classify(matches), this.activeMatch);
+    const { classified } = this.classifySafe(matches);
+    this.highlights.show(classified, this.activeMatch);
     this.emit({ matchIndex: index + 1 });
     return true;
   }
@@ -564,7 +602,7 @@ export class RuleEditorSession {
   }
   commitPattern() {
     const pattern = this.state.pattern.trim();
-    if (!pattern || pattern === "*") {
+    if (!isValidSiteRulePattern(pattern)) {
       this.emit({ patternError: "invalid-pattern" });
       return false;
     }
@@ -583,8 +621,18 @@ export class RuleEditorSession {
   }
   commitInput() {
     try {
-      const selectors = splitSelectorList(this.state.input);
+      const selectors = splitSelectorList(this.state.input).filter(
+        (selector) => selector !== EMPTY_SELECTOR
+      );
       if (!selectors.length) return;
+      if (
+        selectors.some(
+          (selector) => selector.startsWith("+") || selector.startsWith("-")
+        )
+      ) {
+        this.emit({ validation: "invalid-selector-prefix" });
+        return;
+      }
       selectors.forEach((selector) => queryPage(selector));
       const list = this.list().filter(
         (selector) => selector !== this.state.editing
@@ -594,7 +642,7 @@ export class RuleEditorSession {
       });
       if (updated) this.closeInspector();
     } catch (error) {
-      this.emit({ error: error.message });
+      this.emit({ validation: error.message });
     }
   }
   remove(selector) {
@@ -755,5 +803,3 @@ export class RuleEditorSession {
     this.listeners.clear();
   }
 }
-
-export { SELECTOR_FIELDS };

@@ -93,6 +93,8 @@ export default class TranslatorManager {
   #onPageRuleChange = null;
   #getPageRulePatch = null;
   #dispatchingManualSwitch = false;
+  #externalTargetDuringEdit = false;
+  #externalSettingDuringEdit = false;
 
   // 运行期子模块实例。它们可能挂载 DOM，因此随 restart 销毁并重建。
   _translator = null;
@@ -277,6 +279,12 @@ export default class TranslatorManager {
     }
     // SPA 路由可只改变 URL，不触发 FAB 配置存储更新或容器重建。
     this.#applyFabVisibility();
+    const isRuleEditing = Boolean(this._ruleEditorManager?.session);
+    if (isRuleEditing) {
+      this.#externalTargetDuringEdit = true;
+      publishPageRule(this.#getRuntimeResponse());
+      return;
+    }
     if (!this._translator) {
       if (target.state === "paused") this.pause();
       else if (this.#paused) this.resume();
@@ -299,13 +307,18 @@ export default class TranslatorManager {
     }
     const nextOn = this.#pageSwitch === PAGE_SWITCH.ON;
     if (wasOn && !nextOn) this._translator.disable();
-    this._translator.updateRule(nextRule);
+    this._translator.updateRule({
+      ...nextRule,
+      transOpen: nextOn ? "true" : "false",
+    });
     if (!wasOn && nextOn) this._translator.enable();
     publishPageRule(this.#getRuntimeResponse());
   }
 
   #applyFoldedSetting(setting) {
     const stored = this.#cloneConfig(setting);
+    const isRuleEditing = Boolean(this._ruleEditorManager?.session);
+    if (isRuleEditing) this.#externalSettingDuringEdit = true;
     this.#setting = stored;
     if (typeof this._translator?.updateSetting === "function") {
       this._translator.updateSetting(this.#cloneConfig(stored));
@@ -317,7 +330,7 @@ export default class TranslatorManager {
         uiLang: stored.uiLang,
       });
     }
-    if (this._transboxManager) {
+    if (this._transboxManager && !isRuleEditing) {
       if (tranboxOn) this._transboxManager.enable?.();
       else this._transboxManager.disable?.();
     }
@@ -331,9 +344,11 @@ export default class TranslatorManager {
         uiLang: stored.uiLang,
       });
     }
-    const inputOn = Boolean(stored.inputRule?.transOpen);
-    if (inputOn) this._inputTranslator.enable?.();
-    else this._inputTranslator.disable?.();
+    if (!isRuleEditing) {
+      const inputOn = Boolean(stored.inputRule?.transOpen);
+      if (inputOn) this._inputTranslator.enable?.();
+      else this._inputTranslator.disable?.();
+    }
   }
 
   #subscribeFabStorage() {
@@ -428,13 +443,14 @@ export default class TranslatorManager {
       this._ruleEditorManager = new RuleEditorManager({
         translator: this._translator,
         pauseInteractions: () => {
+          this.#externalTargetDuringEdit = false;
+          this.#externalSettingDuringEdit = false;
           const selectionEnabled = this._transboxManager.isEnabled();
           const inputEnabled = this._translator.setting.inputRule?.transOpen;
           this._transboxManager.disable();
           this._inputTranslator.disable();
           return () => {
-            if (selectionEnabled) this._transboxManager?.enable();
-            if (inputEnabled) this._inputTranslator?.enable();
+            this.#reconcileAfterRuleEditing(selectionEnabled, inputEnabled);
           };
         },
       });
@@ -446,6 +462,69 @@ export default class TranslatorManager {
     }
   }
 
+  #reconcileAfterRuleEditing(initialSelectionEnabled, initialInputEnabled) {
+    const hadExternalSetting = this.#externalSettingDuringEdit;
+    const hadExternalTarget = this.#externalTargetDuringEdit;
+    this.#externalSettingDuringEdit = false;
+    this.#externalTargetDuringEdit = false;
+
+    const nextSelectionEnabled = hadExternalSetting
+      ? Boolean(this.#setting?.tranboxSetting?.transOpen)
+      : Boolean(initialSelectionEnabled);
+    const nextInputEnabled = hadExternalSetting
+      ? Boolean(this.#setting?.inputRule?.transOpen)
+      : Boolean(initialInputEnabled);
+
+    if (nextSelectionEnabled) this._transboxManager?.enable();
+    else this._transboxManager?.disable();
+    if (nextInputEnabled) this._inputTranslator?.enable();
+    else this._inputTranslator?.disable();
+
+    if (!hadExternalTarget || !this.#isActive) return;
+
+    const foldedSetting = this.#foldHover(this.#setting, this.#pageSwitch);
+    if (
+      foldedSetting &&
+      typeof this._translator?.updateSetting === "function"
+    ) {
+      this._translator.updateSetting(this.#cloneConfig(foldedSetting));
+    }
+
+    const nextRule = this.#cloneConfig(this.#rule);
+    if (!this._translator) {
+      if (this.#pageSwitch === PAGE_SWITCH.PAUSED) this.pause();
+      else if (this.#paused) this.resume();
+      publishPageRule(this.#getRuntimeResponse());
+      return;
+    }
+
+    if (this.#pageSwitch === PAGE_SWITCH.PAUSED) {
+      this.pause();
+      this._translator.updateRule(nextRule);
+      publishPageRule(this.#getRuntimeResponse());
+      return;
+    }
+
+    if (this.#paused) {
+      this._translator.updateRule(nextRule);
+      if (this.#pageSwitch === PAGE_SWITCH.ON) this._translator.continuePage();
+      else this._translator.resumePage();
+      this.resume();
+      publishPageRule(this.#getRuntimeResponse());
+      return;
+    }
+
+    const shouldBeOn = this.#pageSwitch === PAGE_SWITCH.ON;
+    const isCurrentlyOn = this._translator.rule?.transOpen === "true";
+    if (isCurrentlyOn && !shouldBeOn) this._translator.disable();
+    this._translator.updateRule({
+      ...nextRule,
+      transOpen: shouldBeOn ? "true" : "false",
+    });
+    if (!isCurrentlyOn && shouldBeOn) this._translator.enable();
+    publishPageRule(this.#getRuntimeResponse());
+  }
+
   /**
    * 销毁运行期子模块，并清空引用以帮助 GC。
    *
@@ -453,6 +532,8 @@ export default class TranslatorManager {
    * restart 只调用本方法，避免重复注册全局入口。
    */
   #destroyRuntimeModules() {
+    this.#externalTargetDuringEdit = false;
+    this.#externalSettingDuringEdit = false;
     this._ruleEditorManager?.destroy();
     this._ruleEditorManager = null;
     this._fabManager?.destroy();
@@ -481,12 +562,21 @@ export default class TranslatorManager {
    * 用户在页面内切换过的全文翻译、划词翻译、输入框翻译等开关。
    */
   #snapshotRuntimeState() {
-    const editing = this._ruleEditorManager?.session?.runtimeState;
+    const session = this._ruleEditorManager?.session;
+    const editing = session?.runtimeState;
     const setting = this.#cloneConfig(this.#getRuntimeSetting());
-    const rule = this.#cloneConfig(this._translator?.rule || this.#rule);
+    const baseRule = editing
+      ? session.savedContext?.pageEffective ||
+        session.savedContext?.effective ||
+        this.#rule
+      : this._translator?.rule || this.#rule;
+    const rule = this.#cloneConfig(baseRule);
     if (editing) {
       rule.transOpen = editing.enabled ? "true" : "false";
-      setting.mouseHoverSetting.useMouseHover = editing.mouseHover;
+      setting.mouseHoverSetting = {
+        ...(setting.mouseHoverSetting || {}),
+        useMouseHover: editing.mouseHover,
+      };
     }
     if (this.#pageSwitch && this.#pageSwitch !== PAGE_SWITCH.ON) {
       setting.mouseHoverSetting = {

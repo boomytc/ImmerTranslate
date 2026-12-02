@@ -18,22 +18,36 @@ import {
 import { getRulesWithDefault, saveEdit } from "./storage";
 import { trySyncRules } from "./sync";
 import { kissLog } from "./log";
-import { splitSelectorList } from "./selectorList";
+import { SELECTOR_FIELDS, splitSelectorList } from "./selectorList";
 import { isSiteTransOpen, siteTransOpenValue } from "./siteTransOpen";
 import {
   matchesSiteEntry,
   parseHostEntry,
   rulePatternIndex,
+  sameRulePattern,
+  splitEntryList,
 } from "./siteMatch";
 import { getDomainOptions } from "./url";
 
+const SELECTOR_KEY_CACHE_LIMIT = 1024;
+const selectorKeyCache = new Map();
+const LEADING_CSS_COMMENTS = /^(?:\s|\/\*[\s\S]*?\*\/)*/;
+const HOSTNAME_PREFIX_REGEX = /^hostname:/i;
+
+function stripLeadingComments(text) {
+  return String(text || "").replace(LEADING_CSS_COMMENTS, "");
+}
+
 /**
- * 规范化单个 CSS 选择器的引号与空白，仅用于差分合并时的等价判定与去重，
+ * 规范化单个 CSS 选择器的引号、空白、注释与属性标志，仅用于差分合并时的等价判定与去重，
  * 不改写原始选择器的语义或属性值。
  */
 function normalizeSelectorKey(selector) {
+  if (selectorKeyCache.has(selector)) return selectorKeyCache.get(selector);
+  let normalized;
   try {
-    return selectorParser((root) => {
+    normalized = selectorParser((root) => {
+      root.walkComments((comment) => comment.remove());
       root.walk((node) => {
         if (node.spaces) {
           node.spaces.before = "";
@@ -45,12 +59,26 @@ function normalizeSelectorKey(selector) {
         if (node.type === "combinator") {
           node.value = node.value.trim() || " ";
           if (node.raws) delete node.raws.value;
+          const prev = node.prev();
+          const next = node.next();
+          if (
+            node.value === " " &&
+            ((prev && prev.type === "combinator") ||
+              (next && next.type === "combinator"))
+          ) {
+            node.remove();
+            return;
+          }
         } else if (node.type === "attribute") {
           if (node.spaces) {
             node.spaces.attribute = {};
             node.spaces.operator = {};
             node.spaces.value = {};
             node.spaces.insensitive = {};
+          }
+          if (node.insensitive) {
+            node.insensitive = true;
+            if (node.raws) node.raws.insensitiveFlag = "i";
           }
           if (node.value !== undefined) {
             node.setValue(node.value, { quoteMark: '"' });
@@ -61,8 +89,13 @@ function normalizeSelectorKey(selector) {
       .processSync(selector)
       .trim();
   } catch {
-    return selector.replace(/\s+/g, " ").trim();
+    normalized = selector.replace(/\s+/g, " ").trim();
   }
+  if (selectorKeyCache.size >= SELECTOR_KEY_CACHE_LIMIT) {
+    selectorKeyCache.delete(selectorKeyCache.keys().next().value);
+  }
+  selectorKeyCache.set(selector, normalized);
+  return normalized;
 }
 
 /**
@@ -81,19 +114,29 @@ export function mergeSelectors(defaultStr, userStr) {
 
   // Keep invalid legacy input intact for the existing runtime error handling.
   // Never silently change attribute values or nested selector arguments.
-  let defaultList, userList;
+  let userList;
   try {
-    defaultList = splitSelectorList(defaultStr);
     userList = splitSelectorList(userStr);
   } catch (err) {
     kissLog("invalid selector list", err);
     return userStr;
   }
 
-  // 判断是否属于追加/删除的补丁（Patch）模式（即列表中包含任意一个带 "+" 或 "-" 的项）
-  const isPatchMode = userList.some(
-    (s) => s.startsWith("+") || s.startsWith("-")
-  );
+  let defaultList = [];
+  if (defaultStr && defaultStr.trim()) {
+    try {
+      defaultList = splitSelectorList(defaultStr);
+    } catch (err) {
+      kissLog("invalid base selector list", err);
+      defaultList = [];
+    }
+  }
+
+  // 判断是否属于追加/删除的补丁（Patch）模式（允许前缀前有 CSS 注释）
+  const isPatchMode = userList.some((s) => {
+    const clean = stripLeadingComments(s);
+    return clean.startsWith("+") || clean.startsWith("-");
+  });
 
   // 纯覆盖模式：按规范化键去重，同时保留用户原始写法
   if (!isPatchMode) {
@@ -107,7 +150,7 @@ export function mergeSelectors(defaultStr, userStr) {
     return [...deduped.values()].join(", ");
   }
 
-  // 补丁差分模式（保持粘性 currentMode 契约，按规范化键匹配引号/空白差异）
+  // 补丁差分模式（保持粘性 currentMode 契约，按规范化键匹配引号/空白/注释/标志差异）
   const finalMap = new Map();
   defaultList.forEach((selector) => {
     const key = normalizeSelectorKey(selector);
@@ -117,14 +160,15 @@ export function mergeSelectors(defaultStr, userStr) {
   });
   let currentMode = "add"; // 默认修饰动作为“添加”
   userList.forEach((item) => {
+    const clean = stripLeadingComments(item);
     let selector = item;
 
-    if (item.startsWith("+")) {
+    if (clean.startsWith("+")) {
       currentMode = "add";
-      selector = item.slice(1).trim();
-    } else if (item.startsWith("-")) {
+      selector = clean.slice(1).trim();
+    } else if (clean.startsWith("-")) {
       currentMode = "remove";
-      selector = item.slice(1).trim();
+      selector = clean.slice(1).trim();
     }
 
     if (!selector) return;
@@ -140,28 +184,52 @@ export function mergeSelectors(defaultStr, userStr) {
   return [...finalMap.values()].join(", ");
 }
 
+export function isValidSiteRulePattern(pattern) {
+  if (typeof pattern !== "string") return false;
+  const trimmed = pattern.trim();
+  if (!trimmed || trimmed === GLOBAL_KEY) return false;
+  const parts = splitEntryList(trimmed);
+  if (!parts.length) return false;
+  for (const part of parts) {
+    if (part === GLOBAL_KEY) return false;
+    if (HOSTNAME_PREFIX_REGEX.test(part)) {
+      const parsed = parseHostEntry(part.slice("hostname:".length));
+      if (!parsed || parsed.wildcard) return false;
+    }
+  }
+  return true;
+}
+
 /**
  * 在给定的规则列表中，依据当前的 URL 匹配适合的规则
  * @param {Array<Object>} rules 待遍历的规则数组
  * @param {string} href 当前页面的完整 URL (如 location.href)
  * @returns {Object|undefined} 匹配到的首条规则，未匹配返回 undefined
  */
-export const matchesRulePattern = (href, pattern) => {
-  return pattern.split(/\n|,/).some((part) => {
-    const value = part.trim();
-    if (!value) return false;
-    if (value.startsWith("hostname:")) {
+export const matchesRulePattern = (href, pattern, parsedUrl = null) => {
+  let url = parsedUrl;
+  let urlParsed = Boolean(parsedUrl);
+  const getUrl = () => {
+    if (!urlParsed) {
+      urlParsed = true;
+      try {
+        url = new URL(href);
+      } catch {
+        url = null;
+      }
+    }
+    return url;
+  };
+  return splitEntryList(pattern).some((value) => {
+    if (HOSTNAME_PREFIX_REGEX.test(value)) {
       const host = value.slice("hostname:".length);
       const parsed = parseHostEntry(host);
       if (!parsed || parsed.wildcard) return false;
-      try {
-        if (!["http:", "https:"].includes(new URL(href).protocol)) return false;
-      } catch {
-        return false;
-      }
-      return matchesSiteEntry(href, host);
+      const u = getUrl();
+      if (!u || !["http:", "https:"].includes(u.protocol)) return false;
+      return matchesSiteEntry(href, host, u);
     }
-    return matchesSiteEntry(href, value);
+    return matchesSiteEntry(href, value, getUrl());
   });
 };
 
@@ -174,11 +242,17 @@ export const hostnamePattern = (href) => {
 };
 
 export const findMatchingRule = (rules, href) => {
+  let parsedUrl = null;
+  try {
+    parsedUrl = new URL(href);
+  } catch {
+    parsedUrl = null;
+  }
   return rules.find(
     (r) =>
       r.pattern !== GLOBAL_KEY &&
       r.enabled !== false &&
-      matchesRulePattern(href, r.pattern)
+      matchesRulePattern(href, r.pattern, parsedUrl)
   );
 };
 
@@ -222,13 +296,7 @@ export const mergeRules = (baseRule, overrideRule) => {
   const merged = { ...baseRule };
 
   // 1. 合并 CSS 选择器类型的属性，支持追加/剔除
-  [
-    "selector",
-    "keepSelector",
-    "blockSelector",
-    "rootsSelector",
-    "ignoreSelector",
-  ].forEach((key) => {
+  SELECTOR_FIELDS.forEach((key) => {
     merged[key] = mergeSelectors(baseRule[key] || "", overrideRule[key] || "");
   });
 
@@ -344,9 +412,6 @@ export const resolveRuleContext = async (href, _setting, sitePattern) => {
   return deriveRuleContext(href, { personalRules }, sitePattern);
 };
 
-export const matchRule = async (href, setting) =>
-  (await resolveRuleContext(href, setting)).effective;
-
 /**
  * 检查、清洗并过滤规则列表数据。
  * 支持输入 JSON 字符串或数组，对所有字段进行格式规范化与去重。
@@ -366,18 +431,22 @@ export const checkRules = (rules, { ensureGlobal = false } = {}) => {
 
   const fromLangs = OPT_LANGS_FROM.map((item) => item[0]);
   const toLangs = OPT_LANGS_TO.map((item) => item[0]);
-  const patternSet = new Set();
+  const seenPatterns = [];
 
   // 过滤并映射规则列表
   rules = rules
     .filter((rule) => type(rule) === "object") // 过滤出有效的规则对象
     .filter(({ pattern }) => {
-      // 过滤掉空 pattern 或 pattern 重复的规则
+      // 过滤掉空 pattern、混入通配 * 的非法多模式，或语义等价重复的规则
       const trimmed = type(pattern) === "string" ? pattern.trim() : "";
-      if (!trimmed || patternSet.has(trimmed)) {
+      if (!trimmed) return false;
+      if (trimmed !== GLOBAL_KEY && !isValidSiteRulePattern(trimmed)) {
         return false;
       }
-      patternSet.add(trimmed);
+      if (seenPatterns.some((prev) => sameRulePattern(prev, trimmed))) {
+        return false;
+      }
+      seenPatterns.push(trimmed);
       return true;
     })
     .map(
@@ -514,14 +583,18 @@ export const checkRules = (rules, { ensureGlobal = false } = {}) => {
             transOnlyRevert,
             GLOBLA_RULE.transOnlyRevert
           ),
-          transOnlyRevertDelay:
-            type(delayStr) === "string" &&
-            delayStr.trim() !== "" &&
-            Number.isFinite(parseFloat(delayStr))
-              ? delayStr.trim()
-              : isGlobal
-                ? GLOBLA_RULE.transOnlyRevertDelay
-                : GLOBAL_KEY,
+          transOnlyRevertDelay: (() => {
+            if (type(delayStr) === "string") {
+              const trimmedDelay = delayStr.trim();
+              if (trimmedDelay !== "") {
+                const parsed = Number(trimmedDelay);
+                if (Number.isFinite(parsed) && parsed >= 0) {
+                  return trimmedDelay;
+                }
+              }
+            }
+            return isGlobal ? GLOBLA_RULE.transOnlyRevertDelay : GLOBAL_KEY;
+          })(),
           transOrder: pickEnum(
             ["original-first", "translation-first"],
             transOrder,
@@ -565,49 +638,41 @@ export const checkRules = (rules, { ensureGlobal = false } = {}) => {
       }
     );
 
-  if (ensureGlobal && !patternSet.has(GLOBAL_KEY)) {
+  if (ensureGlobal && !seenPatterns.includes(GLOBAL_KEY)) {
     rules.push({ ...GLOBLA_RULE });
   }
 
   return rules;
 };
 
-const RULE_SELECTOR_FIELDS = [
-  "selector",
-  "keepSelector",
-  "blockSelector",
-  "rootsSelector",
-  "ignoreSelector",
-];
-
 const ruleHasConcreteSetting = (rule) =>
-  Object.keys(rule).some(
-    (key) =>
-      key !== "pattern" && rule[key] !== GLOBAL_KEY && rule[key] !== undefined
-  );
+  Object.keys(rule).some((key) => {
+    if (key === "pattern") return false;
+    const val = rule[key];
+    if (val === undefined || val === GLOBAL_KEY) return false;
+    return val !== DEFAULT_RULE[key];
+  });
 
 /** Apply a popup edit without mutating either the request or stored rules. */
 const applySavedRule = (rules, curRule) => {
-  const index =
-    curRule.pattern === GLOBAL_KEY
-      ? -1
-      : rulePatternIndex(rules, curRule.pattern);
+  const trimmedPattern =
+    typeof curRule?.pattern === "string" ? curRule.pattern.trim() : "";
+  if (!isValidSiteRulePattern(trimmedPattern)) {
+    throw new Error("invalid-pattern");
+  }
+  const index = rulePatternIndex(rules, trimmedPattern);
 
   const remaining = rules.filter((_, ruleIndex) => ruleIndex !== index);
   const rule = rules[index];
   // Quick saves cannot take effect while the selected rule is disabled.
   if (rule?.enabled === false) throw new Error("rule-disabled");
-  const next = { ...(rule || {}), pattern: rule?.pattern || curRule.pattern };
+  const next = { ...(rule || {}), pattern: rule?.pattern || trimmedPattern };
 
   // 只写调用方带来的字段。没给的键保持原样，不再铺成整份 DEFAULT_RULE。
   Object.keys(curRule || {}).forEach((key) => {
     if (key === "pattern") return;
-    if (rule && RULE_SELECTOR_FIELDS.includes(key)) return;
-    if (
-      key === "transOpen" &&
-      Object.prototype.hasOwnProperty.call(curRule, "transOpen") &&
-      isSiteTransOpen(curRule.transOpen)
-    ) {
+    if (rule && SELECTOR_FIELDS.includes(key)) return;
+    if (key === "transOpen" && isSiteTransOpen(curRule.transOpen)) {
       next.transOpen = curRule.transOpen;
       return;
     }
@@ -618,7 +683,7 @@ const applySavedRule = (rules, curRule) => {
         : value;
   });
 
-  // 跟随全局之后如果没有任何非 * 字段，删掉这条，不留全 * 的空壳。
+  // 跟随全局之后如果没有任何非默认字段，删掉这条，不留空壳。
   if (!ruleHasConcreteSetting(next)) return remaining;
   if (index < 0) return [next, ...rules];
   return rules.map((item, ruleIndex) => (ruleIndex === index ? next : item));

@@ -75,7 +75,7 @@ export function selectorCandidates(element) {
       /* Only offer selectors supported by this browser. */
     }
   };
-  const tag = element.localName;
+  const tag = escapeId(element.localName);
   const classes = Array.from(element.classList).filter(stable).slice(0, 3);
   const local = classes.length
     ? `${tag}${classes.map((c) => `.${escapeId(c)}`).join("")}`
@@ -106,7 +106,11 @@ export function selectorCandidates(element) {
   while (node && node !== document.documentElement) {
     if (node.id) {
       parts.unshift(`#${escapeId(node.id)}`);
-      if (queryPage(parts.join(" > ")).length === 1) break;
+      try {
+        if (queryPage(parts.join(" > ")).length === 1) break;
+      } catch {
+        // Ignore invalid intermediate selector while climbing.
+      }
       parts.shift();
     }
     const currentTag = node.localName;
@@ -114,7 +118,7 @@ export function selectorCandidates(element) {
       (s) => s.localName === currentTag
     );
     parts.unshift(
-      `${node.localName}:nth-of-type(${siblings.indexOf(node) + 1})`
+      `${escapeId(currentTag)}:nth-of-type(${siblings.indexOf(node) + 1})`
     );
     node = node.parentElement;
   }
@@ -219,10 +223,20 @@ export class RuleHighlights {
       this.canvas.clientHeight ||
       document.documentElement.clientHeight ||
       window.innerHeight;
-    this.canvas.width = Math.round(width * dpr);
-    this.canvas.height = Math.round(height * dpr);
+    const targetWidth = Math.round(width * dpr);
+    const targetHeight = Math.round(height * dpr);
     const ctx = this.canvas.getContext("2d");
-    ctx.scale(dpr, dpr);
+    if (
+      this.canvas.width !== targetWidth ||
+      this.canvas.height !== targetHeight
+    ) {
+      this.canvas.width = targetWidth;
+      this.canvas.height = targetHeight;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+    }
     // Draw the active match last so overlapping containers cannot hide it.
     const active = this.entries.find(
       ({ element }) => element === this.activeElement

@@ -1,6 +1,7 @@
 import { STOKEY_RULES, DEFAULT_RULES, KV_RULES_KEY } from "../config";
 import { useStorage } from "./Storage";
-import { checkRules } from "../libs/rules";
+import { checkRules, isValidSiteRulePattern } from "../libs/rules";
+import { rulePatternIndex, sameRulePattern } from "../libs/siteMatch";
 import { cloneStorageValue } from "../libs/storageEquality";
 import { useCallback } from "react";
 
@@ -17,15 +18,18 @@ export function useRules() {
     isLoading,
   } = useStorage(STOKEY_RULES, DEFAULT_RULES, KV_RULES_KEY);
 
-  // 添加单条规则，但限制通配符 "*" 规则的添加，且过滤重复 pattern 规则
+  // 添加单条规则，但限制通配符 "*" 规则的添加，且过滤语义重复 pattern 规则
   const add = useCallback(
     (rule) => {
       const nextRule = cloneStorageValue(rule);
+      const pattern =
+        typeof nextRule?.pattern === "string" ? nextRule.pattern.trim() : "";
+      if (!isValidSiteRulePattern(pattern)) {
+        return Promise.resolve();
+      }
+      nextRule.pattern = pattern;
       return save((prev) => {
-        if (
-          nextRule.pattern === "*" ||
-          prev.some((item) => item.pattern === nextRule.pattern)
-        ) {
+        if (prev.some((item) => sameRulePattern(item.pattern, pattern))) {
           return prev;
         }
         return [nextRule, ...prev];
@@ -56,7 +60,31 @@ export function useRules() {
   const put = useCallback(
     (pattern, obj) => {
       const patch = cloneStorageValue(obj);
+      if (patch?.pattern !== undefined) {
+        if (typeof patch.pattern !== "string") {
+          return Promise.resolve();
+        }
+        patch.pattern = patch.pattern.trim();
+        if (pattern === "*") {
+          if (patch.pattern !== "*") {
+            return Promise.resolve();
+          }
+        } else if (!isValidSiteRulePattern(patch.pattern)) {
+          return Promise.resolve();
+        }
+      }
       return save((prev) => {
+        if (
+          typeof patch?.pattern === "string" &&
+          patch.pattern !== pattern &&
+          prev.some(
+            (item) =>
+              item.pattern !== pattern &&
+              sameRulePattern(item.pattern, patch.pattern)
+          )
+        ) {
+          return prev;
+        }
         return prev.map((item) =>
           item.pattern === pattern ? { ...item, ...patch } : item
         );
@@ -76,18 +104,20 @@ export function useRules() {
           return prev;
         }
 
-        // 将要合并进来的合法新规则以 pattern 为 key 建成 Map 映射
-        const addsMap = new Map(adds.map((item) => [item.pattern, item]));
-        const prevPatterns = new Set(prev.map((item) => item.pattern));
-
-        // 遍历原有规则列表：若原有 pattern 在新导入规则中也存在，则用新规则覆盖旧规则；若不存在则维持原样
-        const updatedPrev = prev.map(
-          (prevItem) => addsMap.get(prevItem.pattern) || prevItem
-        );
-        // 筛选出原有列表中不存在的纯新规则 pattern
-        const newItems = adds.filter(
-          (addItem) => !prevPatterns.has(addItem.pattern)
-        );
+        const matchedAddIndices = new Set();
+        const updatedPrev = [];
+        for (const prevItem of prev) {
+          const matchIdx = rulePatternIndex(adds, prevItem.pattern);
+          if (matchIdx >= 0) {
+            if (!matchedAddIndices.has(matchIdx)) {
+              matchedAddIndices.add(matchIdx);
+              updatedPrev.push(adds[matchIdx]);
+            }
+          } else {
+            updatedPrev.push(prevItem);
+          }
+        }
+        const newItems = adds.filter((_, idx) => !matchedAddIndices.has(idx));
 
         // 合并：将纯新添加的规则置顶，与覆盖更新后的原规则数组合并返回
         return [...newItems, ...updatedPrev];

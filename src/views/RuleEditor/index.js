@@ -847,7 +847,7 @@ export function Editor({ session }) {
                 disabled={busy}
                 value={state.input}
                 error={!!state.validation}
-                helperText={state.validation || undefined}
+                helperText={state.validation ? t(state.validation) : undefined}
                 onChange={(event) => session.setInput(event.target.value)}
                 inputProps={{ spellCheck: false, style: codeStyle }}
               />
