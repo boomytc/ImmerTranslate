@@ -21,7 +21,7 @@ function hostnameOf(href) {
   }
 }
 
-export function redditEmbeddingHref({
+function redditEmbeddingHref({
   isIframe = false,
   topHref = "",
   ancestorOrigins = [],

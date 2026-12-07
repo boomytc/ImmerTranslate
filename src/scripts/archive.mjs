@@ -1,12 +1,8 @@
 #!/usr/bin/env zx
-import { $, cd, chalk, fs, quote } from "zx";
+import { $, cd, chalk, fs } from "zx";
+import { configureZxShell } from "./zx-env.mjs";
 
-// 在 Windows 上使用 cmd.exe，避免 zx 默认使用 WSL bash 导致 node not found
-if (process.platform === "win32") {
-  $.shell = "cmd.exe";
-  $.prefix = "";
-  $.quote = quote;
-}
+configureZxShell();
 
 console.log(chalk.cyan("\nStarting compression tasks...\n"));
 
@@ -22,7 +18,6 @@ for (const file of await fs.readdir(".")) {
  * 定义打包任务配置
  * @property {string} output - 输出文件名
  * @property {string} source - 要打包的源（文件或目录名）
- * @property {string} [cwd]  - (可选) 执行打包命令时所在的目录。
  */
 const tasks = [
   { output: "chrome.zip", source: "chrome" },

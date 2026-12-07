@@ -240,10 +240,6 @@ export const I18N = {
     zh: `原文样式`,
     en: `Original text style`,
   },
-  text_style_alt: {
-    zh: `译文样式`,
-    en: `Translation style`,
-  },
   save: {
     zh: `保存`,
     en: `Save`,
@@ -1791,10 +1787,6 @@ export const I18N = {
   confirm_action: {
     zh: `确定`,
     en: `Confirm`,
-  },
-  cancel_action: {
-    zh: `取消`,
-    en: `Cancel`,
   },
   pls_press_shortcut: {
     zh: `请按下快捷键组合`,

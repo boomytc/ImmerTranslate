@@ -1,9 +1,7 @@
 import { MSG_TRANS_GETRULE } from "../../config";
 import { sendTabMsg, sendTopFrameMsg } from "../../libs/msg";
 import { isCurrentPopupDocument } from "../../libs/popupDocument";
-
-const sleep = (milliseconds) =>
-  new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+import { sleep } from "../../libs/utils";
 
 const hasPopupData = (response) =>
   !!response && !response.error && !!response.rule && !!response.setting;

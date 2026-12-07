@@ -761,7 +761,7 @@ function parseList(state, insideGroup, stopChar = null) {
  * @returns {string|null} Converted text, or null when the segment must be
  *   kept verbatim.
  */
-export const convertLatexToUnicode = (latex) => {
+const convertLatexToUnicode = (latex) => {
   if (typeof latex !== "string" || !latex.trim()) return null;
 
   // Direct callers get their own budget; `parseOnce` shares the call's.

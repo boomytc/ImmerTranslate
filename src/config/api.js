@@ -29,7 +29,7 @@ export const INPUT_PLACE_MODEL = "{{model}}"; // AI 模型名称占位符
 export const INPUT_PLACE_GLOSSARY = "{{glossary}}"; // 专业术语表占位符
 export const INPUT_PLACE_SEGMENTS = "{{segments}}"; // 聚合翻译文本片段占位符
 
-export const GEMINI_INTERACTIONS_URL =
+const GEMINI_INTERACTIONS_URL =
   "https://generativelanguage.googleapis.com/v1/interactions";
 
 // --- 划词翻译词典服务商 ---
@@ -88,13 +88,12 @@ export const OPT_TRANS_REQUESTY = "Requesty"; // Requesty 多模型聚合 API �
 export const OPT_TRANS_CUSTOMIZE = "Custom"; // 自定义翻译 API
 
 // ModelScope、ModelBest 与 DashScope 的模型目录。Key 由用户本机填写，不写入仓库。
-export const MODELSCOPE_CHAT_COMPLETIONS_URL =
+const MODELSCOPE_CHAT_COMPLETIONS_URL =
   "https://api-inference.modelscope.cn/v1/chat/completions";
-export const MODELSCOPE_MODELS_URL =
-  "https://api-inference.modelscope.cn/v1/models";
-export const MODELBEST_CHAT_COMPLETIONS_URL =
+const MODELSCOPE_MODELS_URL = "https://api-inference.modelscope.cn/v1/models";
+const MODELBEST_CHAT_COMPLETIONS_URL =
   "https://api.modelbest.cn/v1/chat/completions";
-export const MODELBEST_MODELS_URL = "https://api.modelbest.cn/v1/models";
+const MODELBEST_MODELS_URL = "https://api.modelbest.cn/v1/models";
 export const DASHSCOPE_NATIVE_MODELS_URL =
   "https://dashscope.aliyuncs.com/api/v1/models";
 
@@ -105,7 +104,6 @@ export const OPT_ALL_TRANS_TYPES = [
   OPT_TRANS_GOOGLE_CLOUD,
   OPT_TRANS_MICROSOFT,
   OPT_TRANS_AZUREAI,
-  // OPT_TRANS_BAIDU,
   OPT_TRANS_DEEPSEEK,
   OPT_TRANS_OPENCODEGO,
   OPT_TRANS_SILICONFLOW,
@@ -138,7 +136,7 @@ export const OPT_ALL_TRANS_TYPES = [
 ];
 
 // 翻译服务官方 API Key 申请与控制台链接映射
-export const API_KEY_URLS = {
+const API_KEY_URLS = {
   [OPT_TRANS_OPENAI]: "https://platform.openai.com/api-keys",
   [OPT_TRANS_DEEPSEEK]: "https://platform.deepseek.com/api_keys",
   [OPT_TRANS_CLAUDE]: "https://console.anthropic.com/settings/keys",
@@ -203,7 +201,6 @@ export const API_SPE_TYPES = {
   machine: new Set([
     OPT_TRANS_MICROSOFT,
     OPT_TRANS_DEEPLFREE,
-    OPT_TRANS_BAIDU,
     OPT_TRANS_TENCENT,
     OPT_TRANS_VOLCENGINE,
     OPT_TRANS_YANDEXFREE,
@@ -742,7 +739,7 @@ export const getThinkingCapability = ({
  * @param {Array<{value: string}>} supportedEfforts 模型支持的强度选项。
  * @returns {string|null} 规范化后的强度；模型没有强度参数时返回 null。
  */
-export const normalizeThinkingEffort = (effort, supportedEfforts = []) => {
+const normalizeThinkingEffort = (effort, supportedEfforts = []) => {
   const supported = supportedEfforts.map((item) => item.value);
   if (!supported.length) return null;
   // 接口默认由能力对象单独解析，不能再隐式等同于最高强度。
@@ -865,7 +862,7 @@ export const normalizeThinkingSettings = ({
  * @param {Object} apiSetting 原始接口配置。
  * @returns {Object} 归一化后的接口配置；字段未变化时返回原对象引用。
  */
-export const normalizeApiThinkingSetting = (apiSetting = {}) => {
+const normalizeApiThinkingSetting = (apiSetting = {}) => {
   if (
     !apiSetting ||
     typeof apiSetting !== "object" ||
@@ -983,7 +980,7 @@ const toGeminiEffortOptions = (efforts) =>
  * @param {string} [options.model] Gemini 模型名称。
  * @returns {Array<{value: string, label: string}>|null} 已知模型的强度选项；未知模型返回 null。
  */
-export const getGeminiThinkingEfforts = ({ apiType, model = "" }) => {
+const getGeminiThinkingEfforts = ({ apiType, model = "" }) => {
   const normalizedModel = normalizeGeminiModelName(model);
   const isKnownModel =
     isGemini25(normalizedModel) ||
@@ -1099,13 +1096,13 @@ export const OPT_LANGS_FROM_REVERSED = OPT_LANGS_FROM.map(([code, name]) => [
 ]);
 
 // CODE->名称
-export const OPT_LANGS_SPEC_NAME = new Map(
+const OPT_LANGS_SPEC_NAME = new Map(
   OPT_LANGS_FROM.map(([key, val]) => [key, val.split(" - ")[0]])
 );
 export const OPT_LANGS_SPEC_DEFAULT = new Map(
   OPT_LANGS_FROM.map(([key]) => [key, key])
 );
-export const OPT_LANGS_SPEC_DEFAULT_UC = new Map(
+const OPT_LANGS_SPEC_DEFAULT_UC = new Map(
   OPT_LANGS_FROM.map(([key]) => [key, key.toUpperCase()])
 );
 export const OPT_LANGS_TO_SPEC = {
@@ -1357,23 +1354,6 @@ ${INPUT_PLACE_GLOSSARY}
 ${INPUT_PLACE_TONE}
 Translate the text field of each object in the JSON array below into ${INPUT_PLACE_TO}. Keep the id unchanged and output a raw JSON array. Output ONLY the translated JSON result without any additional explanation:
 ${INPUT_PLACE_SEGMENTS}`;
-
-// const defaultSubtitlePrompt = `Goal: Convert raw subtitle event JSON into a clean, sentence-based JSON array.
-
-// Output (valid JSON array, output ONLY this array):
-// [{
-//   "text": "string",        // Full sentence with correct punctuation
-//   "translation": "string", // Translation in ${INPUT_PLACE_TO}
-//   "start": int,            // Start time (ms)
-//   "end": int,              // End time (ms)
-// }]
-
-// Guidelines:
-// 1. **Segmentation**: Merge sequential 'utf8' strings from 'segs' into full sentences, merging groups logically.
-// 2. **Punctuation**: Ensure proper sentence-final punctuation (., ?, !); add if missing.
-// 3. **Translation**: Translate 'text' into ${INPUT_PLACE_TO}, place result in 'translation'.
-// 4. **Special Cases**: '[Music]' (and similar cues) are standalone entries. Translate appropriately (e.g., '[音乐]', '[Musique]').
-// `;
 
 // 专家级AI词典系统提示词
 export const defaultDictPrompt = createEnglishDictionaryPrompt({
@@ -1630,7 +1610,6 @@ const defaultApi = {
   nobatchPrompt: "",
   nobatchUserPrompt: "",
   nobatchPromptSlug: "nobatch-translation-concise",
-  userPrompt: "",
   tone: BUILTIN_STONES[0], // 翻译风格
   placeholder: BUILTIN_PLACEHOLDERS[0], // 占位符
   placetag: BUILTIN_PLACETAGS[0], // 占位标签
@@ -1704,9 +1683,6 @@ const defaultApiOpts = {
     ...defaultApi,
     url: "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0",
     useBatchFetch: true,
-  },
-  [OPT_TRANS_BAIDU]: {
-    ...defaultApi,
   },
   [OPT_TRANS_TENCENT]: {
     ...defaultApi,
@@ -1885,9 +1861,9 @@ const DEFAULT_ENABLED_API_TYPES = new Set([
   OPT_TRANS_GOOGLE,
 ]);
 
-export const DEFAULT_API_NAME_GOOGLE = "Google";
-export const DEFAULT_API_NAME_GEMINI = "Gemini";
-export const DEFAULT_API_NAME_GEMINI_2 = "Gemini (OpenAI 兼容)";
+const DEFAULT_API_NAME_GOOGLE = "Google";
+const DEFAULT_API_NAME_GEMINI = "Gemini";
+const DEFAULT_API_NAME_GEMINI_2 = "Gemini (OpenAI 兼容)";
 
 const DEFAULT_API_NAMES = {
   [OPT_TRANS_GOOGLE]: DEFAULT_API_NAME_GOOGLE,
@@ -1938,7 +1914,7 @@ export function getApiDisplayName(api = {}) {
   return rawName;
 }
 
-export const DEFAULT_API_TYPE = OPT_TRANS_MICROSOFT;
+const DEFAULT_API_TYPE = OPT_TRANS_MICROSOFT;
 export const DEFAULT_API_SETTING = DEFAULT_API_LIST.find(
   (a) => a.apiType === DEFAULT_API_TYPE
 );

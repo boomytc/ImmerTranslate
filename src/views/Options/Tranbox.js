@@ -21,12 +21,10 @@ import {
   getPromptDisplayName,
   OPT_SKIPLANGS_SELECTION,
 } from "../../config";
-import ShortcutInput from "./ShortcutInput";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useBlurDraft } from "./optionHelpers";
 import { limitNumber } from "../../libs/utils";
 import { useTranbox } from "../../hooks/Tranbox";
-import { isExt } from "../../libs/client";
 import { useApiList, getApiDisplayName } from "../../hooks/Api";
 import ValidationInput from "../../hooks/ValidationInput";
 import { usePromptList } from "../../hooks/Prompt";
@@ -80,13 +78,6 @@ export default function Tranbox() {
     });
   };
 
-  const handleShortcutInput = useCallback(
-    (val) => {
-      updateTranbox({ tranboxShortcut: val });
-    },
-    [updateTranbox]
-  );
-
   const {
     transOpen,
     apiSlugs = [],
@@ -94,7 +85,6 @@ export default function Tranbox() {
     fromLang,
     toLang,
     toLang2 = "en",
-    tranboxShortcut,
     btnOffsetX,
     btnOffsetY,
     boxOffsetX = 0,
@@ -212,26 +202,15 @@ export default function Tranbox() {
             label={i18n("trigger_tranbox_shortcut")}
             description={i18n("settings_selection_shortcut_description")}
           >
-            {isExt ? (
-              <>
-                <ShortcutKeys keys={shortcutMap.selection} />
-                <IconButton
-                  size="small"
-                  onClick={openExtensionsShortcutsPage}
-                  aria-label={editShortcutLabel}
-                  title={editShortcutLabel}
-                >
-                  <EditIcon fontSize="small" />
-                </IconButton>
-              </>
-            ) : (
-              <ShortcutInput
-                compact
-                value={tranboxShortcut}
-                onChange={handleShortcutInput}
-                label={i18n("trigger_tranbox_shortcut")}
-              />
-            )}
+            <ShortcutKeys keys={shortcutMap.selection} />
+            <IconButton
+              size="small"
+              onClick={openExtensionsShortcutsPage}
+              aria-label={editShortcutLabel}
+              title={editShortcutLabel}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
           </SettingsRow>
         </SettingsCard>
       </SettingsSection>

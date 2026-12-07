@@ -1,5 +1,4 @@
 import {
-  OPT_TRANS_BAIDU,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_CUSTOMIZE,
   OPT_TRANS_DEEPLFREE,
@@ -33,14 +32,13 @@ export const isBuiltinAiSupported = () => {
  * Paid Google Cloud is not in this set.
  * Local engines (Ollama, DeepLX) keep working when the key field is blank.
  */
-export const KEYLESS_API_TYPES = new Set([
+const KEYLESS_API_TYPES = new Set([
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_CUSTOMIZE,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_MICROSOFT,
   OPT_TRANS_DEEPLFREE,
   OPT_TRANS_YANDEXFREE,
-  OPT_TRANS_BAIDU,
   OPT_TRANS_TENCENT,
   OPT_TRANS_VOLCENGINE,
   OPT_TRANS_OLLAMA,

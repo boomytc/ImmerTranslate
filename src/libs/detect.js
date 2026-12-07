@@ -14,6 +14,7 @@ import {
 import { browser } from "./browser";
 import { kissLog } from "./log";
 import { normalizeLanguageCode } from "./language";
+import { extractReliableBrowserLang } from "./detectFast";
 
 // 延迟读取，避免 apis/index.js 复用本模块时形成初始化环。
 const langdetectFns = () => {
@@ -62,12 +63,7 @@ export const tryDetectLang = async (text, langDetector = "-") => {
   if (!deLang) {
     try {
       const res = await browser?.i18n?.detectLanguage(text);
-      const lang = res?.languages?.[0]?.language;
-      const normalizedLang = normalizeLanguageCode(lang);
-      // 仅当识别置信度高 (isReliable) 且被当前插件支持时采纳
-      if (normalizedLang && (res?.isReliable || /^zh(?:[-_]|$)/i.test(lang))) {
-        deLang = normalizedLang;
-      }
+      deLang = extractReliableBrowserLang(res);
     } catch (err) {
       kissLog("detect lang local", err);
     }

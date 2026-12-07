@@ -29,5 +29,4 @@ const Logo = ({ size = 16, alt = "", className = "", style = {}, onClick }) => {
   );
 };
 
-export { FAVICON_BASE64 };
 export default Logo;

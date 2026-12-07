@@ -3,15 +3,11 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export function runCommand(
-  command,
-  args,
-  { cwd, capture = false, ...options } = {}
-) {
+function runCommand(command, args, { cwd, ...options } = {}) {
   const result = spawnSync(command, args, {
     cwd,
     encoding: "utf8",
-    stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
+    stdio: "inherit",
     maxBuffer: 64 * 1024 * 1024,
     shell: process.platform === "win32" && command === "pnpm",
     ...options,
@@ -25,7 +21,6 @@ export function runCommand(
       ),
       { status: result.status, stderr: result.stderr }
     );
-  return result.stdout?.trim() || "";
 }
 
 function sourceState(root) {
@@ -38,7 +33,7 @@ function sourceState(root) {
   return git("status", "--porcelain=v1") + git("diff", "HEAD", "--binary");
 }
 
-export function runChecks(root, base = "HEAD") {
+function runChecks(root, base = "HEAD") {
   let workflows = [];
   try {
     workflows = readdirSync(path.join(root, ".github/workflows"));
@@ -83,17 +78,11 @@ export function runChecks(root, base = "HEAD") {
     );
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  try {
-    const args = process.argv.slice(2).filter((arg) => arg !== "--");
-    if (args.length > 1)
-      throw new Error("Usage: pnpm check [-- <format-base>]");
-    runChecks(fileURLToPath(new URL("../../", import.meta.url)), args[0]);
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
-  }
+try {
+  const args = process.argv.slice(2).filter((arg) => arg !== "--");
+  if (args.length > 1) throw new Error("Usage: pnpm check [-- <format-base>]");
+  runChecks(fileURLToPath(new URL("../../", import.meta.url)), args[0]);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }

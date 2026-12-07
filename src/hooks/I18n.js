@@ -10,7 +10,7 @@ import { APP_CONTEXT_KEY } from "../libs/browser";
  * @param {string} defaultText 默认备用文本，缺少时使用 key
  * @returns {string} 本地化后的文本
  */
-export const getI18n = (uiLang, key, defaultText = key) => {
+const getI18n = (uiLang, key, defaultText = key) => {
   return I18N?.[key]?.[normalizeUiLang(uiLang)] ?? defaultText;
 };
 
@@ -20,7 +20,7 @@ export const getDocumentLang = (uiLang) =>
 // Bind the language and keep the lookup function stable until uiLang changes.
 // Consumers use it in memo and callback dependencies, so a new identity on every
 // render would invalidate their caches.
-export const useLangMap = (uiLang) => {
+const useLangMap = (uiLang) => {
   return useCallback(
     (key, defaultText = key) => getI18n(uiLang, key, defaultText),
     [uiLang]
@@ -30,7 +30,7 @@ export const useLangMap = (uiLang) => {
 /**
  * 同步扩展独立页面（Options / Popup）的 <html lang>，不影响宿主网页。
  */
-export const useDocumentLang = (uiLang) => {
+const useDocumentLang = (uiLang) => {
   useEffect(() => {
     if (typeof document === "undefined") return;
     const context = globalThis[APP_CONTEXT_KEY];

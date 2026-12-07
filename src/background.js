@@ -1072,7 +1072,7 @@ async function getUiLanguage() {
 
 /**
  * 监听扩展安装/升级事件 (onInstalled)。
- * 此时触发数据库默认初始化、右键菜单生成、CSP 网络过滤器注册、以及拉取网络订阅规则。
+ * 此时触发数据库默认初始化、右键菜单生成与 CSP 网络过滤器注册。
  */
 browser.runtime.onInstalled.addListener(async () => {
   const uiLang = await getUiLanguage();
@@ -1088,7 +1088,7 @@ browser.runtime.onInstalled.addListener(async () => {
 
 /**
  * 监听浏览器/扩展启动事件 (onStartup)。
- * 此时从本地恢复日志级别、清空不需要的翻译长缓存、重建右键菜单，并与云端同步设置、本地规则与订阅规则。
+ * 此时从本地恢复日志级别、清空不需要的翻译长缓存、重建右键菜单，并与云端同步设置与本地规则。
  */
 browser.runtime.onStartup.addListener(async () => {
   const { clearCache, contextMenuType, csplist, orilist, logLevel } =

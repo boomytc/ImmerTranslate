@@ -12,7 +12,6 @@ import {
   KV_SETTING_KEY,
   KV_RULES_KEY,
 } from "../config";
-import { isExt } from "./client";
 import { browser } from "./browser";
 import { kissLog } from "./log";
 import { debounce } from "./utils";
@@ -101,47 +100,19 @@ function preserveNewerSyncMeta(current, incoming) {
 }
 
 /**
- * 跨平台存储底层读取操作。
+ * 扩展本地存储底层读取操作。
  * @param {string} key 键名
- * @returns {Promise<string|null>} 读取到的原始字符串数据
+ * @returns {Promise<string|undefined>} 读取到的原始字符串数据
  */
 async function rawGet(key) {
-  if (isExt) {
-    const val = await browser.storage.local.get([key]);
-    return val[key];
-  }
-  return window.localStorage.getItem(key);
+  const val = await browser.storage.local.get([key]);
+  return val[key];
 }
 
 async function rawGetMany(keys) {
   const unique = [...new Set(keys)];
   if (!unique.length) return {};
-  if (isExt) {
-    return (await browser.storage.local.get(unique)) || {};
-  }
-  const result = {};
-  for (const key of unique) {
-    result[key] = window.localStorage.getItem(key);
-  }
-  return result;
-}
-
-/**
- * 写入序列化后的对象数据。
- * @param {string} key 键名
- * @param {Object|Array} obj 待存入 of JS 对象或数组
- */
-async function setObj(key, obj) {
-  return withTransaction(async (transaction) => {
-    if (key === STOKEY_SYNC) {
-      const current = await transaction.getObj(key);
-      return transaction.setObj(key, {
-        ...obj,
-        syncMeta: preserveNewerSyncMeta(current?.syncMeta, obj?.syncMeta),
-      });
-    }
-    await transaction.setObj(key, obj);
-  });
+  return (await browser.storage.local.get(unique)) || {};
 }
 
 /**
@@ -178,29 +149,10 @@ async function getObj(key) {
 /** Read and parse keys without the write lock. Extension reads share one get. */
 async function readStoredObjects(keys) {
   const unique = [...new Set(keys)];
-  if (isExt) {
-    const stored = await browser.storage.local.get(unique);
-    return Object.fromEntries(
-      unique.map((key) => [key, parseStoredValue(stored?.[key], key)])
-    );
-  }
-  const stored = {};
-  for (const key of unique) {
-    stored[key] = parseStoredValue(await rawGet(key), key);
-  }
-  return stored;
-}
-
-const get = rawGet;
-
-async function set(key, value) {
-  return withStorageLock(async (coordinator) => {
-    await coordinator.commit([{ key, value, previous: await rawGet(key) }]);
-  });
-}
-
-async function del(key) {
-  return withTransaction((transaction) => transaction.del(key));
+  const stored = await browser.storage.local.get(unique);
+  return Object.fromEntries(
+    unique.map((key) => [key, parseStoredValue(stored?.[key], key)])
+  );
 }
 
 function serializeStorageValue(value) {
@@ -244,8 +196,8 @@ export function withTransaction(operation) {
       }
       return originals.get(key).parsed;
     };
-    const stage = async (key, value, remove = false, options = {}) => {
-      let serialized = remove ? null : serializeStorageValue(value);
+    const stage = async (key, value, options = {}) => {
+      let serialized = serializeStorageValue(value);
       const current =
         (await read(key)) ??
         (key === STOKEY_SYNC && (options.syncStateUpdate || options.userEdit)
@@ -273,7 +225,7 @@ export function withTransaction(operation) {
         };
         serialized = serializeStorageValue(value);
       }
-      writes.set(key, { value, remove, serialized });
+      writes.set(key, { value, serialized });
       return value;
     };
     const transaction = {
@@ -281,14 +233,13 @@ export function withTransaction(operation) {
       getObjs: readMany,
       setObj: (key, value) => stage(key, value),
       discard: (key) => writes.delete(key),
-      del: (key) => stage(key, null, true),
       saveEdit: (key, valueOrFn, syncKey = SYNC_KEYS[key], options = {}) =>
         stageEdit(transaction, stage, key, valueOrFn, syncKey, options),
       updateSyncState: async (updater, { preserveDestination } = {}) => {
         const current = (await read(STOKEY_SYNC)) ?? DEFAULT_SYNC;
         const next = await updater(current, transaction);
         if (next === undefined) return current;
-        return stage(STOKEY_SYNC, next, false, {
+        return stage(STOKEY_SYNC, next, {
           preserveDestination,
           syncStateUpdate: true,
         });
@@ -383,7 +334,7 @@ async function stageEdit(
       changed: false,
       updateAt: meta.updateAt || 0,
     };
-  value = await stage(key, value, false, { userEdit: true });
+  value = await stage(key, value, { userEdit: true });
   let updateAt = meta.updateAt || 0;
   if (syncKey) {
     updateAt = Math.max(timestamp, updateAt + 1);
@@ -425,7 +376,7 @@ export function saveEdit(
 }
 
 /** Read business data and sync settings within the page's write boundary. */
-export function readSyncSnapshot(storageKey) {
+function readSyncSnapshot(storageKey) {
   return withTransaction(async (transaction) => {
     const batch = await transaction.getObjs([storageKey, STOKEY_SYNC]);
     const rawValue = batch[storageKey];
@@ -458,14 +409,8 @@ async function putObj(key, obj) {
  * 对外暴露的底层通用 storage 接口封装
  */
 export const storage = {
-  get,
-  set,
-  del,
-  setObj,
-  trySetObj,
   getObj,
   readStoredObjects,
-  putObj,
   withTransaction,
   saveEdit,
   readSyncSnapshot,
@@ -497,19 +442,19 @@ export const getSettingWithDefault = async () =>
   normalizeStoredSetting(await getSetting());
 
 // --- 用户翻译规则 (Rules) 数据存取 ---
-export const getRules = () => getObj(STOKEY_RULES);
+const getRules = () => getObj(STOKEY_RULES);
 export const getRulesWithDefault = async () =>
   (await getRules()) || DEFAULT_RULES;
 
 // --- 悬浮球 (Fab Button) 位置及偏好存取 ---
-export const getFab = () => getObj(STOKEY_FAB);
+const getFab = () => getObj(STOKEY_FAB);
 export const getFabWithDefault = async () =>
   normalizeFabConfig((await getFab()) || {});
 export const putFab = (obj) => putObj(STOKEY_FAB, obj);
 
 // --- 交互翻译框 (TranBox UI) 位置与大小存取 ---
 export const getTranBox = () => getObj(STOKEY_TRANBOX);
-export const putTranBox = (obj) => putObj(STOKEY_TRANBOX, obj);
+const putTranBox = (obj) => putObj(STOKEY_TRANBOX, obj);
 // 节流处理高频更新的 TranBox 位置写入
 export const debouncePutTranBox = debounce((obj) => {
   putTranBox(obj).catch((err) => {
@@ -518,7 +463,7 @@ export const debouncePutTranBox = debounce((obj) => {
 }, 300);
 
 // --- 云同步元数据 (Sync Settings & Timestamps) 存取 ---
-export const getSync = () => getObj(STOKEY_SYNC);
+const getSync = () => getObj(STOKEY_SYNC);
 export const getSyncWithDefault = async () => (await getSync()) || DEFAULT_SYNC;
 export const putSync = (obj, options) =>
   updateSyncState((current) => {

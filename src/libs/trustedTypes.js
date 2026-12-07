@@ -16,26 +16,14 @@ const validateScriptURL = (urlString) => {
     typeof browser?.runtime?.getURL === "function"
       ? browser.runtime.getURL("")
       : "";
-  if (extensionPrefix) {
-    const normalized = new URL(urlString).href;
-    if (!normalized.startsWith(extensionPrefix)) {
-      throw new TypeError("Blocked untrusted script URL");
-    }
-    return normalized;
+  if (!extensionPrefix) {
+    throw new TypeError("Blocked untrusted script URL");
   }
-
-  // 非扩展环境下仅放行同源脚本地址，避免放行任意第三方脚本。
-  if (
-    typeof globalThis.location?.origin === "string" &&
-    globalThis.location.origin !== "null"
-  ) {
-    const parsed = new URL(urlString, globalThis.location.href);
-    if (parsed.origin === globalThis.location.origin) {
-      return parsed.href;
-    }
+  const normalized = new URL(urlString).href;
+  if (!normalized.startsWith(extensionPrefix)) {
+    throw new TypeError("Blocked untrusted script URL");
   }
-
-  throw new TypeError("Blocked untrusted script URL");
+  return normalized;
 };
 
 // JSDoc 类型的 Trusted Types 辅助工具类
@@ -58,7 +46,6 @@ export const trustedTypesHelper = (() => {
       policy = globalThis.trustedTypes.createPolicy(POLICY_NAME, {
         // 使用 DOMPurify 清洗注入的 HTML，保证译文容器中没有恶意代码
         createHTML: (string) => DOMPurify.sanitize(string),
-        createScript: (string) => string,
         createScriptURL: (string) => validateScriptURL(string),
       });
     } catch {
@@ -80,16 +67,6 @@ export const trustedTypesHelper = (() => {
         : DOMPurify.sanitize(htmlString);
     },
     /**
-     * 创建符合可信类型的 Script 脚本，若不支持则原样返回
-     * @param {string} scriptString
-     */
-    createScript: (scriptString) => {
-      const trustedPolicy = createPolicy();
-      return trustedPolicy
-        ? trustedPolicy.createScript(scriptString)
-        : scriptString;
-    },
-    /**
      * 创建符合可信类型的 ScriptURL 脚本地址，并校验其属于受信任来源
      * @param {string} urlString
      */
@@ -99,10 +76,5 @@ export const trustedTypesHelper = (() => {
         ? trustedPolicy.createScriptURL(urlString)
         : validateScriptURL(urlString);
     },
-    /**
-     * 判断当前 Trusted Types 策略是否生效
-     * @returns {boolean}
-     */
-    isEnabled: () => policy !== null,
   };
 })();

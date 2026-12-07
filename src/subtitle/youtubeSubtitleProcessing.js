@@ -6,8 +6,7 @@ import {
 import { logger } from "../libs/log.js";
 import { normalizeLanguageCode } from "../libs/language.js";
 import { isNonSpeechSegment } from "./subtitleTextClassification.js";
-
-const NO_SPACE_LANGUAGES = ["zh", "ja", "ko", "th", "lo", "km", "my"];
+import { NO_SPACE_LANGUAGES } from "./subtitleBoundaryProtocol.js";
 
 /**
  * YouTube 字幕文本处理层。
@@ -37,7 +36,7 @@ export function getFromLang(lang) {
  * @param {string} [utf8=""] 原始 utf8 字幕片段文本。
  * @returns {string} 可展示和断句的纯文本。
  */
-export function cleanTimedText(utf8 = "") {
+function cleanTimedText(utf8 = "") {
   return (
     String(utf8)
       .replace(/<[^>]+>/g, "")
@@ -115,7 +114,7 @@ function mergeSegmentText(prevText, nextText, useSpace) {
  *
  * @param {Array<object>} [rawEvents=[]] YouTube 原始 json3 events。
  * @param {string} [fromLang="auto"] 字幕源语言代码。
- * @returns {{events:Array<object>, flatEvents:Array<object>, filteredNonSpeechCount:number}}
+ * @returns {{events:Array<object>, flatEvents:Array<object>}}
  */
 export function prepareTimedTextEvents(rawEvents = [], fromLang = "auto") {
   const sourceEvents = Array.isArray(rawEvents) ? rawEvents : [];
@@ -124,7 +123,6 @@ export function prepareTimedTextEvents(rawEvents = [], fromLang = "auto") {
   );
   const events = [];
   const flatEvents = [];
-  let filteredNonSpeechCount = 0;
   let buffer = null;
   let lastVisibleEventKey = "";
 
@@ -178,7 +176,6 @@ export function prepareTimedTextEvents(rawEvents = [], fromLang = "auto") {
       if (isNonSpeechSegment(text)) {
         // 在声音说明开始处结束前一个语音片段，保留真实静音间隔供后续断句判断。
         if (!buffer || start > buffer.start) flushBuffer(start);
-        filteredNonSpeechCount += 1;
         continue;
       }
 
@@ -244,7 +241,6 @@ export function prepareTimedTextEvents(rawEvents = [], fromLang = "auto") {
         Number.isFinite(item.end) &&
         item.end > item.start
     ),
-    filteredNonSpeechCount,
   };
 }
 
@@ -516,25 +512,17 @@ export function formatSubtitles(
  * @param {object} [setting={}] 字幕处理配置。
  * @returns {Array<object>} 格式化后的字幕条目。
  */
-export function builtinSegment(_events, flatEvents, fromLang, setting = {}) {
-  return runBuiltinSegmentation({
-    flatEvents,
-    fromLang,
-    longSentenceThreshold: setting.longSentenceThreshold,
-  });
-}
-
-/**
- * 运行规则断句，并始终返回标准 SubtitleCue 结构。
- */
-export function runBuiltinSegmentation({
+export function builtinSegment(
+  _events,
   flatEvents = [],
   fromLang = "auto",
-  longSentenceThreshold = 120,
-} = {}) {
+  setting = {}
+) {
   logger.info("Youtube Provider: Sentence break mode: RULE");
   return (
-    formatSubtitles(flatEvents, fromLang, { longSentenceThreshold }) || []
+    formatSubtitles(flatEvents, fromLang, {
+      longSentenceThreshold: setting.longSentenceThreshold ?? 120,
+    }) || []
   ).map((item) => ({
     start: item.start,
     end: item.end,

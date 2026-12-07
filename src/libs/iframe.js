@@ -26,8 +26,8 @@ export const sendIframeMsg = (action, args) => {
   });
 };
 
-export const MSG_FRAME_RUNTIME_QUERY = "frame_runtime_query";
-export const MSG_FRAME_RUNTIME_STATE = "frame_runtime_state";
+const MSG_FRAME_RUNTIME_QUERY = "frame_runtime_query";
+const MSG_FRAME_RUNTIME_STATE = "frame_runtime_state";
 
 export function frameRuntimeState(state) {
   const pagePatch = Object.fromEntries(
@@ -90,7 +90,7 @@ function isChildFrameSource(win, source) {
   return false;
 }
 
-export function replyFrameRuntime(event, state) {
+function replyFrameRuntime(event, state) {
   if (event?.data?.action !== MSG_FRAME_RUNTIME_QUERY) return false;
   const hostWindow = event.currentTarget || window;
   if (!isChildFrameSource(hostWindow, event.source)) return false;

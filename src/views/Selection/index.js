@@ -123,10 +123,10 @@ function SelectionContent({
  * @param {Array} props.transApis - Enabled translation API settings.
  * @param {Object} props.langDetector - Language detector settings.
  */
-export default function Selection({ extStyles, ...props }) {
+export default function Selection(props) {
   return (
     <SettingProvider context="tranbox">
-      <ThemeProvider styles={extStyles} isolateRem>
+      <ThemeProvider isolateRem>
         <SelectionContent {...props} />
       </ThemeProvider>
     </SettingProvider>

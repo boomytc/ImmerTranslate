@@ -553,7 +553,7 @@ export function parseTerms(termsString) {
  * @param {Array|object} parsedTerms
  * @returns {RegExp|null}
  */
-export function buildTermsRegex(parsedTerms) {
+function buildTermsRegex(parsedTerms) {
   const terms = toTermList(parsedTerms);
   if (terms.length === 0) return null;
   const { patterns } = buildBranchSlotTable(terms);

@@ -4,9 +4,8 @@ import path from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import { toManifestVersion, validateReleaseSources } from "./version-files.mjs";
 
-export const RELEASE_CLIENTS = ["chrome", "edge"];
-export const sha256 = (bytes) =>
-  createHash("sha256").update(bytes).digest("hex");
+const RELEASE_CLIENTS = ["chrome", "edge"];
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 const EOCD_SIGNATURE = 0x06054b50;
 const CDFH_SIGNATURE = 0x02014b50;
@@ -33,7 +32,7 @@ function findEocdOffset(buffer) {
   return -1;
 }
 
-export async function readZipEntry(zipPath, entryPath) {
+async function readZipEntry(zipPath, entryPath) {
   const buffer = await readFile(zipPath);
   const eocdOffset = findEocdOffset(buffer);
   if (eocdOffset === -1) {
@@ -142,7 +141,7 @@ export async function readZipEntry(zipPath, entryPath) {
   throw new Error(`ZIP entry not found: ${entryPath} in ${zipPath}`);
 }
 
-export async function describeArtifacts(root, tag, sha) {
+async function describeArtifacts(root, tag, sha) {
   const { version } = await validateReleaseSources(root, tag);
   const manifestVersion = toManifestVersion(version);
   if (!/^[a-f0-9]{40}$/.test(sha))

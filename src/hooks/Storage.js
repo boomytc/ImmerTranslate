@@ -66,14 +66,6 @@ export function useStorage(key, defaultVal = null, syncKey = "") {
     [save]
   );
 
-  const remove = useCallback(() => {
-    const scope = scopeRef.current;
-    if (!scope?.active || scope.key !== key) return Promise.resolve();
-    const pending = scope.state.remove();
-    pending.catch((error) => kissLog("Storage removal failed", key, error));
-    return pending;
-  }, [key]);
-
   const reload = useCallback(() => {
     const scope = scopeRef.current;
     if (!scope?.active || scope.key !== key) return Promise.resolve();
@@ -83,5 +75,5 @@ export function useStorage(key, defaultVal = null, syncKey = "") {
     );
   }, [key]);
 
-  return { ...snapshot, save, update, remove, reload };
+  return { ...snapshot, save, update, reload };
 }

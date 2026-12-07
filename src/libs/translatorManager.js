@@ -399,8 +399,6 @@ export default class TranslatorManager {
         this._fabManager = new FabManager({
           processActions: this.#processActions.bind(this),
           fabConfig: freshConfig,
-          getSelectionEnabled: () =>
-            Boolean(this._transboxManager?.isEnabled()),
           autoShow: false,
         });
       }
@@ -457,7 +455,6 @@ export default class TranslatorManager {
       this._fabManager = new FabManager({
         processActions: this.#processActions.bind(this),
         fabConfig: this.#cloneConfig(this.#fabConfig),
-        getSelectionEnabled: () => Boolean(this._transboxManager?.isEnabled()),
       });
     }
   }

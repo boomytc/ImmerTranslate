@@ -9,7 +9,7 @@ import { normalizeOptionsPath } from "./paths";
 
 const WIDE_PAGE_PATHS = new Set(["/apis", "/prompts"]);
 
-export const isWideOptionsPage = (pathname) =>
+const isWideOptionsPage = (pathname) =>
   WIDE_PAGE_PATHS.has(normalizeOptionsPath(pathname));
 
 export default function Layout() {
@@ -238,7 +238,7 @@ export default function Layout() {
   );
 }
 
-export function getNavigationFocusTargets(navigation) {
+function getNavigationFocusTargets(navigation) {
   if (!navigation) return [];
   return Array.from(
     navigation.querySelectorAll(

@@ -1,19 +1,19 @@
 import { httpStatusFromError } from "./modelList";
 
 /** Reuse the connection-test copy when the failure kind is the same. */
-export const PAGE_TRANSLATE_INVALID_KEY = "test_connection_invalid_key";
-export const PAGE_TRANSLATE_HTTP = "test_connection_http";
-export const PAGE_TRANSLATE_NETWORK = "test_connection_network";
+const PAGE_TRANSLATE_INVALID_KEY = "test_connection_invalid_key";
+const PAGE_TRANSLATE_HTTP = "test_connection_http";
+const PAGE_TRANSLATE_NETWORK = "test_connection_network";
 /** Distinct: the active service is off or has no usable endpoint. */
-export const PAGE_TRANSLATE_SERVICE = "page_translate_service_unavailable";
+const PAGE_TRANSLATE_SERVICE = "page_translate_service_unavailable";
 /** Distinct: page translate can also switch service or open settings. */
-export const PAGE_TRANSLATE_FAILED = "page_translate_failed";
+const PAGE_TRANSLATE_FAILED = "page_translate_failed";
 /** Distinct: the hover bubble should not say the page translation failed. */
-export const HOVER_TRANSLATE_FAILED = "hover_translate_failed";
+const HOVER_TRANSLATE_FAILED = "hover_translate_failed";
 /** Distinct: the selection panel should not say the page or hover translation failed. */
-export const SELECTION_TRANSLATE_FAILED = "selection_translate_failed";
+const SELECTION_TRANSLATE_FAILED = "selection_translate_failed";
 /** Distinct: the input box should not say the page, hover, or selection translation failed. */
-export const INPUT_TRANSLATE_FAILED = "input_translate_failed";
+const INPUT_TRANSLATE_FAILED = "input_translate_failed";
 
 const INVALID_KEY_RE =
   /invalid(?:\s+|[_-])?(?:api(?:\s+|[_-])?)?key|incorrect api key|api key is invalid|unauthorized/i;

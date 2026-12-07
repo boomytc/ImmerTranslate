@@ -5,7 +5,7 @@
 
 import { CLIENT_EXTS, CLIENT_CHROME } from "../config";
 
-export const client = process.env.REACT_APP_CLIENT; // 获取当前的客户端标识
+const client = process.env.REACT_APP_CLIENT; // 获取当前的客户端标识
 export const isExt = CLIENT_EXTS.includes(client); // 是否为浏览器扩展环境
 // Edge 产物直接复用 Chrome 构建，因此编译时同样以 CLIENT_CHROME 标识。
 export const isAutoTranslateClipboardSupported = client === CLIENT_CHROME;

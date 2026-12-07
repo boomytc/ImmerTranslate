@@ -5,7 +5,6 @@ import {
   STOKEY_SETTING,
 } from "../config";
 import { matchingBlacklistEntries } from "./blacklist";
-import { isExt } from "./client";
 import { withFeatureBlacklists } from "./featureBlacklists";
 import { applyParentRuntime, queryParentFrameRuntime } from "./iframe";
 import { LOCATION_CHANGE_EVENT } from "./locationHook";
@@ -25,14 +24,13 @@ import { getStorageState } from "./storageState";
 import { readSiteTransOpen } from "../views/Action/sitePolicy";
 import TranslatorManager from "./translatorManager";
 
-export function ensureLocationHook() {
-  if (!isExt) return;
+function ensureLocationHook() {
   void Promise.resolve(sendBgMsg(MSG_INSTALL_LOCATION_HOOK)).catch((error) => {
     logger.info("location hook", error);
   });
 }
 
-export function watchPageLocation(onChange) {
+function watchPageLocation(onChange) {
   if (typeof window === "undefined") return () => {};
   const notify = () => onChange(window.location.href);
   window.addEventListener(LOCATION_CHANGE_EVENT, notify);
@@ -55,7 +53,7 @@ function subscribeStorage(key, defaultValue, onData) {
   return unsubscribe;
 }
 
-export class PageRuntime {
+class PageRuntime {
   #started = false;
   #generation = 0;
   #lifecycle = 0;

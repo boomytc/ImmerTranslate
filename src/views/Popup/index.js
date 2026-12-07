@@ -150,7 +150,7 @@ function useFitSeparateWindow(enabled, panelRef) {
 /**
  * Text translation panel for direct input in the popup.
  */
-export function Trantab({ isSeparate = false }) {
+function Trantab({ isSeparate = false }) {
   useSeparateWindowBounds(isSeparate);
   const panelRef = useRef(null);
   const [text, setText] = useState("");

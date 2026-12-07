@@ -22,7 +22,6 @@ import {
   OPT_TRANS_CEREBRAS,
   OPT_TRANS_ZAI,
   OPT_TRANS_EPHONEAI,
-  OPT_TRANS_BAIDU,
   OPT_TRANS_TENCENT,
   OPT_TRANS_VOLCENGINE,
   OPT_TRANS_YANDEX,
@@ -70,7 +69,6 @@ import {
   BUILTIN_STONES,
 } from "../config";
 import { genDeeplFree } from "./deepl";
-import { genBaidu } from "./baidu";
 import { interpreter } from "../libs/interpreter";
 import {
   parseJsonObj,
@@ -497,7 +495,7 @@ const parseAIRes = (raw, useBatchFetch = true) => {
  * @param {number} totalCount 预期的总段落数 (texts.length)
  * @returns {Array<{ id: number, result: [string, string] }>} 严格按合法 id 对齐的结果列表
  */
-export const alignBatchTranslations = (items, totalCount) => {
+const alignBatchTranslations = (items, totalCount) => {
   if (!Array.isArray(items) || items.length === 0 || totalCount <= 0) {
     return [];
   }
@@ -1632,7 +1630,6 @@ const genReqFuncs = {
   [OPT_TRANS_DEEPLX]: genDeeplX,
   [OPT_TRANS_EPHONEAI]: genOpenAI,
   [OPT_TRANS_APIMART]: genOpenAI,
-  [OPT_TRANS_BAIDU]: genBaidu,
   [OPT_TRANS_TENCENT]: genTencent,
   [OPT_TRANS_VOLCENGINE]: genVolcengine,
   [OPT_TRANS_OPENAI]: genOpenAI,
@@ -1694,7 +1691,7 @@ const genInit = ({
  * @param {*}
  * @returns
  */
-export const genTransReq = async ({ reqHook, ...args }) => {
+const genTransReq = async ({ reqHook, ...args }) => {
   const {
     apiType,
     apiSlug,
@@ -1703,7 +1700,6 @@ export const genTransReq = async ({ reqHook, ...args }) => {
     batchUserPrompt,
     batchProtocol,
     subtitlePrompt,
-    // userPrompt,
     nobatchPrompt = defaultNobatchPrompt,
     nobatchUserPrompt = defaultNobatchUserPrompt,
     useBatchFetch,
@@ -1865,7 +1861,7 @@ export const genTransReq = async ({ reqHook, ...args }) => {
  * @param {*} param3
  * @returns
  */
-export const parseTransRes = async (
+const parseTransRes = async (
   res,
   {
     texts,
@@ -1879,7 +1875,6 @@ export const parseTransRes = async (
     userMsg,
     apiType,
     useBatchFetch,
-    batchProtocol,
     textFormat = "text",
     googleUrl = "",
   }
@@ -1990,18 +1985,6 @@ export const parseTransRes = async (
       ];
     case OPT_TRANS_DEEPLX:
       return [[res?.data, res?.source_lang]];
-    case OPT_TRANS_BAIDU:
-      if (res.type === 1) {
-        return [
-          [
-            Object.keys(JSON.parse(res.result).content[0].mean[0].cont)[0],
-            res.from,
-          ],
-        ];
-      } else if (res.type === 2) {
-        return [[res.data.map((item) => item.dst).join(" "), res.from]];
-      }
-      break;
     case OPT_TRANS_TENCENT:
       return res?.auto_translation?.map((text) => [text, res?.src_lang]);
     case OPT_TRANS_VOLCENGINE:

@@ -305,7 +305,6 @@ export const OPTIONS_STYLES = String.raw`
   gap: 12px;
   margin: 0 0 10px;
 }
-.kt-options-section-title,
 .kt-settings-section__header > h2,
 .kt-settings-section > h2 {
   margin: 0;

@@ -1,10 +1,6 @@
 const paths = require("react-scripts/config/paths");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
-const { WebpackManifestPlugin } = require("webpack-manifest-plugin");
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
-// const webpack = require("webpack");
-
-console.log("process.env.REACT_APP_CLIENT", process.env.REACT_APP_CLIENT);
 
 // 方案 A：浏览器扩展的 Webpack 覆盖配置 (Popup, Options, Background, Content Scripts)
 const extWebpack = (config, env) => {
@@ -69,9 +65,6 @@ const extWebpack = (config, env) => {
       template: paths.appHtml,
       filename: "popup.html",
       minify,
-    }),
-    new WebpackManifestPlugin({
-      fileName: "asset-manifest.json",
     }),
     new MiniCssExtractPlugin({
       filename: "css/[name].css",

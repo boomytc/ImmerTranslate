@@ -1,5 +1,4 @@
 import { GLOBAL_KEY, MSG_SAVE_RULE } from "../../config";
-import { isExt } from "../../libs/client";
 import { sendBgMsg } from "../../libs/msg";
 import {
   findMatchingRule,
@@ -47,7 +46,7 @@ export function readSiteTransOpen(href, rules, pattern) {
 /**
  * 本站开关只写选定范围：默认当前主机，调用方也可明确选用宽范围。
  */
-export function sitePolicyRecord(href, rules, transOpen, pattern) {
+function sitePolicyRecord(href, rules, transOpen, pattern) {
   const resolved = pattern || siteRulePattern(href, rules);
   if (!resolved || resolved === GLOBAL_KEY) return null;
   return { pattern: resolved, transOpen: siteTransOpenValue(transOpen) };
@@ -57,7 +56,7 @@ export async function writeSiteTransOpen(
   href,
   transOpen,
   rules,
-  { throughBackground = isExt, pattern } = {}
+  { throughBackground = true, pattern } = {}
 ) {
   const record = sitePolicyRecord(href, rules, transOpen, pattern);
   if (!record) return null;
@@ -69,7 +68,7 @@ export async function writeSiteTransOpen(
 export async function writeSiteApiSlug(
   href,
   apiSlug,
-  { throughBackground = isExt } = {}
+  { throughBackground = true } = {}
 ) {
   const slug = typeof apiSlug === "string" ? apiSlug.trim() : "";
   if (!href || !slug || slug === GLOBAL_KEY) return null;

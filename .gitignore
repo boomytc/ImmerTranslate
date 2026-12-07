@@ -33,6 +33,4 @@ package-lock.json
 *.zip
 .repomixignore
 .agents/*
-!.agents/skills/
-.agents/skills/*
 .claude

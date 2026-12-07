@@ -24,7 +24,6 @@ import {
 } from "../../config";
 import { useI18n } from "../../hooks/I18n";
 import { getStorageState } from "../../libs/storageState";
-import { isExt } from "../../libs/client";
 import { kissLog } from "../../libs/log";
 import { sendBgMsg } from "../../libs/msg";
 import { createMenuKeyDownHandler } from "../../libs/menuFocus";
@@ -47,7 +46,7 @@ import FabQuickOptions from "./FabQuickOptions";
 
 // Flip and shift the menu near viewport edges. The FAB can reach any corner,
 // so fallback placements cover all sides to prevent clipping.
-export const FAB_POPPER_MODIFIERS = [
+const FAB_POPPER_MODIFIERS = [
   {
     name: "flip",
     enabled: true,
@@ -86,10 +85,9 @@ export const FAB_POPPER_MODIFIERS = [
  * Floating translation action button for content pages.
  * Supports dragging, edge snapping, and a Material 3 action menu.
  */
-export function ContentFabContent({
+function ContentFabContent({
   fabConfig = {},
   processActions,
-  getSelectionEnabled = () => false,
   getFabPageState,
 }) {
   const i18n = useI18n();
@@ -414,15 +412,7 @@ export function ContentFabContent({
     // Navigation can synchronously deactivate this page. Do not restore focus
     // afterward, which would reveal the FAB again when returning to this tab.
     closeMenu();
-    if (isExt) {
-      sendBgMsg(MSG_OPEN_OPTIONS);
-    } else {
-      window.open(
-        process.env.REACT_APP_OPTIONSPAGE,
-        "_blank",
-        "noopener,noreferrer"
-      );
-    }
+    sendBgMsg(MSG_OPEN_OPTIONS);
   }, [closeMenu]);
 
   // Ignore pointer clicks immediately trailing a drag while keeping keyboard activation responsive.
@@ -508,10 +498,8 @@ export function ContentFabContent({
     <>
       <Draggable
         key="fab"
-        snapEdge // Keep edge snapping independent of the half-hide preference.
         halfHide={halfHide}
         idleOpacity={opacity}
-        fitContent // The fixed menu must not be constrained by the FAB wrapper.
         expanded={opensMenu && open} // Keep the anchor fully revealed while the menu is open.
         {...fabProps}
         show={showFab}

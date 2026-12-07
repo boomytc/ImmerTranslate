@@ -9,7 +9,7 @@ import Link from "@mui/material/Link";
 import { useSetting } from "../../hooks/Setting";
 import { useI18n } from "../../hooks/I18n";
 import { useAlert } from "../../hooks/Alert";
-import { isAutoTranslateClipboardSupported, isExt } from "../../libs/client";
+import { isAutoTranslateClipboardSupported } from "../../libs/client";
 import { browser } from "../../libs/browser";
 import {
   CLIPBOARD_READ_PERMISSION,
@@ -72,7 +72,7 @@ export function openExtensionsShortcutsPage() {
 /**
  * 展示扩展版快捷键的组件 (仅 Extension 模式)
  */
-export function ExtCommands() {
+function ExtCommands() {
   const [commands, setCommands] = useState([]);
   const i18n = useI18n();
 
@@ -118,7 +118,7 @@ export function ExtCommands() {
   );
 }
 
-export function AutoTranslateClipboardSetting({ value, onChange }) {
+function AutoTranslateClipboardSetting({ value, onChange }) {
   const i18n = useI18n();
   const alert = useAlert();
   const [hasPermission, setHasPermission] = useState(null);
@@ -198,13 +198,13 @@ export default function Settings() {
   const updateField = (name, value) => {
     switch (name) {
       case "contextMenuType":
-        isExt && sendBgMsg(MSG_CONTEXT_MENUS, value);
+        sendBgMsg(MSG_CONTEXT_MENUS, value);
         break;
       case "csplist":
-        isExt && sendBgMsg(MSG_UPDATE_CSP, { csplist: value });
+        sendBgMsg(MSG_UPDATE_CSP, { csplist: value });
         break;
       case "orilist":
-        isExt && sendBgMsg(MSG_UPDATE_CSP, { orilist: value });
+        sendBgMsg(MSG_UPDATE_CSP, { orilist: value });
         break;
       default:
     }
@@ -236,20 +236,18 @@ export default function Settings() {
       resetBlacklistDraft();
       resetOrilistDraft();
       resetCsplistDraft();
-      if (isExt) {
-        if (imported.contextMenuType !== undefined) {
-          sendBgMsg(MSG_CONTEXT_MENUS, imported.contextMenuType);
-        }
-        const cspPayload = {};
-        if (imported.csplist !== undefined) {
-          cspPayload.csplist = imported.csplist;
-        }
-        if (imported.orilist !== undefined) {
-          cspPayload.orilist = imported.orilist;
-        }
-        if (Object.keys(cspPayload).length > 0) {
-          sendBgMsg(MSG_UPDATE_CSP, cspPayload);
-        }
+      if (imported.contextMenuType !== undefined) {
+        sendBgMsg(MSG_CONTEXT_MENUS, imported.contextMenuType);
+      }
+      const cspPayload = {};
+      if (imported.csplist !== undefined) {
+        cspPayload.csplist = imported.csplist;
+      }
+      if (imported.orilist !== undefined) {
+        cspPayload.orilist = imported.orilist;
+      }
+      if (Object.keys(cspPayload).length > 0) {
+        sendBgMsg(MSG_UPDATE_CSP, cspPayload);
       }
       alert.success(i18n("import_success"));
     } catch (err) {
@@ -325,25 +323,23 @@ export default function Settings() {
         {/* 通用设置 */}
         <SettingsSection title={i18n("general")}>
           <SettingsCard>
-            {isExt && (
-              <SettingsRow label={i18n("popup_default_view")}>
-                <SettingsSegmented
-                  value={normalizedPopupDefaultView}
-                  label={i18n("popup_default_view")}
-                  onChange={(value) => updateField("popupDefaultView", value)}
-                  items={[
-                    {
-                      value: OPT_POPUP_DEFAULT_VIEW_PAGE,
-                      label: i18n("popup_default_view_page"),
-                    },
-                    {
-                      value: OPT_POPUP_DEFAULT_VIEW_TEXT,
-                      label: i18n("popup_default_view_text"),
-                    },
-                  ]}
-                />
-              </SettingsRow>
-            )}
+            <SettingsRow label={i18n("popup_default_view")}>
+              <SettingsSegmented
+                value={normalizedPopupDefaultView}
+                label={i18n("popup_default_view")}
+                onChange={(value) => updateField("popupDefaultView", value)}
+                items={[
+                  {
+                    value: OPT_POPUP_DEFAULT_VIEW_PAGE,
+                    label: i18n("popup_default_view_page"),
+                  },
+                  {
+                    value: OPT_POPUP_DEFAULT_VIEW_TEXT,
+                    label: i18n("popup_default_view_text"),
+                  },
+                ]}
+              />
+            </SettingsRow>
             {isAutoTranslateClipboardSupported && (
               <AutoTranslateClipboardSetting
                 value={autoTranslateClipboard}

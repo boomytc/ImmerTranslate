@@ -15,7 +15,7 @@ const providers = [
 ];
 
 /** Persist only the subtitle position against the latest stored settings. */
-export function persistSubtitlePosition(positionRatio) {
+function persistSubtitlePosition(positionRatio) {
   return saveEdit(STOKEY_SETTING, (currentSetting) => ({
     ...currentSetting,
     subtitleSetting: {

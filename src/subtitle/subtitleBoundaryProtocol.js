@@ -1,6 +1,6 @@
 import { isNonSpeechSegment } from "./subtitleTextClassification.js";
 
-const NO_SPACE_LANGUAGES = ["zh", "ja", "ko", "th", "lo", "km", "my"];
+export const NO_SPACE_LANGUAGES = ["zh", "ja", "ko", "th", "lo", "km", "my"];
 
 /** 判断源语言是否通常不以空格分隔词语，用于重建自然的原文。 */
 const isNoSpaceSubtitleLanguage = (lang = "") =>

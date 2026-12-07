@@ -21,10 +21,12 @@ const isRetryableError = (error) => {
   return isNetworkError(error);
 };
 
-const normalizePoolLimit = (limit) => {
-  const num = Number(limit);
-  return Number.isFinite(num) && num >= 1 ? Math.floor(num) : 1;
+export const normalizePositiveInt = (value, fallback = 1) => {
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 1 ? Math.floor(num) : fallback;
 };
+
+const normalizePoolLimit = (limit) => normalizePositiveInt(limit, 1);
 
 /**
  * 任务池（TaskPool）

@@ -4,7 +4,7 @@ import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import { useEffect, useRef, useState } from "react";
 import { kissLog } from "../../libs/log";
 
-const VISUALLY_HIDDEN_STYLE = {
+export const VISUALLY_HIDDEN_STYLE = {
   width: 1,
   height: 1,
   position: "absolute",

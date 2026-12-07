@@ -103,7 +103,6 @@ export class BilingualSubtitleManager {
     this.#abortController?.abort(); // 中止未返回的底层请求
     this.#abortController = null;
     this.#releaseInflightSubtitles();
-    this.onSubtitleUpdate = null;
     this.#removeEventListeners(); // 解绑视频播放监听
     this.#cleanupDragging?.();
     this.#cleanupDragging = null;
@@ -630,15 +629,6 @@ export class BilingualSubtitleManager {
       if (this.#formattedSubtitles[currentSubtitleIndexNow] === subtitle) {
         this.#updateCaptionDisplay(subtitle);
       }
-
-      if (this.onSubtitleUpdate) {
-        this.onSubtitleUpdate({
-          start: subtitle.start,
-          end: subtitle.end,
-          text: subtitle.text,
-          translation: subtitle.translation,
-        });
-      }
     };
 
     const updateSubtitleTranslation = (
@@ -732,23 +722,6 @@ export class BilingualSubtitleManager {
         this.#inflightSubtitles.delete(subtitle);
       }
     }
-  }
-
-  /**
-   * 增量追加新的分段字幕（用于流式加载或 AI 异步分块翻译追加）
-   *
-   * @param {Array<object>} newSubtitlesChunk - 待追加的字幕段块
-   */
-  appendSubtitles(newSubtitlesChunk) {
-    if (!newSubtitlesChunk || newSubtitlesChunk.length === 0) {
-      return;
-    }
-
-    logger.info(
-      `Bilingual Subtitle Manager: Appending ${newSubtitlesChunk.length} new subtitles...`
-    );
-
-    this.syncSubtitles({ forceTriggerTranslations: true });
   }
 
   /**

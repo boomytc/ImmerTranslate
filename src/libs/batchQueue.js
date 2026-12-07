@@ -4,11 +4,7 @@ import {
   DEFAULT_BATCH_LENGTH,
 } from "../config";
 import { createAbortError } from "./request";
-
-const normalizePositiveInt = (value, fallback) => {
-  const num = Number(value);
-  return Number.isFinite(num) && num >= 1 ? Math.floor(num) : fallback;
-};
+import { normalizePositiveInt } from "./pool";
 
 export const normalizeBatchConcurrency = (batchConcurrency) =>
   normalizePositiveInt(batchConcurrency, 1);

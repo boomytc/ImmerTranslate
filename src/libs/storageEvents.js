@@ -1,6 +1,5 @@
 import { kissLog } from "./log";
 import { browser } from "./browser";
-import { isExt } from "./client";
 
 const listeners = new Map();
 const invalidationListeners = new Map();
@@ -30,25 +29,13 @@ function watchPlatformEvents() {
   const onExtensionChange = (changes, areaName) => {
     if (areaName === "local") Object.keys(changes).forEach(invalidate);
   };
-  const onWebChange = (event) => {
-    if (event.storageArea && event.storageArea !== window.localStorage) return;
-    invalidate(event.key);
-  };
-  if (isExt) {
-    browser?.storage?.onChanged?.addListener?.(onExtensionChange);
-  } else if (typeof window !== "undefined") {
-    window.addEventListener("storage", onWebChange);
-  }
+  browser?.storage?.onChanged?.addListener?.(onExtensionChange);
   if (typeof window !== "undefined") {
     window.addEventListener("focus", onResume);
     window.addEventListener("pageshow", onPageShow);
   }
   return () => {
-    if (isExt) {
-      browser?.storage?.onChanged?.removeListener?.(onExtensionChange);
-    } else if (typeof window !== "undefined") {
-      window.removeEventListener("storage", onWebChange);
-    }
+    browser?.storage?.onChanged?.removeListener?.(onExtensionChange);
     if (typeof window !== "undefined") {
       window.removeEventListener("focus", onResume);
       window.removeEventListener("pageshow", onPageShow);

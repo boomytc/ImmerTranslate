@@ -2,14 +2,14 @@ import { getCacheDigest } from "./cacheDigest";
 import { parseApiKeys } from "./apiKey";
 
 /** 缓存签名盐。字段集合变化时递增，避免新旧指纹撞车。 */
-export const REQUEST_CONFIG_SALT = "request-config-v2";
+const REQUEST_CONFIG_SALT = "request-config-v2";
 
 /**
  * 进入指纹的请求配置。
  * 这些字段会改变实际请求目标或模型输出。提示词、语气、术语表已由 promptSig 覆盖。
  * API Key 故意不在此列：它只用于鉴权，多 Key 轮询还会在单次请求时才选定具体密钥。
  */
-export const REQUEST_CONFIG_FIELDS = [
+const REQUEST_CONFIG_FIELDS = [
   "apiSlug",
   "apiType",
   "model",
@@ -80,7 +80,7 @@ const redactSecrets = (text, secrets) => {
  * @param {Object} [apiSetting]
  * @returns {string}
  */
-export const buildRequestConfigPayload = (apiSetting = {}) => {
+const buildRequestConfigPayload = (apiSetting = {}) => {
   const secrets = collectSecrets(apiSetting.key);
   const source = {
     ...apiSetting,

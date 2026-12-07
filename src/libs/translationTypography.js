@@ -1,5 +1,9 @@
 import { APP_LCNAME } from "../config/app";
-import { parseCssDeclaration, splitCssDeclarations } from "./cssDeclarations";
+import {
+  parseCssDeclaration,
+  splitCssDeclarations,
+  stripCssComments,
+} from "./cssDeclarations";
 
 /**
  * Page bilingual nodes must follow the source paragraph's typography.
@@ -30,7 +34,7 @@ const FONT_SHORTHAND_PROPERTIES = new Set([
   "font-family",
 ]);
 
-export const PAGE_TRANSLATION_CHROME_STYLE_ID = `${APP_LCNAME}-page-chrome`;
+const PAGE_TRANSLATION_CHROME_STYLE_ID = `${APP_LCNAME}-page-chrome`;
 
 // Glass / frost stays on the extension shell. Page translations stay flat.
 export const PAGE_TRANSLATION_CHROME_CSS = `
@@ -53,225 +57,16 @@ ${APP_LCNAME}.${APP_LCNAME}-wrapper > .${APP_LCNAME}-inner,
 const OWNED_PROPERTIES_CACHE_LIMIT = 256;
 const ownedPropertiesCache = new Map();
 
-const URL_QUOTED_STICKY = /(?:[ \t\n\r\f]|\/\*[\s\S]*?\*\/)*["']/y;
 const CSS_PROPERTY_NAME_RE = /^[a-z_-][a-z0-9_-]*$/i;
-
-function stripCssComments(text) {
-  const source = String(text || "");
-  if (!source.includes("/*")) return source;
-
-  let out = "";
-  let quote = null;
-  let inComment = false;
-  let inUnquotedUrl = false;
-  let name = "";
-
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-
-    if (inComment) {
-      if (char === "*" && source[i + 1] === "/") {
-        inComment = false;
-        out += " ";
-        i += 1;
-      }
-      continue;
-    }
-
-    if (inUnquotedUrl) {
-      out += char;
-      if (char === "\\" && i + 1 < source.length) {
-        out += source[++i];
-      } else if (char === ")") {
-        inUnquotedUrl = false;
-      }
-      continue;
-    }
-
-    if (quote) {
-      out += char;
-      if (char === "\\" && i + 1 < source.length) {
-        if (source[i + 1] === "\r" && source[i + 2] === "\n") {
-          out += "\r\n";
-          i += 2;
-        } else {
-          out += source[++i];
-        }
-      } else if (
-        char === quote ||
-        char === "\n" ||
-        char === "\r" ||
-        char === "\f"
-      ) {
-        quote = null;
-      }
-      continue;
-    }
-
-    if (char === "\\" && i + 1 < source.length) {
-      out += char + source[++i];
-      name = "";
-      continue;
-    }
-
-    if (char === "/" && source[i + 1] === "*") {
-      inComment = true;
-      name = "";
-      i += 1;
-      continue;
-    }
-
-    if (char === '"' || char === "'") {
-      quote = char;
-      name = "";
-      out += char;
-      continue;
-    }
-
-    if (char === "(") {
-      if (name.toLowerCase() === "url") {
-        URL_QUOTED_STICKY.lastIndex = i + 1;
-        inUnquotedUrl = !URL_QUOTED_STICKY.test(source);
-      }
-      name = "";
-      out += char;
-      continue;
-    }
-
-    name = /[-\w\u0080-\uffff#@]/.test(char) ? name + char : "";
-    out += char;
-  }
-
-  return out;
-}
-
-/**
- * 按 CSS 词法提取声明片段：跳过字符串、注释与 url(...)，丢弃 `{` 前的选择器/at-rule 前导，
- * 避免 `font:hover { ... }` 等伪类选择器被误判为 `font:` 简写声明。
- */
-function extractCssDeclarationParts(styleCode) {
-  const source = String(styleCode || "");
-  if (!source) return [];
-
-  const parts = [];
-  let buffer = "";
-  let parenDepth = 0;
-  let quote = null;
-  let inComment = false;
-  let inUnquotedUrl = false;
-  let name = "";
-
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-
-    if (inComment) {
-      buffer += char;
-      if (char === "*" && source[i + 1] === "/") {
-        buffer += source[++i];
-        inComment = false;
-      }
-      continue;
-    }
-
-    if (inUnquotedUrl) {
-      buffer += char;
-      if (char === "\\" && i + 1 < source.length) {
-        buffer += source[++i];
-      } else if (char === ")") {
-        inUnquotedUrl = false;
-        if (parenDepth > 0) parenDepth -= 1;
-      }
-      continue;
-    }
-
-    if (quote) {
-      buffer += char;
-      if (char === "\\" && i + 1 < source.length) {
-        if (source[i + 1] === "\r" && source[i + 2] === "\n") {
-          buffer += "\r\n";
-          i += 2;
-        } else {
-          buffer += source[++i];
-        }
-      } else if (
-        char === quote ||
-        char === "\n" ||
-        char === "\r" ||
-        char === "\f"
-      ) {
-        quote = null;
-      }
-      continue;
-    }
-
-    if (char === "\\" && i + 1 < source.length) {
-      buffer += char + source[++i];
-      name = "";
-      continue;
-    }
-
-    if (char === "/" && source[i + 1] === "*") {
-      inComment = true;
-      name = "";
-      buffer += "/*";
-      i += 1;
-      continue;
-    }
-
-    if (char === '"' || char === "'") {
-      quote = char;
-      name = "";
-      buffer += char;
-      continue;
-    }
-
-    if (char === "(") {
-      parenDepth += 1;
-      if (name.toLowerCase() === "url") {
-        URL_QUOTED_STICKY.lastIndex = i + 1;
-        inUnquotedUrl = !URL_QUOTED_STICKY.test(source);
-      }
-      name = "";
-      buffer += char;
-      continue;
-    }
-
-    if (char === ")") {
-      if (parenDepth > 0) parenDepth -= 1;
-      name = "";
-      buffer += char;
-      continue;
-    }
-
-    if (parenDepth === 0) {
-      if (char === "{") {
-        // `{` 之前是选择器或 at-rule 前导，不是声明。
-        buffer = "";
-        name = "";
-        continue;
-      }
-      if (char === ";" || char === "}") {
-        if (buffer.trim()) parts.push(buffer);
-        buffer = "";
-        name = "";
-        continue;
-      }
-    }
-
-    name = /[-\w\u0080-\uffff#@]/.test(char) ? name + char : "";
-    buffer += char;
-  }
-
-  if (buffer.trim()) parts.push(buffer);
-  return parts;
-}
 
 function getOwnedProperties(styleCode) {
   if (ownedPropertiesCache.has(styleCode)) {
     return ownedPropertiesCache.get(styleCode);
   }
   const owned = new Set();
-  for (const part of extractCssDeclarationParts(styleCode)) {
+  for (const part of splitCssDeclarations(String(styleCode || ""), {
+    stripRuleHeader: true,
+  })) {
     const parsed = parseCssDeclaration(part);
     if (parsed && CSS_PROPERTY_NAME_RE.test(parsed.property)) {
       owned.add(parsed.property.toLowerCase());
@@ -301,7 +96,7 @@ export function styleOwnsProperty(styleCode, property) {
 /**
  * 读取宿主容器的弹性/网格布局特征，避免在横向 flex 或 grid 中强行换行或撑破列布局。
  */
-export function getHostLayoutContext(source) {
+function getHostLayoutContext(source) {
   const fallback = {
     isHorizontalFlex: false,
     isFlexWrap: false,

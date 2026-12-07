@@ -127,7 +127,7 @@ const addUniqueModel = (models, seen, model) => {
  * @param {unknown} data 模型列表接口返回的 JSON 数据。
  * @returns {string[]} 标准化、去重后的模型名称列表。
  */
-export function parseModelCatalogResponse(data) {
+function parseModelCatalogResponse(data) {
   if (!data || typeof data !== "object") {
     return { models: [], thinkingCapabilities: {} };
   }
@@ -227,7 +227,7 @@ const appendQueryParam = (url, name, value) => {
  * @param {string} params.key API Key。
  * @returns {{input: string, init: Object}|null} 可传给请求层的参数；配置不足时返回 null。
  */
-export function createModelListRequest({ apiType, modelListUrl, key }) {
+function createModelListRequest({ apiType, modelListUrl, key }) {
   let trimmedUrl = (modelListUrl || "").trim();
   const trimmedKey = extractFirstApiKey(key);
   const requiresKey = apiRequiresKey({ apiType });
@@ -312,16 +312,16 @@ export function createModelListRequest({ apiType, modelListUrl, key }) {
   };
 }
 
-export const ANTHROPIC_VERSION = "2023-06-01";
-export const DASHSCOPE_MODEL_PAGE_SIZE = 100;
-export const DASHSCOPE_MODEL_PAGE_LIMIT = 50;
+const ANTHROPIC_VERSION = "2023-06-01";
+const DASHSCOPE_MODEL_PAGE_SIZE = 100;
+const DASHSCOPE_MODEL_PAGE_LIMIT = 50;
 
 /**
  * Anthropic 模型列表请求头。
  * @param {string} key API Key
  * @returns {Object} 请求头
  */
-export function anthropicModelListHeaders(key) {
+function anthropicModelListHeaders(key) {
   return {
     "x-api-key": key,
     "anthropic-version": ANTHROPIC_VERSION,
@@ -336,7 +336,7 @@ export function anthropicModelListHeaders(key) {
  * @param {string} modelListUrl 用户填写的模型列表地址或 API 根地址
  * @returns {string[]} 按尝试顺序排列的 URL
  */
-export function buildAnthropicModelListUrls(modelListUrl = "") {
+function buildAnthropicModelListUrls(modelListUrl = "") {
   const base = String(modelListUrl || "")
     .trim()
     .replace(/\/+$/, "")
@@ -359,7 +359,7 @@ export function buildAnthropicModelListUrls(modelListUrl = "") {
  * @param {string} url 模型列表 URL
  * @returns {boolean}
  */
-export function isDashscopeNativeModelListUrl(url = "") {
+function isDashscopeNativeModelListUrl(url = "") {
   return /https?:\/\/dashscope\.aliyuncs\.com\/api\/v1\/models(?:[/?#]|$)/i.test(
     String(url || "").trim()
   );
@@ -422,7 +422,7 @@ export function resolveOpenAIChatCompletionsUrl(url = "") {
  * @param {string} modelListUrl 模型列表地址、API 根或 chat completions 地址
  * @returns {string} 模型列表地址
  */
-export function resolveOpenAIModelListUrl(modelListUrl = "") {
+function resolveOpenAIModelListUrl(modelListUrl = "") {
   const trimmed = String(modelListUrl || "").trim();
   if (!trimmed || trimmed.includes(MODEL_KEY_PLACEHOLDER)) return trimmed;
 
@@ -452,7 +452,7 @@ export function resolveOpenAIModelListUrl(modelListUrl = "") {
  * @param {string} modelListUrl 用户填写的地址
  * @returns {string} 原生目录地址；不是 DashScope 时返回空串
  */
-export function resolveDashscopeNativeModelListUrl(modelListUrl = "") {
+function resolveDashscopeNativeModelListUrl(modelListUrl = "") {
   const trimmed = String(modelListUrl || "").trim();
   if (!/^https?:\/\/dashscope\.aliyuncs\.com\//i.test(trimmed)) return "";
   if (isDashscopeNativeModelListUrl(trimmed)) return trimmed;
@@ -493,7 +493,7 @@ const dashscopeModelId = (item) => {
  * @param {unknown} data 单页 JSON
  * @returns {{models: string[], total: number|null}} 本页模型 ID 与总数
  */
-export function parseDashscopeModelsPage(data) {
+function parseDashscopeModelsPage(data) {
   const output =
     data &&
     typeof data === "object" &&
@@ -526,7 +526,7 @@ export function parseDashscopeModelsPage(data) {
  * @param {number} [options.pageLimit]
  * @returns {Promise<string[]>} 去重后的模型 ID
  */
-export async function collectDashscopeModelIds(
+async function collectDashscopeModelIds(
   fetchPage,
   {
     pageSize = DASHSCOPE_MODEL_PAGE_SIZE,

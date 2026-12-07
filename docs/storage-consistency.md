@@ -12,10 +12,10 @@
 
 针对同步配置 `STOKEY_SYNC` 本身的编辑，`stageEdit` 会剥离外部传入的 `destinationRevision` 并保留现有的 `syncMeta` 与 `destinationRevision`，防止表单提交把过期元数据写回存储；而在 `stage` 阶段，只要 `DESTINATION_FIELDS`（`syncType`、`syncUrl`、`syncUser`、`syncKey`、`syncEncryptKey`）发生变化且未传 `preserveDestination: true`，`destinationRevision` 会自动加 1 并清空 `syncMeta`。
 
-低层接口（`trySetObj`、`setObj`、`putObj`、`transaction.setObj`、`updateSyncState`、`transaction.del`）只用于三类场景，**不会**自动生成用户编辑时间戳或标记待上传：
+低层接口（`trySetObj`、`putObj`、`transaction.setObj`、`updateSyncState`）只用于三类场景，**不会**自动生成用户编辑时间戳或标记待上传：
 
 - **默认初始化**：如安装时通过 `tryInitDefaultData` 写入 `DEFAULT_SETTING`、`DEFAULT_RULES`、`DEFAULT_SYNC`。
-- **仅本地使用的非同步状态**：如悬浮球位置 `putFab`、划词翻译框位置 `putTranBox`，以及 `storageState.remove()` 调用 `storage.del` 删除本地键。
+- **仅本地使用的非同步状态**：如悬浮球位置 `putFab`、划词翻译框位置 `putTranBox`。
 - **接收已校验的远端同步数据**：`src/libs/sync.js` 在远端校验通过后通过 `transaction.setObj` 写入业务数据，并用 `updateSyncState` 更新 `syncMeta`。
 
 ### 读取合并、编辑重放与无改动保护
@@ -37,7 +37,7 @@
 
 - **`revision`（状态作用域修订号）**：当已确认基线 `base` 发生实质变化（`adoptBase` 内经 `!isSameStorageValue` 判定）、有新操作入队（`submit`），或进入恢复状态（`recover`）时递增。`syncStorageState` 和 `markSynced(expectedRevision)` 用它判断当前视图和基线是否已经过期。
 - **`editVersion`（意图排队版本号）**：在 `submit` 把操作放进 `pending` 队列时**立即递增**，无需等到拿到写锁。`load()` 和 `syncStorageState` 都会检查它，只要用户提交了新编辑，进行中的重读或网络同步就能立刻识别并放弃覆盖。
-- **`committedEditVersion`（已落盘改动版本号）**：**只有** `storage.saveEdit` 成功落盘并且 `receipt.changed === true` 时才递增（同时记录 `editTimestamp = receipt.updateAt` 并置 `dirty = true`）。乐观预览（`project()`）、无实质变化的空操作（`changed: false`）、本地 `remove()` 或 `save(null)` 都不会递增它，也不会触发上传。
+- **`committedEditVersion`（已落盘改动版本号）**：**只有** `storage.saveEdit` 成功落盘并且 `receipt.changed === true` 时才递增（同时记录 `editTimestamp = receipt.updateAt` 并置 `dirty = true`）。乐观预览（`project()`）或无实质变化的空操作（`changed: false`）都不会递增它，也不会触发上传。
 
 ### 队列执行与组件卸载边界
 
@@ -50,14 +50,14 @@
 - **更新函数必须纯且同步**：为了做界面预览（`project()`）以及在写锁内基于最新持久化值重放（`stageEdit`），更新函数可能会执行多次，因此不能包含副作用或返回 Promise（`storageState.js` 与 `storage.js` 都会直接抛出 `TypeError`）。时间戳（`timestamp = Date.now()`）与输入参数（通过 `cloneStorageValue` 隔离）必须在入队前固定捕获。
 - **每个意图最多落盘一次，副作用在成功之后**：每条排队意图最多触发一次持久化尝试，失败后不会自动重试。`publishStorageWrite` 广播、触发同步（`scheduleSync` / `trySyncRules`）等后续动作必须在持久化 Promise 成功后执行。
 - **锁内空改动（No-op）判断**：`stageEdit` 在事务锁内使用 `isSameStorageValue` 把新值与当前存储值做深比较。比较时忽略对象属性顺序，但严格区分数组元素顺序；若判定相等，直接返回 `changed: false`，不写盘也不改 `syncMeta`。
-- **替换内容与删除本地键严格分开**：`saveEdit` / `save` 的语义始终是替换存储内容。清空一个需要同步的集合（如 `useRules().clear()` 保留 `*` 全局规则，或清空 `transApis`、`prompts`、`customStyles` 数组）会写入空集合并推进 `updateAt`，以便同步到远端覆盖旧数据；而删除本地键是独立操作，`remove()` 调用 `storage.del` 清除本地数据并置 `dirty = false`（不触发同步），且只要当前控制器未重新初始化、仍处于 `base === null`，后续重读会保持 `null` 而不会回填 `defaultValue`。（`save(null)` 保留为仅本地置空的瞬态兼容路径，不调用 `storage.del` 也不参与同步。）
+- **内容保存语义**：`saveEdit` / `save` 的语义始终是保存更新后的存储内容。清空一个需要同步的集合（如 `useRules().clear()` 保留 `*` 全局规则，或清空 `transApis`、`prompts`、`customStyles` 数组）会写入空集合并推进 `updateAt`，以便同步到远端覆盖旧数据。
 - **缺失数据按默认值展示但不落盘**：存储键不存在时，首次加载及各 `get*WithDefault` / `readSyncSnapshot` 只在内存中返回默认值，不会因为“读过一次”而写入存储。
 - **`updateAt` 单调递增与首次同步保护（`firstAttemptAt` / `pendingUpload`）**：
   - 对配置了 `syncKey` 的键，每次发生实质改动的 `stageEdit` 都会按 `Math.max(timestamp, updateAt + 1)` 推进 `updateAt`。
   - 在从未同步过（`syncAt === 0`）的设备上，只要尚未标记 `pendingUpload`，`sync.js` 会把请求里的 `updateAt` 当作 `0`，优先从远端拉取备份，避免新设备误覆盖云端数据；发出首次网络请求前，`sync.js` 会先在 `syncMeta[key]` 写入 `firstAttemptAt`。
   - 一旦存在 `firstAttemptAt`，后续任何本地实质修改都会在 `stageEdit` 中同时标上 `pendingUpload: true`。如果首次同步请求失败或同步期间用户又有新改动，`pendingUpload: true` 会保护本地较高的 `updateAt` 不被重新归零；在下次带着 `isFirstSync && originalMeta.pendingUpload` 上传前，`syncData` 会先发一次 `updateAt: 0` 的请求并用当前 `syncEncryptKey` 解密校验现有远端备份，确认口令有效后才允许本地改动覆盖云端。此外，若同步写回阶段因并发新提交（`committedEditVersion` 已变）被守卫拒绝，也会保留本地最新时间戳与 `pendingUpload: true` 供下次重传。
 - **存储变更通知只作废缓存，不在事务内等待重载**：
-  - `storageEvents.js` 监听扩展的 `browser.storage.onChanged`（`local` 区域）、Web 环境的 `storage` 事件、页面 `focus` / `pageshow` 以及页内提交后的 `publishStorageWrite`。
+  - `storageEvents.js` 监听扩展的 `browser.storage.onChanged`（`local` 区域）、页面 `focus` / `pageshow` 以及页内提交后的 `publishStorageWrite`。
   - 这些事件统一调用 `requestRefresh()`，只递增 `invalidation` 并在微任务（`Promise.resolve().then(...)`）里把 `load()` 排入本页 `enqueueWrite` 队列——既不直接采信事件载荷、不发起新写入，也不会在事件回调或活跃事务锁内部同步等待重载完成。
   - `readCurrent` 执行时，常规刷新直接调用 `readStoredObjects` / `getObj` 无锁读取并经 `isCurrent()` 检验是否过期；处于恢复状态（`recovering === true`）时，则走 `storage.withTransaction` 经后台协调器加锁读取最新值与 `syncMeta[syncKey]`，等待后台可能仍在落盘的 `pendingCommit` 完成。（选项页启动同步后则通过 `refreshStorageKeys` 等待已挂载的订阅者完成 `load()`。）
 

@@ -16,7 +16,6 @@ import { SELECTOR_FIELDS, splitSelectorList } from "./selectorList";
 import { withTransaction } from "./storage";
 import { isSameStorageValue } from "./storageEquality";
 import { trySyncRules } from "./sync";
-import { isExt } from "./client";
 import { sendBgMsg } from "./msg";
 import { getDomainOptions } from "./url";
 import { rulePatternIndex, sameRulePattern } from "./siteMatch";
@@ -123,5 +122,4 @@ export function writeSiteRule({
   return result;
 }
 
-export const saveSiteRule = (request) =>
-  isExt ? sendBgMsg(MSG_EDIT_RULE, request) : writeSiteRule(request);
+export const saveSiteRule = (request) => sendBgMsg(MSG_EDIT_RULE, request);

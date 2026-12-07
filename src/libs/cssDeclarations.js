@@ -11,7 +11,10 @@
 const HEX_ESCAPE_STICKY = /[\da-f]{1,6}(?:\r\n|[ \t\n\r\f])?/iy;
 const URL_QUOTED_STICKY = /(?:[ \t\n\r\f]|\/\*[\s\S]*?\*\/)*["']/y;
 
-export const splitCssDeclarations = (cssString) => {
+export const splitCssDeclarations = (
+  cssString,
+  { stripRuleHeader = false } = {}
+) => {
   if (!cssString) return [];
 
   const parts = [];
@@ -106,27 +109,136 @@ export const splitCssDeclarations = (cssString) => {
         URL_QUOTED_STICKY.lastIndex = i + 1;
         inUnquotedUrl = !URL_QUOTED_STICKY.test(cssString);
       }
-    } else if (char === "[" || char === "{") {
+    } else if (char === "[" || (!stripRuleHeader && char === "{")) {
       brackets.push(char);
     } else if (
       (char === ")" && brackets[brackets.length - 1] === "(") ||
       (char === "]" && brackets[brackets.length - 1] === "[") ||
-      (char === "}" && brackets[brackets.length - 1] === "{")
+      (!stripRuleHeader &&
+        char === "}" &&
+        brackets[brackets.length - 1] === "{")
     ) {
       brackets.pop();
     }
     name = /[-\w\u0080-\uffff#@]/.test(char) ? name + char : "";
 
-    if (char === ";" && brackets.length === 0) {
-      parts.push(buffer);
-      buffer = "";
-      continue;
+    if (brackets.length === 0) {
+      if (stripRuleHeader && char === "{") {
+        // `{` 之前是选择器或 at-rule 前导，不是声明。
+        buffer = "";
+        name = "";
+        continue;
+      }
+      if (char === ";" || (stripRuleHeader && char === "}")) {
+        if (!stripRuleHeader || buffer.trim()) {
+          parts.push(buffer);
+        }
+        buffer = "";
+        continue;
+      }
     }
     buffer += char;
   }
 
-  parts.push(buffer);
+  if (!stripRuleHeader || buffer.trim()) {
+    parts.push(buffer);
+  }
   return parts;
+};
+
+/**
+ * Strip CSS comments outside strings and unquoted `url(...)` values.
+ *
+ * @param {string} cssString CSS text.
+ * @returns {string}
+ */
+export const stripCssComments = (cssString) => {
+  const source = String(cssString || "");
+  if (!source.includes("/*")) return source;
+
+  let out = "";
+  let quote = null;
+  let inComment = false;
+  let inUnquotedUrl = false;
+  let name = "";
+
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+
+    if (inComment) {
+      if (char === "*" && source[i + 1] === "/") {
+        inComment = false;
+        out += " ";
+        i += 1;
+      }
+      continue;
+    }
+
+    if (inUnquotedUrl) {
+      out += char;
+      if (char === "\\" && i + 1 < source.length) {
+        out += source[++i];
+      } else if (char === ")") {
+        inUnquotedUrl = false;
+      }
+      continue;
+    }
+
+    if (quote) {
+      out += char;
+      if (char === "\\" && i + 1 < source.length) {
+        if (source[i + 1] === "\r" && source[i + 2] === "\n") {
+          out += "\r\n";
+          i += 2;
+        } else {
+          out += source[++i];
+        }
+      } else if (
+        char === quote ||
+        char === "\n" ||
+        char === "\r" ||
+        char === "\f"
+      ) {
+        quote = null;
+      }
+      continue;
+    }
+
+    if (char === "\\" && i + 1 < source.length) {
+      out += char + source[++i];
+      name = "";
+      continue;
+    }
+
+    if (char === "/" && source[i + 1] === "*") {
+      inComment = true;
+      name = "";
+      i += 1;
+      continue;
+    }
+
+    if (char === '"' || char === "'") {
+      quote = char;
+      name = "";
+      out += char;
+      continue;
+    }
+
+    if (char === "(") {
+      if (name.toLowerCase() === "url") {
+        URL_QUOTED_STICKY.lastIndex = i + 1;
+        inUnquotedUrl = !URL_QUOTED_STICKY.test(source);
+      }
+      name = "";
+      out += char;
+      continue;
+    }
+
+    name = /[-\w\u0080-\uffff#@]/.test(char) ? name + char : "";
+    out += char;
+  }
+
+  return out;
 };
 
 /**

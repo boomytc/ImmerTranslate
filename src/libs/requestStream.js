@@ -5,7 +5,6 @@
  */
 
 import browser from "webextension-polyfill";
-import { isExt } from "./client";
 import { isBg } from "./browser";
 import { PORT_STREAM_FETCH } from "../config";
 import { createSSEParser, createAsyncQueue } from "./stream";
@@ -263,7 +262,7 @@ export async function* requestStream(input, init, opts = {}) {
     httpTimeout,
   };
 
-  if (isExt && !isBg()) {
+  if (!isBg()) {
     yield* fetchStreamViaPort(input, init, opts);
     return;
   }

@@ -20,7 +20,7 @@ const hasText = (value) => String(value || "").trim().length > 0;
  *
  * @returns {Promise<{ok: boolean, kind: string, availability: string, message: string}>}
  */
-export async function testBuiltinAiConnection() {
+async function testBuiltinAiConnection() {
   if (
     typeof globalThis === "undefined" ||
     !("Translator" in globalThis) ||

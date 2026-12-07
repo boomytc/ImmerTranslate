@@ -16,7 +16,6 @@ import { useStorage } from "./Storage";
 import Loading from "./Loading";
 import { logger } from "../libs/log";
 import { sendBgMsg } from "../libs/msg";
-import { isExt } from "../libs/client";
 import { normalizeStoredSetting } from "../libs/storage";
 import { cloneStorageValue, isSameStorageValue } from "../libs/storageEquality";
 
@@ -51,9 +50,7 @@ export function SettingProvider({ children, context }) {
     (async () => {
       try {
         logger.setLevel(logLevel);
-        if (isExt) {
-          await sendBgMsg(MSG_SET_LOGLEVEL, logLevel);
-        }
+        await sendBgMsg(MSG_SET_LOGLEVEL, logLevel);
       } catch (error) {
         logger.error("Failed to fetch log level, using default.", error);
       }

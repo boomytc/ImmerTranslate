@@ -111,7 +111,6 @@ export const POPUP_STYLES = String.raw`
 }
 
 .kt-popup-header__spacer { flex: 1; }
-.kt-popup-header__drag { display: flex; color: var(--kt-onv); cursor: move; }
 .kt-popup-header__actions { display: flex; flex: none; align-items: center; gap: 2px; }
 .kt-popup-header__actions .MuiIconButton-root {
   width: 34px;

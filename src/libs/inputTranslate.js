@@ -15,22 +15,7 @@ import { stepShortcutRegister } from "./shortcut";
 import { apiTranslate } from "../apis";
 import { createLoadingSVG } from "./svg";
 import { logger } from "./log";
-
-// ==========================================
-// 核心工具函数：DOM 查找与状态判断
-// ==========================================
-
-/**
- * 递归查找 Shadow DOM 深处的当前焦点元素
- * 解决 Gemini、Discord 等使用 Custom Elements 的网站无法识别焦点的问题
- */
-function getDeepActiveElement() {
-  let element = document.activeElement;
-  while (element && element.shadowRoot && element.shadowRoot.activeElement) {
-    element = element.shadowRoot.activeElement;
-  }
-  return element;
-}
+import { getDeepActiveElement } from "./shadowHost";
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel"]);
 const MODIFIER_KEYS = new Set([
@@ -291,7 +276,7 @@ function removeLoading(loadingId) {
 }
 
 /** 失败提示自动消失前停留的时间。 */
-export const INPUT_FAILURE_NOTICE_MS = 8000;
+const INPUT_FAILURE_NOTICE_MS = 8000;
 
 const NOTICE_MAX_WIDTH = 320;
 const NOTICE_GAP = 8;
@@ -366,11 +351,7 @@ const FAILURE_CLOSE_STYLE = `
  * @param {{message: string, closeLabel: string, onDismiss?: () => void}} options
  * @returns {HTMLDivElement}
  */
-export function createInputTranslateFailureNotice({
-  message,
-  closeLabel,
-  onDismiss,
-}) {
+function createInputTranslateFailureNotice({ message, closeLabel, onDismiss }) {
   const notice = document.createElement("div");
   notice.className = `${APP_LCNAME}-input-translate-error notranslate`;
   notice.setAttribute("role", "alert");
@@ -413,7 +394,7 @@ export function createInputTranslateFailureNotice({
  * }} options
  * @returns {{top: number, left: number, width: number}}
  */
-export function anchorInputFailureNotice({
+function anchorInputFailureNotice({
   inputRect,
   buttonRect = null,
   viewport,

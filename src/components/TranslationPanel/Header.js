@@ -26,7 +26,7 @@ import { useDarkMode } from "../../hooks/ColorMode";
 import { createMenuKeyDownHandler } from "../../libs/menuFocus";
 import Logo from "../Logo";
 
-export function getOverflowMenuPosition(anchor, menu, viewport) {
+function getOverflowMenuPosition(anchor, menu, viewport) {
   const margin = 8;
   const gap = 4;
   const maxWidth = Math.max(0, viewport.width - margin * 2);

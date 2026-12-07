@@ -617,7 +617,7 @@ const apiBuiltinAITranslate = async ({
   signal,
 }) => {
   if (!isBuiltinAIAvailable) {
-    return ["", true];
+    return ["", ""];
   }
   if (signal?.aborted) {
     throw createAbortError();

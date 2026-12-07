@@ -1,7 +1,7 @@
 {
   "name": "immer-translate",
   "description": "A minimalist bilingual translation extension",
-  "version": "26.1202.1132",
+  "version": "26.1207.1745",
   "license": "GPL-3.0-only",
   "author": "Gabe<yugang2002@gmail.com>",
   "private": true,
@@ -37,7 +37,6 @@
     "build": "pnpm sync-version && node src/scripts/clean-build.mjs && pnpm build:chrome && pnpm build:edge",
     "zip": "zx src/scripts/archive.mjs",
     "build+zip": "cross-env CI=true pnpm build && pnpm zip",
-    "eject": "react-scripts eject",
     "check": "node src/scripts/check.mjs",
     "format:check": "node src/scripts/check-format.mjs",
     "release:check": "node src/scripts/check-release.mjs",
@@ -62,14 +61,8 @@
     ]
   },
   "devDependencies": {
-    "@babel/core": "^7.22.20",
-    "@babel/node": "^7.22.19",
-    "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
-    "@babel/preset-env": "^7.22.20",
     "bestzip": "^2.2.1",
     "cross-env": "^7.0.3",
-    "dotenv": "^17.2.1",
-    "find-up": "^7.0.0",
     "prettier": "3.6.2",
     "react-app-rewired": "^2.2.1",
     "zx": "^8.8.1"

@@ -31,7 +31,7 @@ const UNSUPPORTED_FULLSCREEN_ROOTS = new Set([
   "video",
   "wbr",
 ]);
-export const SHADOW_HOST_ATTRIBUTE = `data-${APP_LCNAME}-shadow-host`;
+const SHADOW_HOST_ATTRIBUTE = `data-${APP_LCNAME}-shadow-host`;
 const SHADOW_HOST_DISPOSE_EVENT = `${APP_LCNAME}-shadow-host-dispose`;
 const movingShadowHosts = new WeakSet();
 
@@ -70,7 +70,7 @@ export function setShadowHostVisible(host, visible) {
 }
 
 // The DOM marker also lets a newer injected runtime retire an older host.
-export function disposeShadowHost(host) {
+function disposeShadowHost(host) {
   if (!host) return;
   host.setAttribute(SHADOW_HOST_ATTRIBUTE, "disposed");
   host.dispatchEvent(new Event(SHADOW_HOST_DISPOSE_EVENT));
@@ -163,11 +163,16 @@ function restoreStyleRules(host, snapshots) {
   }
 }
 
-function snapshotFocusState(host) {
-  let element = host.ownerDocument.activeElement;
+export function getDeepActiveElement(doc = document) {
+  let element = doc?.activeElement || null;
   while (element?.shadowRoot?.activeElement) {
     element = element.shadowRoot.activeElement;
   }
+  return element;
+}
+
+function snapshotFocusState(host) {
+  const element = getDeepActiveElement(host.ownerDocument);
 
   let ancestor = element;
   while (ancestor && ancestor !== host) {

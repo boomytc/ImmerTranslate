@@ -11,7 +11,6 @@ import {
   MSG_PUT_HTTPCACHE,
 } from "../config";
 import { kissLog } from "./log";
-import { isExt } from "./client";
 import { isBg } from "./browser";
 import { sendBgMsg } from "./msg";
 import { parseResponse } from "./response";
@@ -111,7 +110,7 @@ const maybeEvictOverflowCacheEntries = async (cache) => {
  */
 export const tryClearCaches = async () => {
   try {
-    if (isExt && !isBg()) {
+    if (!isBg()) {
       return (await sendBgMsg(MSG_CLEAR_CACHES)) === true;
     }
     cacheClearGeneration += 1;
@@ -224,11 +223,11 @@ export const putHttpCache = async ({
 export const getHttpCachePolyfill = (input, init) => {
   const safeInit = stripInitSignal(init);
   // 插件前端：发送消息查询
-  if (isExt && !isBg()) {
+  if (!isBg()) {
     return sendBgMsg(MSG_GET_HTTPCACHE, { input, init: safeInit });
   }
 
-  // 后台或非扩展页面：直接本地查询
+  // 后台直接本地查询
   return getHttpCache({ input, init: safeInit });
 };
 
@@ -242,10 +241,10 @@ export const getHttpCachePolyfill = (input, init) => {
 export const putHttpCachePolyfill = (input, init, data) => {
   const safeInit = stripInitSignal(init);
   // 插件前端：发送消息写入
-  if (isExt && !isBg()) {
+  if (!isBg()) {
     return sendBgMsg(MSG_PUT_HTTPCACHE, { input, init: safeInit, data });
   }
 
-  // 后台或非扩展页面：直接本地写入
+  // 后台直接本地写入
   return putHttpCache({ input, init: safeInit, data });
 };

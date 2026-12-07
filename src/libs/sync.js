@@ -124,7 +124,7 @@ const syncByWebdav = async (
   return payload;
 };
 
-export const getGistId = (input = "") => {
+const getGistId = (input = "") => {
   const value = input.trim();
   if (!value) return "";
 

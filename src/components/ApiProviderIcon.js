@@ -5,7 +5,6 @@ import {
   OPT_TRANS_ALIYUNBAILIAN,
   OPT_TRANS_APIMART,
   OPT_TRANS_AZUREAI,
-  OPT_TRANS_BAIDU,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_CEREBRAS,
   OPT_TRANS_CLAUDE,
@@ -56,7 +55,6 @@ const API_ICON_FILES = {
   [OPT_TRANS_DEEPL]: "DeepL.svg",
   [OPT_TRANS_DEEPLFREE]: "DeepL.svg",
   [OPT_TRANS_DEEPLX]: "DeepL.svg",
-  [OPT_TRANS_BAIDU]: "Baidu.svg",
   [OPT_TRANS_TENCENT]: "Tencent.svg",
   [OPT_TRANS_VOLCENGINE]: "Volcengine.svg",
   [OPT_TRANS_YANDEX]: "Yandex.svg",
@@ -81,7 +79,7 @@ const API_ICON_SCALES = {
   [OPT_TRANS_SILICONFLOW]: 1.25,
 };
 
-export function resolveApiIconPresentation(
+function resolveApiIconPresentation(
   apiType,
   { mode = "light", lightSurface = false } = {}
 ) {
@@ -96,20 +94,11 @@ export function resolveApiIconPresentation(
   };
 }
 
-export function getApiIconSrc(
-  apiType,
-  {
-    runtime = browser?.runtime,
-    publicUrl = process.env.PUBLIC_URL || ".",
-    allowPublicUrl = true,
-  } = {}
-) {
+function getApiIconSrc(apiType) {
   const fileName = API_ICON_FILES[apiType];
   if (!fileName) return "";
 
-  const relativePath = `api/${fileName}`;
-  if (runtime?.getURL) return runtime.getURL(relativePath);
-  return allowPublicUrl ? `${publicUrl}/${relativePath}` : "";
+  return browser?.runtime?.getURL?.(`api/${fileName}`) || "";
 }
 
 export default function ApiProviderIcon({

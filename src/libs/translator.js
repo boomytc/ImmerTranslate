@@ -54,8 +54,7 @@ import { tryDetectLang } from "./detect";
 import { isSameTranslationLanguage, normalizeLanguageCode } from "./language";
 import { trustedTypesHelper } from "./trustedTypes";
 import { injectJs, INJECTOR } from "../injectors";
-import { injectInternalCss, INJECT_SOURCE_PREFIX } from "./injector";
-import { isExt } from "./client";
+import { INJECT_SOURCE_PREFIX } from "./injector";
 import { sendBgMsg } from "./msg";
 import { isMissingRequiredApiKey } from "./apiKey";
 import { openOptionsApisPage } from "./optionsEntry";
@@ -365,7 +364,7 @@ export class Translator {
   }
 
   // 内置忽略元素
-  static KISS_IGNORE_SELECTOR = `.${Translator.KISS_CLASS.warpper}, .${Translator.KISS_CLASS.hoverBubble}, .kiss-caption-container, .kiss-subtitle-controls, #kiss-youtube-subtitle-list-container,
+  static KISS_IGNORE_SELECTOR = `.${Translator.KISS_CLASS.warpper}, .${Translator.KISS_CLASS.hoverBubble}, .kiss-caption-container, .kiss-subtitle-controls,
   #${APP_CONSTS.fabID}, #${APP_CONSTS.boxID}, #kiss-rule-editor, #kiss-rule-highlights`;
 
   static BUILTIN_IGNORE_SELECTOR = `address, area, audio, br, canvas,
@@ -5005,12 +5004,7 @@ overflow-wrap: anywhere !important;`;
 
     try {
       const { injectCss } = this.#rule;
-
-      if (isExt) {
-        injectCss && sendBgMsg(MSG_INJECT_CSS, injectCss);
-      } else {
-        injectCss && injectInternalCss(injectCss);
-      }
+      injectCss && sendBgMsg(MSG_INJECT_CSS, injectCss);
     } catch (err) {
       kissLog("inject js", err);
     }
@@ -5051,7 +5045,7 @@ overflow-wrap: anywhere !important;`;
       this.#translateTitle();
     }
 
-    this.#reportsToolbarIcon && isExt && sendBgMsg(MSG_UPDATE_ICON, true);
+    this.#reportsToolbarIcon && sendBgMsg(MSG_UPDATE_ICON, true);
   }
 
   // 翻译页面标题
@@ -5134,7 +5128,7 @@ overflow-wrap: anywhere !important;`;
     this.#cancelOwnRequests();
     this.#restoreTranslatedTitle();
 
-    this.#reportsToolbarIcon && isExt && sendBgMsg(MSG_UPDATE_ICON, false);
+    this.#reportsToolbarIcon && sendBgMsg(MSG_UPDATE_ICON, false);
   }
 
   // 重新扫描页面。
@@ -5173,7 +5167,7 @@ overflow-wrap: anywhere !important;`;
     this.#cleanupAllNodes();
     if (wasEnabled) {
       this.#restoreTranslatedTitle();
-      this.#reportsToolbarIcon && isExt && sendBgMsg(MSG_UPDATE_ICON, false);
+      this.#reportsToolbarIcon && sendBgMsg(MSG_UPDATE_ICON, false);
     }
     this.#dmm?.cancel?.();
     this.#cancelOwnRequests();
@@ -5193,7 +5187,7 @@ overflow-wrap: anywhere !important;`;
     if (this.#rule.transTitle === "true") {
       this.#translateTitle();
     }
-    this.#reportsToolbarIcon && isExt && sendBgMsg(MSG_UPDATE_ICON, true);
+    this.#reportsToolbarIcon && sendBgMsg(MSG_UPDATE_ICON, true);
   }
 
   /** 黑名单结束但本页保持关闭。只解除暂停标记，不重新扫描。 */
@@ -5279,7 +5273,7 @@ overflow-wrap: anywhere !important;`;
     this.#cancelOwnRequests();
     if (wasEnabled) {
       this.#restoreTranslatedTitle();
-      this.#reportsToolbarIcon && isExt && sendBgMsg(MSG_UPDATE_ICON, false);
+      this.#reportsToolbarIcon && sendBgMsg(MSG_UPDATE_ICON, false);
     }
     this.#dmm?.cancel?.();
     this.#resetOptions();

@@ -4,7 +4,6 @@
  * WebExtension content script 到 background 的代理，以及超时信号与外部取消信号的合并。
  */
 
-import { isExt } from "./client";
 import { sendBgMsg } from "./msg";
 import { MSG_FETCH, DEFAULT_HTTP_TIMEOUT } from "../config";
 import { isBg } from "./browser";
@@ -153,7 +152,7 @@ export const fetchHandle = async ({ input, init, opts = {} }) => {
  * @returns {Promise<*>} 请求结果。
  */
 export const fnPolyfill = ({ fn, msg = MSG_FETCH, ...args }) => {
-  if (isExt && !isBg()) {
+  if (!isBg()) {
     const signal = mergeAbortSignals([args.opts?.signal, args.init?.signal]);
     if (signal?.aborted) {
       return Promise.reject(createAbortError());

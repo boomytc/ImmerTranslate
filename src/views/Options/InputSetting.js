@@ -30,7 +30,7 @@ import {
 const MIN_TRIGGER_TIME = 10;
 const MAX_TRIGGER_TIME = 1000;
 
-export function normalizeTriggerTime(value) {
+function normalizeTriggerTime(value) {
   if (value === null || value === undefined || value === "") {
     return DEFAULT_INPUT_RULE.triggerTime;
   }

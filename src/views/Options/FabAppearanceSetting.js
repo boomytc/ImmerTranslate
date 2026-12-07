@@ -12,9 +12,9 @@ import {
   DEFAULT_FAB,
   normalizeFabAppearance,
 } from "../../config/fab";
-import useMediaQuery from "@mui/material/useMediaQuery";
 import { useI18n } from "../../hooks/I18n";
 import { useSetting } from "../../hooks/Setting";
+import { useSystemDarkPreference } from "../../hooks/SystemColorScheme";
 import {
   createM3CssVariables,
   resolveM3Colors,
@@ -25,7 +25,7 @@ import { SettingsSegmented } from "./SettingsCard";
 export default function FabAppearanceSetting({ fab, onChange }) {
   const i18n = useI18n();
   const { setting } = useSetting();
-  const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
+  const prefersDark = useSystemDarkPreference();
   const resolvedThemeMode = resolveM3ThemeMode(
     setting?.darkMode || "auto",
     prefersDark

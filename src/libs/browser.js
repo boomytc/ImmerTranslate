@@ -25,9 +25,9 @@ export const APP_CONTEXT_KEY = "__IMMERTRANSLATE_CONTEXT__";
 /**
  * 获取当前脚本在浏览器扩展中的具体执行环境上下文。
  * 优先读取入口显式挂载的上下文标记，缺失时按运行环境与扩展 URL 回退判定。
- * @returns {string} 返回 "background" | "content" | "options" | "popup" | "sidepanel" | "undefined"
+ * @returns {string} 返回 "background" | "content" | "options" | "popup" | "undefined"
  */
-export const getContext = () => {
+const getContext = () => {
   const context = globalThis[APP_CONTEXT_KEY];
   if (context) return context;
 
@@ -50,8 +50,6 @@ export const getContext = () => {
     const pathname = (window.location?.pathname || "").toLowerCase();
     if (pathname.includes("popup")) return "popup";
     if (pathname.includes("options")) return "options";
-    if (pathname.includes("sidepanel")) return "sidepanel";
-    if (pathname.includes("background")) return "background";
   } catch {
     return "undefined";
   }

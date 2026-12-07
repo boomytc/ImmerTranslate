@@ -14,7 +14,7 @@ const FAB_EDGES = ["left", "right", "top", "bottom"];
 const DRAG_THRESHOLD_PX = 4;
 
 // Find the viewport edge nearest to the current position.
-export const getNearestEdge = ({
+const getNearestEdge = ({
   x: left,
   y: top,
   width,
@@ -38,7 +38,7 @@ export const getNearestEdge = ({
 };
 
 // Position the control on one edge while keeping the cross-axis fully visible.
-export const getEdgePosition = ({
+const getEdgePosition = ({
   x: left,
   y: top,
   width,
@@ -92,7 +92,6 @@ export default function Draggable({
   top,
   edge: savedEdge,
   show = true,
-  snapEdge,
   halfHide = true,
   idleOpacity = 1,
   onStart,
@@ -102,9 +101,6 @@ export default function Draggable({
   onPositionTransitionEnd,
   handler, // The drag handle.
   children, // The main content.
-  // The transformed wrapper is the containing block for fixed descendants.
-  // Let it fit the action menu while edge snapping still uses the explicit width.
-  fitContent,
   expanded, // Keep the anchor revealed while a child overlay is expanded.
 }) {
   const [hover, setHover] = useState(false);
@@ -172,8 +168,6 @@ export default function Draggable({
   const setFabPosition = useMemo(() => debounce(putFab, 500), []);
 
   useEffect(() => {
-    if (!snapEdge) return;
-
     const container = containerRef.current;
     const ownerDocument = container.ownerDocument;
     const ownerWindow = ownerDocument.defaultView;
@@ -207,7 +201,7 @@ export default function Draggable({
         handleVisibilityChange
       );
     };
-  }, [onDeactivate, snapEdge]);
+  }, [onDeactivate]);
 
   // Apply the current position directly to the container.
   const applyTransform = useCallback((x, y) => {
@@ -241,7 +235,7 @@ export default function Draggable({
         y: py * newWindowHeight,
       };
 
-      if (snapEdge && latestEdge.current) {
+      if (latestEdge.current) {
         const edgePosition = getEdgePosition({
           ...currentPosition,
           width,
@@ -252,25 +246,12 @@ export default function Draggable({
           edge: latestEdge.current,
         });
         applyTransform(edgePosition.x, edgePosition.y);
-        return;
       }
-
-      const clampedX = limitNumber(
-        currentPosition.x,
-        0,
-        Math.max(0, newWindowWidth - width)
-      );
-      const clampedY = limitNumber(
-        currentPosition.y,
-        0,
-        Math.max(0, newWindowHeight - height)
-      );
-      applyTransform(clampedX, clampedY);
     };
 
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [applyTransform, height, revealed, snapEdge, width]);
+  }, [applyTransform, height, revealed, width]);
 
   // Snap to the locked edge and persist the resulting position.
   // Runs as a layout effect (not a passive effect): on mount this is the only
@@ -279,7 +260,7 @@ export default function Draggable({
   // the first paint, which lets the fixed top:0/left:0 container flash at the
   // viewport origin before its saved position lands (#1116, PR #1117 review).
   useLayoutEffect(() => {
-    if (!snapEdge || !!origin) {
+    if (origin) {
       return;
     }
 
@@ -343,7 +324,6 @@ export default function Draggable({
     height,
     windowWidth,
     windowHeight,
-    snapEdge,
     setFabPosition,
     position.x,
     position.y,
@@ -420,7 +400,7 @@ export default function Draggable({
     }
     e.stopPropagation();
     const wasDragged = draggedRef.current;
-    if (snapEdge && wasDragged) {
+    if (wasDragged) {
       hasPendingDragSaveRef.current = true;
       const currentPosition = {
         x: latestPosition.current.x * windowWidth,
@@ -473,13 +453,7 @@ export default function Draggable({
     }
   };
 
-  // Restore FAB opacity during interaction; panels still soften while dragging.
-  const opacity = useMemo(() => {
-    if (snapEdge) {
-      return active ? 1 : idleOpacity;
-    }
-    return origin ? 0.8 : 1;
-  }, [active, idleOpacity, origin, snapEdge]);
+  const opacity = active ? 1 : idleOpacity;
 
   const positionedClass =
     positionTransitionEnabled && !origin ? " kt-fab-draggable--positioned" : "";
@@ -497,7 +471,6 @@ export default function Draggable({
       ref={containerRef}
       className={`kt-fab-draggable${positionedClass}`}
       style={{
-        width: fitContent ? undefined : width,
         opacity,
         position: "fixed",
         top: 0,

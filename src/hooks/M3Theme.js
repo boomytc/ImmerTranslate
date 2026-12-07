@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo } from "react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
-import { CssBaseline, GlobalStyles } from "@mui/material";
+import { CssBaseline } from "@mui/material";
 import { useDarkMode } from "./ColorMode";
 import { getDocumentLang } from "./I18n";
 import { useSetting } from "./Setting";
@@ -25,7 +25,6 @@ import { getMuiSwitchStyleOverrides } from "./themeStyles";
 import { useSystemDarkPreference } from "./SystemColorScheme";
 
 const EMPTY_THEME_OPTIONS = Object.freeze({});
-const EMPTY_GLOBAL_STYLES = Object.freeze({});
 const standaloneRootStack = [];
 let initialRootSnapshot = null;
 
@@ -62,7 +61,6 @@ function restoreRootSnapshot(root, snapshot) {
 export default function M3Theme({
   children,
   options = EMPTY_THEME_OPTIONS,
-  styles = EMPTY_GLOBAL_STYLES,
   standaloneRoot = false,
   isolateRem = false,
 }) {
@@ -689,7 +687,6 @@ export default function M3Theme({
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <GlobalStyles styles={styles} />
       <div
         className="kt-m3-root"
         lang={resolvedLang}

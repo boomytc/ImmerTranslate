@@ -22,7 +22,7 @@ import {
 } from "../../hooks/CustomStyles";
 import { normalizeUiLang } from "../../config/i18n";
 import { useSetting } from "../../hooks/Setting";
-import useMediaQuery from "@mui/material/useMediaQuery";
+import { useSystemDarkPreference } from "../../hooks/SystemColorScheme";
 import { kissLog } from "../../libs/log";
 import {
   createM3CssVariables,
@@ -224,7 +224,7 @@ export default function StylesSetting() {
   const { setting, updateSetting } = useSetting();
   const { addStyle, deleteStyle, updateStyle } = useStyleList();
   const { builtinStyles, customStyles, allTextStyles } = useAllTextStyles();
-  const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
+  const prefersDark = useSystemDarkPreference();
   const resolvedThemeMode = resolveM3ThemeMode(
     setting.darkMode || "auto",
     prefersDark

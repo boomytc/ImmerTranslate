@@ -3,7 +3,7 @@ import { browser, isBg } from "./browser";
 import { kissLog } from "./log";
 
 const LOCK_NAME = "kiss-storage-transaction";
-export const STORAGE_LOCK_HOLD_TIMEOUT_MS = 10000;
+const STORAGE_LOCK_HOLD_TIMEOUT_MS = 10000;
 let queue = Promise.resolve();
 let installed = false;
 // Each extension page loads this module in its own window, so pagehide only
@@ -208,7 +208,7 @@ function withBackgroundLock(operation, markSettled) {
 
 /** Only short storage operations belong here; network requests must run outside. */
 export function withStorageLock(operation) {
-  if (isExt && !isBg?.()) {
+  if (!isBg?.()) {
     // The caller learns about a dropped port immediately. This page's queue
     // still waits until the in-flight operation finishes, so the next local
     // write cannot overlap it.

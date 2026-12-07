@@ -65,17 +65,13 @@ export function getStorageState(key, defaultValue) {
     if (!initialized) return value;
     for (const intent of pending) {
       if (intent.cancelled) continue;
-      if (intent.kind !== "save") {
-        value = null;
-      } else {
-        value =
-          typeof intent.valueOrFn === "function"
-            ? intent.valueOrFn(cloneStorageValue(value ?? defaultValue))
-            : intent.valueOrFn;
-        if (value && typeof value.then === "function") {
-          void Promise.resolve(value).catch(() => {});
-          throw new TypeError("Storage reducers must be synchronous");
-        }
+      value =
+        typeof intent.valueOrFn === "function"
+          ? intent.valueOrFn(cloneStorageValue(value ?? defaultValue))
+          : intent.valueOrFn;
+      if (value && typeof value.then === "function") {
+        void Promise.resolve(value).catch(() => {});
+        throw new TypeError("Storage reducers must be synchronous");
       }
     }
     return value;
@@ -205,12 +201,7 @@ export function getStorageState(key, defaultValue) {
       if (!isCurrent()) return;
     }
     if (recovering && metadata) editTimestamp = metadata.updateAt || 0;
-    // An explicit deletion remains null in its current controller. Only initial
-    // hydration supplies a default for a missing key.
-    const current =
-      value == null && initialized && base === null
-        ? null
-        : (value ?? defaultValue);
+    const current = value ?? defaultValue;
     if (!isSameStorageValue(base, current)) dirty = false;
     recovering = false;
     lastError = null;
@@ -296,14 +287,13 @@ export function getStorageState(key, defaultValue) {
     }
   };
 
-  const submit = (kind, valueOrFn) => {
+  const submit = (valueOrFn) => {
     if (recovering) {
       const error = new Error("Reload storage before saving another edit");
       error.storageOutcome = "unknown";
       return Promise.reject(error);
     }
     const intent = {
-      kind,
       valueOrFn:
         typeof valueOrFn === "function"
           ? valueOrFn
@@ -320,29 +310,18 @@ export function getStorageState(key, defaultValue) {
     return enqueueWrite(async () => {
       if (intent.cancelled) throw intent.cancelled;
       try {
-        let receipt;
-        if (kind === "remove") {
-          await storage.del(key);
-          receipt = { value: null, changed: true };
-        } else if (kind === "transient") {
-          // Preserve the legacy local-only save(null) behavior.
-          receipt = { value: null, changed: false };
-        } else {
-          receipt = await storage.saveEdit(
-            key,
-            intent.valueOrFn,
-            syncKey || undefined,
-            {
-              timestamp: intent.timestamp,
-              defaultValue,
-            }
-          );
-        }
+        const receipt = await storage.saveEdit(
+          key,
+          intent.valueOrFn,
+          syncKey || undefined,
+          {
+            timestamp: intent.timestamp,
+            defaultValue,
+          }
+        );
         // Acknowledge before the next write or reload may run.
         pending = pending.filter((item) => item !== intent);
-        if (kind !== "save") {
-          dirty = false;
-        } else if (receipt.changed) {
+        if (receipt.changed) {
           committedEditVersion += 1;
           editTimestamp = receipt.updateAt;
           dirty = true;
@@ -357,8 +336,7 @@ export function getStorageState(key, defaultValue) {
       }
     });
   };
-  const save = (valueOrFn) =>
-    submit(valueOrFn === null ? "transient" : "save", valueOrFn);
+  const save = (valueOrFn) => submit(valueOrFn);
   const state = {
     get snapshot() {
       return snapshot;
@@ -418,7 +396,6 @@ export function getStorageState(key, defaultValue) {
     load,
     recover,
     save,
-    remove: () => submit("remove"),
     enqueueWrite,
     enqueueSync,
     scheduleSync,

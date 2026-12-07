@@ -93,10 +93,9 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
     calculateInitialValues(rule)
   );
   const [formValues, setFormValues] = useState(initialFormValues);
-  const [showMore, setShowMore] = useState(!rules);
+  const [showMore, setShowMore] = useState(false);
   const { enabledApis } = useApiList();
   const { allTextStyles } = useAllTextStyles();
-  const disabled = !rules;
 
   useEffect(() => {
     const newInitialValues = calculateInitialValues(rule);
@@ -315,10 +314,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <Stack
-        spacing={2.5}
-        className={disabled ? "kt-readonly-field" : undefined}
-      >
+      <Stack spacing={2.5}>
         {!isGlobalRule && (
           <CodeField
             size="small"
@@ -327,7 +323,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             helperText={errors.pattern || i18n("rule_pattern_helper")}
             name="pattern"
             value={pattern}
-            disabled={disabled}
             onChange={handleChange}
             onFocus={handleFocus}
           />
@@ -342,7 +337,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               name="transOpen"
               value={transOpen}
               label={i18n("translate_alt")}
-              disabled={disabled}
               onChange={handleChange}
             >
               {GlobalItem}
@@ -357,7 +351,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             name="apiSlug"
             value={apiSlug}
             label={i18n("translate_service")}
-            disabled={disabled}
             onChange={handleChange}
           >
             {GlobalItem}
@@ -379,7 +372,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             name="fromLang"
             value={fromLang}
             label={i18n("from_lang")}
-            disabled={disabled}
             onChange={handleChange}
           >
             {GlobalItem}
@@ -403,7 +395,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             name="toLang"
             value={toLang}
             label={i18n("to_lang")}
-            disabled={disabled}
             onChange={handleChange}
           >
             {GlobalItem}
@@ -429,7 +420,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
                 name={name}
                 value={formValues[name] ?? "false"}
                 label={i18n(labelKey)}
-                disabled={disabled}
                 onChange={handleChange}
               >
                 {GlobalItem}
@@ -445,7 +435,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             name="transOrder"
             value={transOrder}
             label={i18n("trans_order")}
-            disabled={disabled}
             onChange={handleChange}
           >
             {GlobalItem}
@@ -464,7 +453,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               name="transOnlyRevertDelay"
               value={revertDelayValue}
               label={i18n("transonly_revert_delay")}
-              disabled={disabled}
               onChange={(e) =>
                 updateFormValue("transOnlyRevertDelay", String(e.target.value))
               }
@@ -479,7 +467,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             name="splitParagraph"
             value={splitParagraph}
             label={i18n("split_paragraph")}
-            disabled={disabled}
             onChange={handleChange}
           >
             {GlobalItem}
@@ -496,7 +483,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             type="number"
             name="splitLength"
             value={splitLength}
-            disabled={disabled}
             onChange={handleChange}
             min={0}
             max={1000}
@@ -509,7 +495,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             name="transTag"
             value={transTag}
             label={i18n("translation_element_tag")}
-            disabled={disabled}
             onChange={handleChange}
           >
             {GlobalItem}
@@ -529,7 +514,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             name="textStyle"
             value={textStyle}
             label={i18n("text_style")}
-            disabled={disabled}
             onChange={handleChange}
           >
             {GlobalItem}
@@ -553,7 +537,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               name="originalTextStyle"
               value={originalTextStyle}
               label={i18n("original_text_style")}
-              disabled={disabled}
               onChange={handleChange}
             >
               {GlobalItem}
@@ -576,7 +559,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             <SettingsRow label={i18n("translate_alt")}>
               <SettingsSwitch
                 checked={transOpen === "true"}
-                disabled={disabled}
                 label={i18n("translate_alt")}
                 onChange={(checked) =>
                   updateFormValue("transOpen", checked ? "true" : "false")
@@ -587,7 +569,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               <SettingsRow key={name} label={i18n(labelKey)}>
                 <SettingsSwitch
                   checked={(formValues[name] ?? "false") === "true"}
-                  disabled={disabled}
                   label={i18n(labelKey)}
                   onChange={(checked) =>
                     updateFormValue(name, checked ? "true" : "false")
@@ -609,7 +590,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               helperText={i18n("root_selector_helper")}
               name="rootsSelector"
               value={rootsSelector}
-              disabled={disabled}
               onChange={handleChange}
             />
             <CodeField
@@ -618,22 +598,17 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               helperText={i18n("ignore_selector_helper")}
               name="ignoreSelector"
               value={ignoreSelector}
-              disabled={disabled}
               onChange={handleChange}
             />
             <CodeField
-              className={
-                autoScan === "true" || disabled
-                  ? "kt-readonly-field"
-                  : undefined
-              }
+              className={autoScan === "true" ? "kt-readonly-field" : undefined}
               size="small"
               label={i18n("target_selector")}
               error={!!errors.selector}
               helperText={errors.selector || i18n("selector_helper")}
               name="selector"
               value={selector}
-              disabled={autoScan === "true" || disabled}
+              disabled={autoScan === "true"}
               onChange={handleChange}
               onFocus={handleFocus}
             />
@@ -643,7 +618,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               helperText={i18n("keep_selector_helper")}
               name="keepSelector"
               value={keepSelector}
-              disabled={disabled}
               onChange={handleChange}
             />
             <CodeField
@@ -652,7 +626,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               helperText={i18n("block_selector_helper")}
               name="blockSelector"
               value={blockSelector}
-              disabled={disabled}
               onChange={handleChange}
             />
           </Stack>
@@ -666,7 +639,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               helperText={i18n("terms_helper")}
               name="terms"
               value={terms}
-              disabled={disabled}
               onChange={handleChange}
               multiline
               maxRows={10}
@@ -677,7 +649,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               helperText={i18n("ai_terms_helper")}
               name="aiTerms"
               value={aiTerms}
-              disabled={disabled}
               onChange={handleChange}
               multiline
               maxRows={10}
@@ -687,7 +658,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               label={i18n("terms_style")}
               name="termsStyle"
               value={termsStyle}
-              disabled={disabled}
               onChange={handleChange}
               maxRows={10}
             />
@@ -696,7 +666,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               label={i18n("highlight_style")}
               name="highlightStyle"
               value={highlightStyle}
-              disabled={disabled}
               onChange={handleChange}
               maxRows={10}
             />
@@ -705,7 +674,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               label={i18n("text_ext_style")}
               name="textExtStyle"
               value={textExtStyle}
-              disabled={disabled}
               onChange={handleChange}
               maxRows={10}
             />
@@ -714,7 +682,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               label={i18n("selector_style")}
               name="selectStyle"
               value={selectStyle}
-              disabled={disabled}
               onChange={handleChange}
               maxRows={10}
             />
@@ -723,7 +690,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               label={i18n("selector_parent_style")}
               name="parentStyle"
               value={parentStyle}
-              disabled={disabled}
               onChange={handleChange}
               maxRows={10}
             />
@@ -732,7 +698,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               label={i18n("selector_grand_style")}
               name="grandStyle"
               value={grandStyle}
-              disabled={disabled}
               onChange={handleChange}
               maxRows={10}
             />
@@ -742,102 +707,100 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               helperText={i18n("inject_css_helper")}
               name="injectCss"
               value={injectCss}
-              disabled={disabled}
               onChange={handleChange}
               maxRows={10}
             />
           </>
         )}
 
-        {rules &&
-          (editMode ? (
+        {editMode ? (
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={1.5}
+            useFlexGap
+            flexWrap="wrap"
+          >
             <Stack
               direction="row"
               alignItems="center"
-              justifyContent="space-between"
-              spacing={1.5}
+              spacing={1}
               useFlexGap
               flexWrap="wrap"
             >
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                useFlexGap
-                flexWrap="wrap"
+              <Button
+                size="small"
+                variant="contained"
+                type="submit"
+                startIcon={<SaveIcon />}
+                disabled={!isModified}
               >
-                <Button
-                  size="small"
-                  variant="contained"
-                  type="submit"
-                  startIcon={<SaveIcon />}
-                  disabled={!isModified}
-                >
-                  {i18n("save")}
-                </Button>
-                {isModified && (
-                  <Button
-                    size="small"
-                    variant="text"
-                    onClick={handleCancel}
-                    startIcon={<CancelIcon />}
-                  >
-                    {i18n("discard_changes")}
-                  </Button>
-                )}
-                <Button size="small" variant="text" onClick={handleRestore}>
-                  {i18n("restore_default")}
-                </Button>
-                {!isGlobalRule && (
-                  <Button
-                    size="small"
-                    variant="text"
-                    color="error"
-                    onClick={handleDelete}
-                    startIcon={<DeleteIcon />}
-                  >
-                    {i18n("delete")}
-                  </Button>
-                )}
-              </Stack>
-              <ShowMoreButton showMore={showMore} onChange={setShowMore} />
-            </Stack>
-          ) : (
-            <Stack
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              spacing={1.5}
-              useFlexGap
-              flexWrap="wrap"
-            >
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                useFlexGap
-                flexWrap="wrap"
-              >
-                <Button
-                  size="small"
-                  variant="contained"
-                  type="submit"
-                  startIcon={<SaveIcon />}
-                >
-                  {i18n("save")}
-                </Button>
+                {i18n("save")}
+              </Button>
+              {isModified && (
                 <Button
                   size="small"
                   variant="text"
                   onClick={handleCancel}
                   startIcon={<CancelIcon />}
                 >
-                  {i18n("cancel")}
+                  {i18n("discard_changes")}
                 </Button>
-              </Stack>
-              <ShowMoreButton showMore={showMore} onChange={setShowMore} />
+              )}
+              <Button size="small" variant="text" onClick={handleRestore}>
+                {i18n("restore_default")}
+              </Button>
+              {!isGlobalRule && (
+                <Button
+                  size="small"
+                  variant="text"
+                  color="error"
+                  onClick={handleDelete}
+                  startIcon={<DeleteIcon />}
+                >
+                  {i18n("delete")}
+                </Button>
+              )}
             </Stack>
-          ))}
+            <ShowMoreButton showMore={showMore} onChange={setShowMore} />
+          </Stack>
+        ) : (
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={1.5}
+            useFlexGap
+            flexWrap="wrap"
+          >
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={1}
+              useFlexGap
+              flexWrap="wrap"
+            >
+              <Button
+                size="small"
+                variant="contained"
+                type="submit"
+                startIcon={<SaveIcon />}
+              >
+                {i18n("save")}
+              </Button>
+              <Button
+                size="small"
+                variant="text"
+                onClick={handleCancel}
+                startIcon={<CancelIcon />}
+              >
+                {i18n("cancel")}
+              </Button>
+            </Stack>
+            <ShowMoreButton showMore={showMore} onChange={setShowMore} />
+          </Stack>
+        )}
       </Stack>
     </form>
   );
@@ -847,7 +810,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
 function RuleAccordion({ rule, rules, isExpanded = false }) {
   const i18n = useI18n();
   const [expanded, setExpanded] = useState(isExpanded);
-  const isPersonalRule = !!rules && rule.pattern !== GLOBAL_KEY;
+  const isPersonalRule = rule.pattern !== GLOBAL_KEY;
   const isRuleEnabled = isPersonalRule ? rule.enabled !== false : true;
   const alert = useAlert();
 
@@ -855,13 +818,7 @@ function RuleAccordion({ rule, rules, isExpanded = false }) {
     setExpanded((pre) => !pre);
   };
 
-  const titleOpacity = isPersonalRule
-    ? isRuleEnabled
-      ? 1
-      : 0.5
-    : rules
-      ? 1
-      : 0.5;
+  const titleOpacity = !isPersonalRule || isRuleEnabled ? 1 : 0.5;
 
   const ruleSwitch = isPersonalRule ? (
     <Switch

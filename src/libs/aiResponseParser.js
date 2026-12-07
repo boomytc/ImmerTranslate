@@ -91,7 +91,7 @@ function extractSegmentsFromJson(parsed, { decodeText = identity } = {}) {
 
 const MAX_JSON_SCAN_CANDIDATES = 64;
 
-export const parseJsonTranslationSegments = (
+const parseJsonTranslationSegments = (
   content,
   { decodeText = identity } = {}
 ) => {

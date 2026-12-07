@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-export const VERSION_FILES = ["package.json", ".env", "public/manifest.json"];
+const VERSION_FILES = ["package.json", ".env", "public/manifest.json"];
 
 const UPDATED_DATE =
   /^\d{2}\.(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\.([01]\d|2[0-3])[0-5]\d$/;

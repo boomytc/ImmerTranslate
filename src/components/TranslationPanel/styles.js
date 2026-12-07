@@ -293,12 +293,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   color: var(--kt-line);
   opacity: 0.65;
 }
-.kt-translation-config-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: flex-end;
-}
 
 @container kt-translation-content (width < 460px) {
   .kt-translation-toolbar {

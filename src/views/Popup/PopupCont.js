@@ -123,11 +123,7 @@ function popupSavedRule(rule, pattern) {
   return saved;
 }
 
-export function resolvePopupTextStyles(
-  allTextStyles,
-  activeStyleSlug,
-  expanded
-) {
+function resolvePopupTextStyles(allTextStyles, activeStyleSlug, expanded) {
   if (expanded) return allTextStyles;
 
   const activeStyle = allTextStyles.find(
@@ -149,7 +145,6 @@ export default function PopupCont({
   setting,
   setRule,
   handleOpenSetting,
-  processActions,
   targetTab,
   documentInfo,
   isVisible = true,
@@ -306,11 +301,6 @@ export default function PopupCont({
 
   const dispatchPageAction = useCallback(
     async (action, args) => {
-      if (processActions) {
-        const response = await processActions({ action, args });
-        if (response?.error) throw new Error(response.error);
-        return response;
-      }
       const sequence = ++pageActionSequenceRef.current;
       let result;
       try {
@@ -347,13 +337,7 @@ export default function PopupCont({
       if (response?.error) throw new Error(response.error);
       return response;
     },
-    [
-      onPageUnavailable,
-      processActions,
-      sendPageMessage,
-      targetTab?.id,
-      documentInfo,
-    ]
+    [onPageUnavailable, sendPageMessage, targetTab?.id, documentInfo]
   );
 
   const reportActionFailure = useCallback(
@@ -424,14 +408,14 @@ export default function PopupCont({
     };
     document.addEventListener(EVENT_KISS_INNER, onInner);
     const runtimeEvents = browser?.runtime?.onMessage;
-    if (!processActions && typeof runtimeEvents?.addListener === "function") {
+    if (typeof runtimeEvents?.addListener === "function") {
       runtimeEvents.addListener(onRuntime);
     }
     return () => {
       document.removeEventListener(EVENT_KISS_INNER, onInner);
       runtimeEvents?.removeListener?.(onRuntime);
     };
-  }, [applyPublishedPage, documentToken, processActions, targetTabId]);
+  }, [applyPublishedPage, documentToken, targetTabId]);
   const putRuleValues = useCallback(
     (values) => {
       if (!canTranslatePage) return;
@@ -571,18 +555,16 @@ export default function PopupCont({
   const handleOpenRuleEditor = useCallback(async () => {
     if (!canEditRule) return;
     try {
-      const response = processActions
-        ? await processActions({ action: MSG_RULE_EDITOR })
-        : await sendPageMessage(MSG_RULE_EDITOR, undefined, true);
+      const response = await sendPageMessage(MSG_RULE_EDITOR, undefined, true);
       if (!activeRef.current || !visibleRef.current) return;
       if (response?.error || response?.ruleEditorOpened !== true) {
         throw new Error(response?.error || "Rule editor did not open");
       }
-      if (!processActions) window.close();
+      window.close();
     } catch (error) {
       reportActionFailure(error);
     }
-  }, [canEditRule, processActions, reportActionFailure, sendPageMessage]);
+  }, [canEditRule, reportActionFailure, sendPageMessage]);
 
   const handleClearCache = useCallback(async () => {
     const cleared = await tryClearCaches();
@@ -708,12 +690,11 @@ export default function PopupCont({
       pendingModelRef.current[targetSlug] = { requestId, model };
       setModelOverride({ apiSlug: targetSlug, model, requestId });
 
-      const sendToPage = (nextModel) => {
-        const args = { apiSlug: targetSlug, model: nextModel };
-        return processActions
-          ? processActions({ action: MSG_TRANS_SET_MODEL, args })
-          : sendPageMessage(MSG_TRANS_SET_MODEL, args);
-      };
+      const sendToPage = (nextModel) =>
+        sendPageMessage(MSG_TRANS_SET_MODEL, {
+          apiSlug: targetSlug,
+          model: nextModel,
+        });
       const persistModel = (nextModel) =>
         updateSetting((previous) => ({
           ...previous,
@@ -782,7 +763,6 @@ export default function PopupCont({
     [
       activeApiSetting,
       canTranslatePage,
-      processActions,
       reportActionFailure,
       selectedModel,
       sendPageMessage,
@@ -822,11 +802,9 @@ export default function PopupCont({
     (nextFab) => {
       const shouldShow = isFabVisible(currentHref, nextFab);
       const args = { fabConfig: nextFab, enabled: shouldShow };
-      return processActions
-        ? processActions({ action: MSG_FAB_TOGGLE, args })
-        : sendPageMessage(MSG_FAB_TOGGLE, args, true);
+      return sendPageMessage(MSG_FAB_TOGGLE, args, true);
     },
-    [currentHref, processActions, sendPageMessage]
+    [currentHref, sendPageMessage]
   );
 
   const confirmFabChange = useCallback(
@@ -951,12 +929,7 @@ export default function PopupCont({
           return;
         }
         const result = await confirmPageAction({
-          send: () => {
-            const args = { enabled };
-            return processActions
-              ? processActions({ action: MSG_TRANSBOX_TOGGLE, args })
-              : sendPageMessage(MSG_TRANSBOX_TOGGLE, args);
-          },
+          send: () => sendPageMessage(MSG_TRANSBOX_TOGGLE, { enabled }),
           confirm: async (response) => {
             const transOpen = response?.setting?.tranboxSetting?.transOpen;
             if (typeof transOpen !== "boolean") {
@@ -978,7 +951,6 @@ export default function PopupCont({
     },
     [
       canTranslatePage,
-      processActions,
       reportFabFailure,
       selectionTranslateOpen,
       sendPageMessage,
@@ -1518,7 +1490,7 @@ export default function PopupCont({
               <>
                 <div>
                   <div className="kt-popup-section-label">
-                    {i18n("text_style_alt")}
+                    {i18n("text_style")}
                   </div>
                   <div className="kt-popup-style-chips">
                     {visiblePopupTextStyles.map(renderPopupStyleChip)}

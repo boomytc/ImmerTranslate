@@ -1,4 +1,4 @@
-export const getMenuActiveElement = (menu) =>
+const getMenuActiveElement = (menu) =>
   menu?.getRootNode()?.activeElement || menu?.ownerDocument?.activeElement;
 
 const getMenuItems = (menu) =>

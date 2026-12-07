@@ -1,10 +1,6 @@
 import { kissLog, logger } from "./log";
 import { isSameTranslationLanguage } from "./language";
-
-const createAbortError = () =>
-  new DOMException("The operation was aborted.", "AbortError");
-
-const isAbortError = (error) => error?.name === "AbortError";
+import { createAbortError, isAbortError } from "./request";
 
 const raceWithAbort = (promise, signal) => {
   if (!signal) return promise;

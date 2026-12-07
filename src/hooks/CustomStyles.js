@@ -5,8 +5,8 @@ import { builtinStylesMap } from "../libs/style";
 import { cloneStorageValue } from "../libs/storageEquality";
 import { useI18n } from "./I18n";
 
-export const STYLE_SOURCE_BUILTIN = "builtin";
-export const STYLE_SOURCE_CUSTOM = "custom";
+const STYLE_SOURCE_BUILTIN = "builtin";
+const STYLE_SOURCE_CUSTOM = "custom";
 const EMPTY_CUSTOM_STYLES = [];
 
 export function getCompactStylePreviewCode(style) {
@@ -43,7 +43,7 @@ export function useStyleList() {
     (template = null) => {
       const defaultStyle = DEFAULT_CUSTOM_STYLES[0];
       const uuid = crypto.randomUUID();
-      const styleSlug = `custom_${crypto.randomUUID()}`;
+      const styleSlug = `custom_${uuid}`;
       const styleName = template?.styleName
         ? `${template.styleName} (${uuid.slice(0, 4)})`
         : `Style_${uuid.slice(0, 8)}`;

@@ -3,7 +3,6 @@ import TranslationPanelHeader from "../../components/TranslationPanel/Header";
 import TranslationPanelContent from "../../components/TranslationPanel/Content";
 import { MSG_OPEN_SEPARATE_WINDOW } from "../../config/msg";
 import { sendBgMsg } from "../../libs/msg";
-import { isExt } from "../../libs/client";
 import { isValidWord } from "../../libs/utils";
 
 const openSeparateWindow = () => sendBgMsg(MSG_OPEN_SEPARATE_WINDOW);
@@ -34,7 +33,7 @@ export default function TranBox(props) {
       header={
         <TranslationPanelHeader
           onClose={() => props.setShowBox(false)}
-          onOpenSeparateWindow={isExt ? openSeparateWindow : undefined}
+          onOpenSeparateWindow={openSeparateWindow}
           draggable
           simpleStyle={simpleStyle}
           setSimpleStyle={setSimpleStyle}

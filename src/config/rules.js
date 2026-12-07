@@ -12,7 +12,7 @@ export const GLOBAL_KEY = "*"; // 全局匹配键名，表示继承全局设置
 export const DEFAULT_COLOR = "#209CEE"; // 默认的生词高亮背景色/波浪线颜色
 
 export const DEFAULT_TRANS_TAG = "font"; // 默认翻译译文所外包的 HTML 标签名
-export const DEFAULT_SELECT_STYLE =
+const DEFAULT_SELECT_STYLE =
   "-webkit-line-clamp: unset; max-height: none; height: auto;"; // 默认放开高度限制的 CSS，防止翻译后因译文变长导致文本截断或溢出
 
 // --- 文本段落切分拆分策略 (避免单个段落过长导致大模型翻译效果差或报错) ---
@@ -26,18 +26,18 @@ export const OPT_SPLIT_PARAGRAPH_ALL = [
 ];
 
 // 默认的待翻译元素选择器：包含主要的标题、列表、段落及引用块
-export const DEFAULT_SELECTOR =
+const DEFAULT_SELECTOR =
   "h1, h2, h3, h4, h5, h6, li, p, dd, blockquote, figcaption, label, legend";
 // 默认被忽略、不参与翻译的选择器：包含按钮、页脚、导航栏、代码块、矢量图以及带“logo”属性的元素
-export const DEFAULT_IGNORE_SELECTOR =
+const DEFAULT_IGNORE_SELECTOR =
   "button, footer, pre, mark, nav, svg, img[src*='.svg'], [class*='logo'] svg, [id*='logo'] svg, [role=\"navigation\"]";
 // 默认保留原样、不破坏内部结构的特殊行内元素选择器（如行内代码、公式等）
-export const DEFAULT_KEEP_SELECTOR = `code, cite, math, .math, a:has(code)`;
+const DEFAULT_KEEP_SELECTOR = `code, cite, math, .math, a:has(code)`;
 
 // 网页匹配翻译规则的空对象结构模板（属性全览）
 export const DEFAULT_RULE = {
   pattern: "", // 匹配网址的正则/通配符字符串
-  enabled: true, // 该条个人/订阅规则是否参与匹配
+  enabled: true, // 该条个人规则是否参与匹配
   selector: "", // 核心待翻译元素 CSS 选择器
   keepSelector: "", // 保留原文的行内元素 CSS 选择器
   blockSelector: "", // 自定义块级元素 CSS 选择器
@@ -141,9 +141,6 @@ const REDDIT_PAGE_RULE = {
 };
 
 const RULES_MAP = {
-  // "www.google.com/search": {
-  //   rootsSelector: `#rcnt`,
-  // },
   "en.wikipedia.org": {
     ignoreSelector: `+button, +code, +footer, +form, +mark, +pre, +.mwe-math-element, +.mw-editsection`,
   },
@@ -167,7 +164,7 @@ const RULES_MAP = {
   },
   "www.youtube.com": {
     rootsSelector: `ytd-page-manager`,
-    ignoreSelector: `+aside, +button, +footer, +form, +header, +pre, +mark, +nav, +#player, +#container, +.caption-window, +.ytp-settings-menu, +#kiss-youtube-subtitle-list-container`,
+    ignoreSelector: `+aside, +button, +footer, +form, +header, +pre, +mark, +nav, +#player, +#container, +.caption-window, +.ytp-settings-menu`,
     selectStyle: `-webkit-line-clamp: unset; max-height: none; height: auto;`,
     parentStyle: `-webkit-line-clamp: unset; max-height: none; height: auto;`,
     grandStyle: `-webkit-line-clamp: unset; max-height: none; height: auto;`,
@@ -212,7 +209,6 @@ const RULES_MAP = {
 // 格式化 RULES_MAP 为内置规则数组，供扩展初始化或同步逻辑使用
 export const BUILTIN_RULES = Object.entries(RULES_MAP).map(
   ([pattern, rule]) => ({
-    // ...DEFAULT_RULE,
     ...rule,
     pattern,
   })

@@ -137,7 +137,7 @@ function finalizeAiCues(cues, segmentEvents, fromLang, formatSubtitles) {
  * @param {AbortSignal} [param0.signal] 当前字幕处理生命周期的取消信号。
  * @returns {Promise<Array<object>>} AI 断句后的字幕条目；失败时返回内置规则断句结果。
  */
-export async function aiSegment({
+async function aiSegment({
   videoId,
   fromLang,
   toLang,
@@ -471,7 +471,7 @@ export async function eventsToSubtitles({
  * @param {AbortSignal} [params.signal] 当前字幕处理生命周期的取消信号。
  * @returns {{scheduleUntil: Function}} 返回按播放窗口调度后续 chunk 的控制对象。
  */
-export function createAiChunkScheduler({
+function createAiChunkScheduler({
   chunks,
   firstDoneIndex = -1,
   videoId,

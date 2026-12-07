@@ -5,8 +5,6 @@
 
 import { matchesSiteEntry, splitEntryList } from "./siteMatch";
 
-export const blacklistEntries = splitEntryList;
-
 /** 当前 URL 命中的全部黑名单条目，顺序与配置一致。 */
 export function matchingBlacklistEntries(list, url) {
   const href = typeof url === "string" ? url : "";

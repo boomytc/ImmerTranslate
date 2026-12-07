@@ -80,7 +80,7 @@ export function splitFabSites(value) {
     .filter(Boolean);
 }
 
-export function canonicalSiteEntry(href) {
+function canonicalSiteEntry(href) {
   try {
     const url = new URL(href);
     if (url.protocol !== "http:" && url.protocol !== "https:") return "";

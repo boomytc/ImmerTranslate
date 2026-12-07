@@ -5,7 +5,7 @@ export const LOCATION_CHANGE_EVENT = "immertranslate:locationchange";
  * 所以事件名和标记都写在函数体内，不引用外层变量。
  * 传入 target 时包那一页；否则包当前 window。
  */
-export function installLocationHook(target) {
+function installLocationHook(target) {
   const eventName = "immertranslate:locationchange";
   const marker = "__immertranslateLocationHook";
   const win = target || window;

@@ -1,4 +1,4 @@
-export const M3_COLORS = {
+const M3_COLORS = {
   light: {
     primary: "#0F5C9E",
     onPrimary: "#FFFFFF",
@@ -117,7 +117,7 @@ export function createM3CssVariables(colors) {
 export const M3_FONT_FAMILY =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif';
 
-export const M3_MONO_FONT_FAMILY =
+const M3_MONO_FONT_FAMILY =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
 // Strict 3-step body scale (15 / 14 / 13 px).
@@ -128,30 +128,18 @@ export const M3_TEXT_SM = 13;
 // Desktop motion stays inside 150-220ms with smooth ease-out and zero overshoot.
 export const M3_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const M3_DURATION = "150ms";
-export const M3_DURATION_SLOW = "220ms";
+const M3_DURATION_SLOW = "220ms";
 
 // Unified 4-step radius scale: 6 (sm) / 10 (control) / 12 (surface) / 16 (panel).
-export const M3_RADIUS_XS = 6;
 export const M3_RADIUS_SM = 6;
 export const M3_RADIUS_CONTROL = 10;
-export const M3_RADIUS_MD = M3_RADIUS_CONTROL;
-export const M3_RADIUS_CHIP = M3_RADIUS_CONTROL;
 export const M3_RADIUS_SURFACE = 12;
-export const M3_RADIUS_LG = M3_RADIUS_SURFACE;
-export const M3_RADIUS_CARD = M3_RADIUS_SURFACE;
 export const M3_RADIUS_PANEL = 16;
-export const M3_RADIUS_SHEET = M3_RADIUS_PANEL;
-export const M3_RADIUS_XL = M3_RADIUS_PANEL;
-export const M3_RADIUS_2XL = M3_RADIUS_PANEL;
 
 // 4pt chrome spacing scale shared across Options, Popup, and in-page overlays.
-export const M3_SPACE_2XS = 4;
-export const M3_SPACE_XS = 8;
-export const M3_SPACE_SM = 12;
-export const M3_SPACE_MD = 16;
-export const M3_SPACE_LG = 20;
-export const M3_SPACE_XL = 24;
-export const M3_CHROME_INSET = M3_SPACE_MD;
+const M3_SPACE_XS = 8;
+const M3_SPACE_SM = 12;
+const M3_SPACE_MD = 16;
 
 export const M3_GLOBAL_CSS = String.raw`
 :root[data-kt-m3-root],
@@ -165,49 +153,27 @@ export const M3_GLOBAL_CSS = String.raw`
   --kt-ease: ${M3_EASE};
   --kt-dur: ${M3_DURATION};
   --kt-dur-slow: ${M3_DURATION_SLOW};
-  --kt-radius-xs: ${M3_RADIUS_XS}px;
   --kt-radius-sm: ${M3_RADIUS_SM}px;
   --kt-radius-control: ${M3_RADIUS_CONTROL}px;
-  --kt-radius-md: ${M3_RADIUS_MD}px;
-  --kt-radius-chip: ${M3_RADIUS_CHIP}px;
   --kt-radius-surface: ${M3_RADIUS_SURFACE}px;
-  --kt-radius-lg: ${M3_RADIUS_LG}px;
-  --kt-radius-card: ${M3_RADIUS_CARD}px;
   --kt-radius-panel: ${M3_RADIUS_PANEL}px;
-  --kt-radius-sheet: ${M3_RADIUS_SHEET}px;
-  --kt-radius-xl: ${M3_RADIUS_XL}px;
-  --kt-radius-2xl: ${M3_RADIUS_2XL}px;
-  --kt-space-2xs: ${M3_SPACE_2XS}px;
   --kt-space-xs: ${M3_SPACE_XS}px;
   --kt-space-sm: ${M3_SPACE_SM}px;
   --kt-space-md: ${M3_SPACE_MD}px;
-  --kt-space-lg: ${M3_SPACE_LG}px;
-  --kt-space-xl: ${M3_SPACE_XL}px;
-  --kt-chrome-inset: ${M3_CHROME_INSET}px;
-  --kt-border: var(--kt-linev);
-  --kt-border-strong: var(--kt-line);
+  --kt-chrome-inset: ${M3_SPACE_MD}px;
   --kt-scrim: rgb(17 22 29 / 0.34);
   --kt-glass-blur: blur(18px) saturate(1.4);
   --kt-glass: var(--kt-sf0);
-  --kt-glass-strong: var(--kt-sf1);
-  --kt-glass-bg: var(--kt-bg);
-  --kt-glass-tint: var(--kt-pric);
-  --kt-glass-edge: var(--kt-linev);
   --kt-liquid: var(--kt-sf0);
   --kt-liquid-tint: var(--kt-pric);
-  --kt-liquid-edge: var(--kt-linev);
   --kt-liquid-blur: none;
   --kt-shadow-card: 0 1px 2px rgb(20 24 31 / 0.06), 0 4px 12px rgb(20 24 31 / 0.04);
   --kt-shadow-menu: 0 2px 6px rgb(20 24 31 / 0.07), 0 14px 36px rgb(20 24 31 / 0.11);
-  --kt-shadow-border: 0 0 0 1px var(--kt-linev), 0 1px 2px rgb(20 24 31 / 0.04);
-  --kt-shadow-border-hover: 0 0 0 1px var(--kt-line), 0 2px 6px rgb(20 24 31 / 0.07);
   --kt-seg-track: var(--kt-sf2);
   --kt-seg-active: var(--kt-sf0);
   --kt-seg-active-border: rgb(20 24 31 / 0.06);
   --kt-seg-active-shadow: 0 1px 2px rgb(20 24 31 / 0.08), 0 1px 1px rgb(20 24 31 / 0.04);
-  --kt-liquid-shadow: var(--kt-shadow-menu);
   --kt-shadow-1: 0 1px 3px rgb(20 24 31 / 0.10), 0 2px 8px rgb(20 24 31 / 0.05);
-  --kt-shadow-2: 0 4px 12px rgb(20 24 31 / 0.12), 0 2px 4px rgb(20 24 31 / 0.07);
   color: var(--kt-on);
   font-family: var(--kt-font-sans);
   scrollbar-color: var(--kt-scrollbar-thumb) transparent;
@@ -230,14 +196,11 @@ export const M3_GLOBAL_CSS = String.raw`
   --kt-scrim: rgb(0 0 0 / 0.56);
   --kt-shadow-card: 0 1px 2px rgb(0 0 0 / 0.34), 0 6px 18px rgb(0 0 0 / 0.24);
   --kt-shadow-menu: 0 2px 8px rgb(0 0 0 / 0.45), 0 14px 36px rgb(0 0 0 / 0.42);
-  --kt-shadow-border: 0 0 0 1px var(--kt-linev);
-  --kt-shadow-border-hover: 0 0 0 1px var(--kt-line);
   --kt-seg-track: #12161D;
   --kt-seg-active: #2A3240;
   --kt-seg-active-border: rgb(255 255 255 / 0.10);
   --kt-seg-active-shadow: 0 1px 2px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.06);
   --kt-shadow-1: 0 1px 3px rgb(0 0 0 / 0.48), 0 2px 8px rgb(0 0 0 / 0.34);
-  --kt-shadow-2: 0 4px 14px rgb(0 0 0 / 0.48), 0 2px 4px rgb(0 0 0 / 0.42);
 }
 
 /* Subtle overlay translucency reserved strictly for top-layer floating overlays and menus. */
@@ -246,29 +209,17 @@ export const M3_GLOBAL_CSS = String.raw`
   :host,
   .kt-m3-root {
     --kt-glass: color-mix(in oklab, var(--kt-sf0) 88%, transparent);
-    --kt-glass-strong: color-mix(in oklab, var(--kt-sf1) 94%, transparent);
-    --kt-glass-bg: color-mix(in oklab, var(--kt-bg) 90%, transparent);
-    --kt-glass-tint: color-mix(in oklab, var(--kt-pric) 86%, transparent);
-    --kt-glass-edge: var(--kt-linev);
     --kt-liquid: color-mix(in oklab, var(--kt-sf0) 88%, transparent);
     --kt-liquid-tint: color-mix(in oklab, var(--kt-pric) 86%, transparent);
-    --kt-liquid-edge: var(--kt-linev);
     --kt-liquid-blur: blur(18px) saturate(1.4);
-    --kt-liquid-shadow: var(--kt-shadow-menu);
   }
 
   :root[data-kt-m3-root][data-theme="dark"],
   :host([data-theme="dark"]),
   .kt-m3-root[data-theme="dark"] {
     --kt-glass: color-mix(in oklab, var(--kt-sf0) 92%, transparent);
-    --kt-glass-strong: color-mix(in oklab, var(--kt-sf1) 95%, transparent);
-    --kt-glass-bg: color-mix(in oklab, var(--kt-bg) 92%, transparent);
-    --kt-glass-tint: color-mix(in oklab, var(--kt-pric) 90%, transparent);
-    --kt-glass-edge: var(--kt-linev);
     --kt-liquid: color-mix(in oklab, var(--kt-sf0) 90%, transparent);
     --kt-liquid-tint: color-mix(in oklab, var(--kt-pric) 90%, transparent);
-    --kt-liquid-edge: var(--kt-linev);
-    --kt-liquid-shadow: var(--kt-shadow-menu);
   }
 }
 
@@ -436,11 +387,6 @@ export const M3_GLOBAL_CSS = String.raw`
   .kt-api-key-empty button:active {
     transform: scale(0.98);
   }
-}
-
-@keyframes kt-m3-pop {
-  from { opacity: 0; transform: scale(0.97); }
-  to { opacity: 1; transform: none; }
 }
 
 @keyframes kt-m3-rise {

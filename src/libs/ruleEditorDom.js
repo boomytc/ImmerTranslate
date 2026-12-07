@@ -12,8 +12,7 @@ const ownSelector =
     ),
   ]
     .map((id) => `[id="${id}"]`)
-    .join(", ") +
-  ", .kiss-caption-container, .kiss-subtitle-controls, #kiss-youtube-subtitle-list-container";
+    .join(", ") + ", .kiss-caption-container, .kiss-subtitle-controls";
 
 export const isEditorElement = (element) =>
   Boolean(element?.closest?.(ownSelector));

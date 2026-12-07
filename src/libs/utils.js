@@ -204,7 +204,7 @@ export const throttle = (
  * @param {number} i 起始检测索引，默认为 0
  * @returns {boolean}
  */
-export const isAllchar = (s, c, i = 0) => {
+const isAllchar = (s, c, i = 0) => {
   while (i < s.length) {
     if (s[i] !== c) {
       return false;

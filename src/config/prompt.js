@@ -19,23 +19,22 @@ import {
 } from "./api";
 
 // 聚合翻译协议定义
-export const PROMPT_PROTOCOL_LINE = "line";
-export const PROMPT_PROTOCOL_XML = "xml";
-export const PROMPT_PROTOCOL_JSON = "json";
+const PROMPT_PROTOCOL_LINE = "line";
+const PROMPT_PROTOCOL_XML = "xml";
+const PROMPT_PROTOCOL_JSON = "json";
 
 // 定义各类预设提示词的唯一标识符 (Slug)
-export const PROMPT_SLUG_NOBATCH_TRANSLATION = "nobatch-translation";
-export const PROMPT_SLUG_NOBATCH_TRANSLATION_CONCISE =
-  "nobatch-translation-concise";
-export const PROMPT_SLUG_BATCH_TRANSLATION_JSON = "batch-translation-json";
-export const PROMPT_SLUG_BATCH_TRANSLATION_XML = "batch-translation-xml";
-export const PROMPT_SLUG_BATCH_TRANSLATION_LINE = "batch-translation-line";
-export const PROMPT_SLUG_SUBTITLE_SEGMENTATION = "subtitle-segmentation";
-export const PROMPT_SLUG_DICTIONARY_EN_ZH = "dictionary-en-zh";
-export const PROMPT_SLUG_DICTIONARY_EN_JA = "dictionary-en-ja";
-export const PROMPT_SLUG_DICTIONARY_EN_KO = "dictionary-en-ko";
-export const PROMPT_SLUG_DICTIONARY_EN_VI = "dictionary-en-vi";
-export const PROMPT_SLUG_DICTIONARY_EN_RU = "dictionary-en-ru";
+const PROMPT_SLUG_NOBATCH_TRANSLATION = "nobatch-translation";
+const PROMPT_SLUG_NOBATCH_TRANSLATION_CONCISE = "nobatch-translation-concise";
+const PROMPT_SLUG_BATCH_TRANSLATION_JSON = "batch-translation-json";
+const PROMPT_SLUG_BATCH_TRANSLATION_XML = "batch-translation-xml";
+const PROMPT_SLUG_BATCH_TRANSLATION_LINE = "batch-translation-line";
+const PROMPT_SLUG_SUBTITLE_SEGMENTATION = "subtitle-segmentation";
+const PROMPT_SLUG_DICTIONARY_EN_ZH = "dictionary-en-zh";
+const PROMPT_SLUG_DICTIONARY_EN_JA = "dictionary-en-ja";
+const PROMPT_SLUG_DICTIONARY_EN_KO = "dictionary-en-ko";
+const PROMPT_SLUG_DICTIONARY_EN_VI = "dictionary-en-vi";
+const PROMPT_SLUG_DICTIONARY_EN_RU = "dictionary-en-ru";
 
 // 提示词应用模式：跟随接口内部配置，或使用全局统一配置
 export const PROMPT_MODE_FOLLOW_API = "follow_api";
@@ -62,14 +61,14 @@ export const DEFAULT_SUBTITLE_PROMPT_SLUG = PROMPT_SLUG_SUBTITLE_SEGMENTATION;
 export const DEFAULT_DICTIONARY_PROMPT_SLUG = PROMPT_SLUG_DICTIONARY_EN_ZH;
 
 // 当前设置版本。导入时写入；读取时缺省版本回落到它。
-export const SETTINGS_VERSION_V3 = 3;
+const SETTINGS_VERSION_V3 = 3;
 export const CURRENT_SETTINGS_VERSION = SETTINGS_VERSION_V3;
 
 /**
  * 预设的提示词列表。包含了系统出厂自带的各种场景提示词模板。
  * 用户不能删除预设提示词，但可以基于它们复制出自定义的模板。
  */
-export const PRESET_PROMPTS = [
+const PRESET_PROMPTS = [
   {
     slug: PROMPT_SLUG_NOBATCH_TRANSLATION_CONCISE,
     category: PROMPT_CATEGORY_USER,
@@ -219,7 +218,7 @@ export function getAllPrompts(userPrompts = []) {
  * @param {Array} userPrompts 用户自定义提示词列表
  * @returns {Array} 清洗后的自定义提示词列表
  */
-export function normalizeCustomPrompts(userPrompts = []) {
+function normalizeCustomPrompts(userPrompts = []) {
   return (Array.isArray(userPrompts) ? userPrompts : [])
     .map(normalizePrompt)
     .filter((prompt) => prompt.slug && !isPresetPromptSlug(prompt.slug))
@@ -323,7 +322,7 @@ function getPromptOptions(prompts = [], category) {
  * @param {Array} prompts 全部可用提示词列表
  * @returns {Array}
  */
-export function getNobatchPromptOptions(prompts = []) {
+function getNobatchPromptOptions(prompts = []) {
   return getPromptOptions(prompts, PROMPT_CATEGORY_USER);
 }
 
@@ -333,7 +332,7 @@ export function getNobatchPromptOptions(prompts = []) {
  * @param {Array} prompts 全部可用提示词列表
  * @returns {Array}
  */
-export function getBatchPromptOptions(prompts = []) {
+function getBatchPromptOptions(prompts = []) {
   return getPromptOptions(prompts, PROMPT_CATEGORY_BATCH_SYSTEM);
 }
 

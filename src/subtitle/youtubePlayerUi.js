@@ -10,8 +10,7 @@ import { Menus } from "./Menus.js";
 
 export const VIDEO_SELECTOR = "#movie_player video";
 export const CONTROLS_SELECTOR = "#movie_player .ytp-right-controls";
-export const YT_CAPTION_SELECTOR =
-  "#movie_player #ytp-caption-window-container";
+const YT_CAPTION_SELECTOR = "#movie_player #ytp-caption-window-container";
 export const YT_AD_SELECTOR = "#movie_player .video-ads";
 export const YT_SUBTITLE_BUTTON_SELECTOR = "button.ytp-subtitles-button";
 

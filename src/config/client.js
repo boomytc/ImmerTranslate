@@ -4,7 +4,7 @@
  */
 
 export const CLIENT_CHROME = "chrome"; // Chrome 扩展程序
-export const CLIENT_EDGE = "edge"; // Edge 扩展程序
+const CLIENT_EDGE = "edge"; // Edge 扩展程序
 
 // 浏览器扩展类客户端的集合
 export const CLIENT_EXTS = [CLIENT_CHROME, CLIENT_EDGE];

@@ -8,6 +8,15 @@ import { browser } from "./browser";
 import { kissLog } from "./log";
 import { normalizeLanguageCode } from "./language";
 
+export const extractReliableBrowserLang = (res) => {
+  const detected = res?.languages?.[0]?.language;
+  const normalizedLang = normalizeLanguageCode(detected);
+  if (normalizedLang && (res?.isReliable || /^zh(?:[-_]|$)/i.test(detected))) {
+    return normalizedLang;
+  }
+  return "";
+};
+
 const DETECT_CACHE_LIMIT = 100; // 检测结果缓存条数上限，防止长会话内存膨胀
 const DETECT_TIMEOUT = 100; // 本地语言检测超时阈值 (ms)
 const MAX_DETECT_TEXT_LEN = 300; // 参与检测的文本长度上限
@@ -200,14 +209,7 @@ export const detectLangFast = async (text) => {
           );
         }),
       ]);
-      const detected = res?.languages?.[0]?.language;
-      const normalizedLang = normalizeLanguageCode(detected);
-      if (
-        normalizedLang &&
-        (res?.isReliable || /^zh(?:[-_]|$)/i.test(detected))
-      ) {
-        lang = normalizedLang;
-      }
+      lang = extractReliableBrowserLang(res);
     } catch (err) {
       failed = true;
       kissLog("detect lang fast", err);

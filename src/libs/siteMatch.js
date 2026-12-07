@@ -219,7 +219,7 @@ export function parseHostEntry(pattern) {
   return result;
 }
 
-const HOSTNAME_PREFIX_REGEX = /^hostname:/i;
+export const HOSTNAME_PREFIX_REGEX = /^hostname:/i;
 
 function parseRulePatternKey(value) {
   if (typeof value !== "string") return null;

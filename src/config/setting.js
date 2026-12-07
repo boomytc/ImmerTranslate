@@ -21,11 +21,11 @@ import { GLOBAL_KEY } from "./rules";
 import { DEFAULT_CUSTOM_STYLES } from "./styles";
 
 // --- 默认系统快捷键映射 ---
-export const OPT_SHORTCUT_TRANSLATE = "toggleTranslate"; // 切换整页双语翻译
-export const OPT_SHORTCUT_STYLE = "toggleStyle"; // 切换译文呈现样式
-export const OPT_SHORTCUT_POPUP = "togglePopup"; // 切换打开划词翻译弹窗
-export const OPT_SHORTCUT_SETTING = "openSetting"; // 打开设置页面
-export const DEFAULT_SHORTCUTS = {
+const OPT_SHORTCUT_TRANSLATE = "toggleTranslate"; // 切换整页双语翻译
+const OPT_SHORTCUT_STYLE = "toggleStyle"; // 切换译文呈现样式
+const OPT_SHORTCUT_POPUP = "togglePopup"; // 切换打开划词翻译弹窗
+const OPT_SHORTCUT_SETTING = "openSetting"; // 打开设置页面
+const DEFAULT_SHORTCUTS = {
   [OPT_SHORTCUT_TRANSLATE]: ["AltLeft", "KeyQ"], // Alt + Q 翻译整页
   [OPT_SHORTCUT_STYLE]: ["AltLeft", "KeyC"], // Alt + C 切换样式
   [OPT_SHORTCUT_POPUP]: ["AltLeft", "KeyK"], // Alt + K 显隐弹窗
@@ -103,7 +103,7 @@ export const OPT_TRANBOX_BTN_POSITION_ALL = [
 ];
 export const OPT_TRANBOX_INTERACT_CLICK = "click"; // 单击翻译框内选中文本触发新翻译
 export const OPT_TRANBOX_INTERACT_DBLCLICK = "dblclick"; // 双击翻译框内选中文本触发新翻译
-export const DEFAULT_TRANBOX_SHORTCUT = ["AltLeft", "KeyS"]; // 呼出划词翻译面板的键盘快捷键
+const DEFAULT_TRANBOX_SHORTCUT = ["AltLeft", "KeyS"]; // 呼出划词翻译面板的键盘快捷键
 
 // 划词翻译"忽略的语言"下拉选项：将 zh-CN/zh-TW 合并为单个 "zh" 条目
 export const OPT_SKIPLANGS_SELECTION = [
@@ -134,7 +134,6 @@ export const DEFAULT_TRANBOX_SETTING = {
   tranboxInteractMode: "-", // 翻译框内交互模式（"-"表示禁用）
   skipLangs: [], // 忽略的语言：默认为空，检测到列表内语言时不弹窗
 
-  // extStyles: "", // 附加样式
   enDict: OPT_DICT_BING, // 默认英文网络词典数据源
   enSug: OPT_SUG_YOUDAO, // 英文输入联想建议源
   aiDictApiSlug: "-",
@@ -162,7 +161,6 @@ export const DEFAULT_SUBTITLE_SETTING = {
   longSentenceThreshold: 100, // 启用基于标点规则拆分的长句判定字符长度限制
   preTrans: 90, // 字幕翻译提前发送的时长 (毫秒)，防止接口网络延迟导致字幕不同步
   throttleTrans: 30, // 节流延迟：两次翻译请求的最小时间间隔 (毫秒)
-  // fromLang: "en",
   toLang: "zh-CN", // 字幕译文的目标语言
   autoTranslate: true, // 是否在获取并解析视频字幕后立即启动翻译
   isBilingual: true, // 字幕是否启用双语对照显示

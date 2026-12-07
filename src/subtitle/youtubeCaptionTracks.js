@@ -45,7 +45,7 @@ export function isSameLang(lang1, lang2, translateVariants = false) {
  * @param {object|null} track YouTube captionTrack 配置项。
  * @returns {boolean} 是弹幕轨时返回 true。
  */
-export function isChatCaptionTrack(track) {
+function isChatCaptionTrack(track) {
   if (!track) return false;
   const name = track.name?.simpleText || track.name?.runs?.[0]?.text || "";
   return /chat/i.test(name);

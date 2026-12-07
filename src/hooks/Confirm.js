@@ -35,7 +35,7 @@ export function ConfirmProvider({ children }) {
       title: i18n("confirm_title", "Confirm"),
       message: i18n("confirm_message", "Are you sure you want to proceed?"),
       confirmText: i18n("confirm_action", "Confirm"),
-      cancelText: i18n("cancel_action", "Cancel"),
+      cancelText: i18n("cancel", "Cancel"),
     }),
     [i18n]
   );

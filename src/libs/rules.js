@@ -21,6 +21,7 @@ import { kissLog } from "./log";
 import { SELECTOR_FIELDS, splitSelectorList } from "./selectorList";
 import { isSiteTransOpen, siteTransOpenValue } from "./siteTransOpen";
 import {
+  HOSTNAME_PREFIX_REGEX,
   matchesSiteEntry,
   parseHostEntry,
   rulePatternIndex,
@@ -32,7 +33,6 @@ import { getDomainOptions } from "./url";
 const SELECTOR_KEY_CACHE_LIMIT = 1024;
 const selectorKeyCache = new Map();
 const LEADING_CSS_COMMENTS = /^(?:\s|\/\*[\s\S]*?\*\/)*/;
-const HOSTNAME_PREFIX_REGEX = /^hostname:/i;
 
 function stripLeadingComments(text) {
   return String(text || "").replace(LEADING_CSS_COMMENTS, "");
@@ -107,7 +107,7 @@ function normalizeSelectorKey(selector) {
  * @param {string} userStr 覆盖的 CSS 选择器字符串（逗号分割）
  * @returns {string} 合并后的最终 CSS 选择器字符串
  */
-export function mergeSelectors(defaultStr, userStr) {
+function mergeSelectors(defaultStr, userStr) {
   if (!userStr || !userStr.trim()) {
     return defaultStr;
   }
@@ -270,7 +270,7 @@ export function siteRulePattern(href, rules) {
  * 网站翻译服务写到正在生效的个人规则上。
  * 没有个人规则时新建当前主机规则。
  */
-export function siteServicePattern(href, rules) {
+function siteServicePattern(href, rules) {
   const list = Array.isArray(rules) ? rules : [];
   const matched = findMatchingRule(list, href);
   if (typeof matched?.pattern === "string" && matched.pattern !== GLOBAL_KEY) {

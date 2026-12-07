@@ -14,7 +14,7 @@ import { parseMathInText } from "../../libs/mathParse";
 import { kissLog } from "../../libs/log";
 import { selectionTranslateFailureKey } from "../../libs/pageTranslateError";
 import { canSpeak } from "../../libs/speech";
-import CopyBtn from "./CopyBtn";
+import CopyBtn, { VISUALLY_HIDDEN_STYLE } from "./CopyBtn";
 import { BrowserTtsBtn } from "./AudioBtn";
 import PanelShimmer from "./PanelShimmer";
 
@@ -457,17 +457,7 @@ export default function TranCont({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        sx={{
-          width: "1px",
-          height: "1px",
-          position: "absolute",
-          overflow: "hidden",
-          padding: 0,
-          margin: -1,
-          border: 0,
-          clip: "rect(0 0 0 0)",
-          whiteSpace: "nowrap",
-        }}
+        sx={VISUALLY_HIDDEN_STYLE}
       >
         {!loading && (errorText || trText)
           ? `${resultLabel}: ${errorText || trText}`

@@ -36,7 +36,7 @@
 | Rules and glossary | Follows **Personal rule > Built-in site rule > Global rule**, with a visual **Site rule editor**, CSS selector inheritance (`+`/`-`), and regex or AI glossaries.                                                                      |
 | Data sync          | Sync settings and rules via WebDAV (default) or a private GitHub Gist, encrypted with your sync encryption passphrase before upload.                                                                                                   |
 
-Supported platforms: Chrome and Edge desktop browsers (Manifest V3 extension; current update id `26.1119.1757`). Interface languages: English and 简体中文.
+Supported platforms: Chrome and Edge desktop browsers (Manifest V3 extension). Interface languages: English and 简体中文.
 
 ## Translation services
 

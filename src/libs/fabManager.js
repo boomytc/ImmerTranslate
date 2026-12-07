@@ -17,7 +17,6 @@ export class FabManager extends ShadowDomManager {
   constructor({
     processActions,
     fabConfig,
-    getSelectionEnabled,
     autoShow = true,
     href = typeof window !== "undefined" ? window.location?.href || "" : "",
   }) {
@@ -28,7 +27,6 @@ export class FabManager extends ShadowDomManager {
       props: {
         processActions,
         fabConfig,
-        getSelectionEnabled,
         getFabPageState: () => processActions({ action: MSG_TRANS_GETRULE }),
       },
     });

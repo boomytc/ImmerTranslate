@@ -250,7 +250,7 @@ function Notice({ session, state, t }) {
   );
 }
 
-export function Editor({ session }) {
+function Editor({ session }) {
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const patternField = useRef(null);
   const [notificationHost, setNotificationHost] = useState(null);

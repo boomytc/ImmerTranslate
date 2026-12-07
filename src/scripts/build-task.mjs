@@ -1,13 +1,9 @@
 #!/usr/bin/env zx
 import { fileURLToPath } from "node:url";
-import { chalk, fs, path, quote, $, ProcessOutput } from "zx";
+import { chalk, fs, path, $, ProcessOutput } from "zx";
+import { configureZxShell } from "./zx-env.mjs";
 
-// 在 Windows 上使用 cmd.exe，避免 zx 默认使用 WSL bash 导致 node not found
-if (process.platform === "win32") {
-  $.shell = "cmd.exe";
-  $.prefix = "";
-  $.quote = quote;
-}
+configureZxShell();
 
 const VALID_TARGETS = new Set(["chrome", "edge"]);
 const scriptPath = fileURLToPath(import.meta.url);

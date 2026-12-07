@@ -34,7 +34,7 @@ import {
  * YouTube 字幕翻译与双语渲染入口。
  * 负责页面生命周期、字幕轨处理调度、异步竞态保护，并把结果交给播放器渲染器。
  */
-export class YouTubeCaptionProvider {
+class YouTubeCaptionProvider {
   // 扩展配置选项对象
   #setting = {};
   // 每次进入新视频时恢复的持久化自动翻译偏好
@@ -46,7 +46,6 @@ export class YouTubeCaptionProvider {
   #subtitles = [];
   // YouTube 返回的原生字幕事件流数据，直接保存以备重处理/降级使用
   #events = [];
-  #rawSubtitleEvents = [];
   // 展平并排好序的细粒度单词级别字幕流
   #flatEvents = [];
   // 翻译处理进度百分比 (0-100)
@@ -204,7 +203,6 @@ export class YouTubeCaptionProvider {
     this.#currentVideoId = nextVideoId;
     this.#subtitles = [];
     this.#events = [];
-    this.#rawSubtitleEvents = [];
     this.#flatEvents = [];
     this.#progressed = 0;
     this.#fromLang = "auto";
@@ -636,7 +634,6 @@ export class YouTubeCaptionProvider {
       clearMsgHistory(this.#setting.apiSlug);
       this.#subtitles = [];
       this.#events = [];
-      this.#rawSubtitleEvents = [];
       this.#flatEvents = [];
       this.#progressed = 0;
       this.#activeTrackKey = null;
@@ -674,7 +671,6 @@ export class YouTubeCaptionProvider {
         logger.debug("Youtube Provider: events not got:", videoId);
         return;
       }
-      this.#rawSubtitleEvents = events;
 
       logger.debug(
         `Youtube Provider: lang: ${lang}, fromLang: ${fromLang}, toLang: ${toLang}`
@@ -1144,7 +1140,7 @@ export class YouTubeCaptionProvider {
   }
 
   /**
-   * 实例化双语字幕渲染管理器，并在页面和侧边栏初始化显示。
+   * 实例化双语字幕渲染管理器，并在播放器中初始化显示。
    *
    * @private
    * @returns {void}
@@ -1194,7 +1190,7 @@ export class YouTubeCaptionProvider {
   }
 
   /**
-   * 销毁双语字幕管理器以及字幕侧边栏，恢复网页原生字幕展示状态。
+   * 销毁双语字幕管理器，恢复网页原生字幕展示状态。
    *
    * @private
    * @returns {void}
@@ -1208,7 +1204,6 @@ export class YouTubeCaptionProvider {
 
     logger.info("Youtube Provider: Destroying manager...");
 
-    this.#managerInstance.onSubtitleUpdate = null;
     this.#managerInstance.destroy();
     this.#managerInstance = null;
   }
