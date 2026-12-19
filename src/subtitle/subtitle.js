@@ -7,6 +7,10 @@ import { logger } from "../libs/log.js";
 import { APP_LCNAME } from "../config/app.js";
 import { injectJs, INJECTOR } from "../injectors/index.js";
 import { saveEdit } from "../libs/storage.js";
+import { getStorageState } from "../libs/storageState.js";
+import { DEFAULT_SETTING } from "../config/setting.js";
+
+let unsubscribeSubtitleSetting = null;
 
 // 各视频平台对应的字幕初始化拦截器配置
 // 目前仅配置了 YouTube 的匹配规则 (pattern) 及其对应的初始化引导器 (YouTubeInitializer)
@@ -58,29 +62,48 @@ export function runSubtitle({ href, setting }) {
       const id = `${APP_LCNAME}-inject-subtitle-js`;
       injectJs(INJECTOR.subtitle, id);
 
-      // 2. 获取当前字幕翻译所关联的翻译 API 配置 (apiSetting)
-      const transApis = setting.transApis || [];
-      const enabledTransApis = transApis.filter((api) => !api.isDisabled);
-      const apiSetting =
-        enabledTransApis.find(
-          (api) => api.apiSlug === subtitleSetting.apiSlug
-        ) ||
-        enabledTransApis[0] ||
-        DEFAULT_API_SETTING;
+      // 2. 启动特定平台的字幕翻译与渲染引擎 (如 YouTubeCaptionProvider)
+      const buildProviderConfig = (currentSetting) => {
+        const currentSub =
+          currentSetting.subtitleSetting || DEFAULT_SUBTITLE_SETTING;
+        const transApis = currentSetting.transApis || [];
+        const enabledTransApis = transApis.filter((api) => !api.isDisabled);
+        const apiSetting =
+          enabledTransApis.find((api) => api.apiSlug === currentSub.apiSlug) ||
+          enabledTransApis[0] ||
+          DEFAULT_API_SETTING;
+        return {
+          ...currentSub,
+          apiSlug: apiSetting.apiSlug,
+          apiSetting,
+          transApis,
+          prompts: currentSetting.prompts,
+          uiLang: currentSetting.uiLang,
+          translateVariants: currentSetting.translateVariants ?? true,
+          parseLatex: currentSetting.parseLatex ?? false,
+          onSubtitlePositionChange: persistSubtitlePosition,
+        };
+      };
 
-      // 3. 启动特定平台的字幕翻译与渲染引擎 (如 YouTubeCaptionProvider)
-      // 将整理好的字幕配置、翻译 API 配置、所有已启用的 API 列表以及 UI 界面语言传递给对应的 provider
-      provider.start({
-        ...subtitleSetting,
-        apiSlug: apiSetting.apiSlug,
-        apiSetting,
-        transApis,
-        prompts: setting.prompts,
-        uiLang: setting.uiLang,
-        translateVariants: setting.translateVariants ?? true,
-        parseLatex: setting.parseLatex ?? false,
-        onSubtitlePositionChange: persistSubtitlePosition,
-      });
+      const maybeController = provider.start(buildProviderConfig(setting));
+      if (!unsubscribeSubtitleSetting) {
+        const settingState = getStorageState(STOKEY_SETTING, DEFAULT_SETTING);
+        unsubscribeSubtitleSetting = settingState.subscribe((snapshot) => {
+          if (
+            snapshot?.isLoading ||
+            snapshot?.isSaving ||
+            snapshot?.isRecovering ||
+            !snapshot?.data
+          ) {
+            return;
+          }
+          Promise.resolve(maybeController).then((controller) => {
+            controller?.applyStoredSetting?.(
+              buildProviderConfig(snapshot.data)
+            );
+          });
+        });
+      }
     }
   } catch (err) {
     logger.error("start subtitle provider failed", err);

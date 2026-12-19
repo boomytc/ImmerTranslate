@@ -1145,6 +1145,59 @@ class YouTubeCaptionProvider {
    * @private
    * @returns {void}
    */
+  /**
+   * 响应设置页持久化存储变更，实时热更新样式、位置、双语开关与 UI 语言。
+   */
+  applyStoredSetting(nextSetting = {}) {
+    if (!nextSetting || typeof nextSetting !== "object") return;
+    const prevUiLang = this.#setting.uiLang;
+    const prevHideBtn = this.#setting.hideSubtitleButton;
+    const stylePatch = {};
+    const hotKeys = [
+      "windowStyle",
+      "originStyle",
+      "translationStyle",
+      "positionRatio",
+      "isBilingual",
+      "displayOrder",
+      "translateVariants",
+      "parseLatex",
+    ];
+    hotKeys.forEach((key) => {
+      if (key in nextSetting && this.#setting[key] !== nextSetting[key]) {
+        this.#setting[key] = nextSetting[key];
+        stylePatch[key] = nextSetting[key];
+      }
+    });
+    if (nextSetting.transApis) this.#setting.transApis = nextSetting.transApis;
+    if (nextSetting.prompts) this.#setting.prompts = nextSetting.prompts;
+    if (!this.#hasRuntimeApiOverride && nextSetting.apiSetting) {
+      this.#setting.apiSlug = nextSetting.apiSlug;
+      this.#setting.apiSetting = nextSetting.apiSetting;
+    }
+    if (nextSetting.uiLang && nextSetting.uiLang !== prevUiLang) {
+      this.#setting.uiLang = nextSetting.uiLang;
+      this.#i18n = newI18n(nextSetting.uiLang);
+    }
+    if (
+      "hideSubtitleButton" in nextSetting &&
+      nextSetting.hideSubtitleButton !== prevHideBtn
+    ) {
+      this.#setting.hideSubtitleButton = nextSetting.hideSubtitleButton;
+      if (nextSetting.hideSubtitleButton) {
+        this.#playerUi.removeToggleButton();
+      } else {
+        this.#playerUi.injectToggleButton(
+          document.querySelector(CONTROLS_SELECTOR)
+        );
+      }
+    }
+    if (Object.keys(stylePatch).length > 0) {
+      this.#managerInstance?.updateSetting(stylePatch);
+    }
+    this.#playerUi.updateMenuProps();
+  }
+
   #startManager() {
     if (!this.#isYtSubtitleEnabled()) {
       return;
@@ -1181,9 +1234,11 @@ class YouTubeCaptionProvider {
         // 由渲染管理器按 timeupdate/seeked 上报播放窗口，provider 再决定是否触发后续 AI chunk。
         onSubtitleTimeWindow: ({ currentTimeMs, preTrans }) =>
           this.#scheduleAiChunks(currentTimeMs, preTrans),
+        onSubtitleError: () => this.#playerUi.setErrorIndicator(true),
       },
     });
 
+    this.#playerUi.setErrorIndicator(false);
     this.#managerInstance.start();
     this.#playerUi.showNotification(this.#i18n("subtitle_load_succeed"));
     this.#playerUi.hideYtCaption();
@@ -1217,16 +1272,16 @@ class YouTubeCaptionProvider {
  * @returns {Promise<void>}
  */
 export const YouTubeInitializer = (() => {
-  let initialized = false;
+  let provider = null;
 
   return async (setting) => {
-    if (initialized) {
-      return;
+    if (provider) {
+      return provider;
     }
-    initialized = true;
 
     logger.info("Bilingual Subtitle Extension: Initializing...");
-    const provider = new YouTubeCaptionProvider(setting);
+    provider = new YouTubeCaptionProvider(setting);
     provider.initialize();
+    return provider;
   };
 })();

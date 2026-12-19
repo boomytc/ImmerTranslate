@@ -141,15 +141,21 @@ export const DEFAULT_TRANBOX_SETTING = {
 };
 
 // --- 字幕默认样式属性 ---
-const SUBTITLE_WINDOW_STYLE = `padding: 0.5em 1em;
-background-color: rgba(0, 0, 0, 0.5);
+const SUBTITLE_WINDOW_STYLE = `padding: 0.45em 0.9em;
+background-color: rgba(16, 19, 24, 0.72);
+backdrop-filter: blur(6px);
+-webkit-backdrop-filter: blur(6px);
+border-radius: 8px;
 color: white;
-line-height: 1.3;
-text-shadow: 1px 1px 2px black;
+line-height: 1.35;
+text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 display: inline-block`; // 字幕外层窗口的 CSS 默认样式
 
-const SUBTITLE_ORIGIN_STYLE = `font-size: clamp(1rem, 2cqw, 3rem);`; // 字幕原文的默认 CSS 样式
-const SUBTITLE_TRANSLATION_STYLE = `font-size: clamp(1rem, 2cqw, 3rem);`; // 字幕译文的默认 CSS 样式
+const SUBTITLE_ORIGIN_STYLE = `font-size: clamp(0.85rem, 1.65cqw, 2.3rem);
+color: rgba(255, 255, 255, 0.8);`; // 字幕原文的默认 CSS 样式（次行）
+const SUBTITLE_TRANSLATION_STYLE = `font-size: clamp(1rem, 2.05cqw, 2.85rem);
+font-weight: 500;
+color: rgba(255, 255, 255, 0.98);`; // 字幕译文的默认 CSS 样式（主行）
 
 // --- 字幕翻译核心配置 ---
 export const DEFAULT_SUBTITLE_SETTING = {

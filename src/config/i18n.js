@@ -2300,6 +2300,10 @@ export const I18N = {
     zh: `关闭`,
     en: `Close`,
   },
+  back_label: {
+    zh: `返回`,
+    en: `Back`,
+  },
   retry_all: {
     zh: `全部重试`,
     en: `Retry all`,

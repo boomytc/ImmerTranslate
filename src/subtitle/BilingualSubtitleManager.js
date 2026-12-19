@@ -13,7 +13,11 @@ export class BilingualSubtitleManager {
   #videoEl; // 当前绑定的 HTMLVideoElement 播放器实例
   #formattedSubtitles = []; // 已经分句整理好的全部字幕数组
   #captionWindowEl = null; // 悬浮字幕窗口的内部 DOM 引用
+  #originLineEl = null; // 复用的原文 <p> 节点，流式更新时仅改 textContent
+  #transLineEl = null; // 复用的译文 <p> 节点
+  #dragHandleEl = null; // 左侧拖拽手柄（释放文字区以便直接划词查词）
   #paperEl = null; // 悬浮字幕外层背景画布 DOM 引用
+  #isDragging = false;
   #currentSubtitleIndex = -1; // 当前正在显示的字幕在数组中的索引，-1 代表无字幕显示
   #setting = {}; // 全局设置项副本
   #isAdPlaying = false; // 当前视频是否正在播放 YouTube 广告
@@ -27,6 +31,7 @@ export class BilingualSubtitleManager {
   #cleanupDragging = null; // 清理字幕拖拽事件与 document 捕获监听
   #syncPaperBottomAfterDrag = null; // 拖拽结束后按当前控制条状态修正字幕位置
   #syncPaperPosition = null; // 按当前播放器尺寸和控制条状态重算字幕位置
+  #applyExternalPositionRatio = null;
 
   /**
    * @param {object} options
@@ -171,10 +176,10 @@ export class BilingualSubtitleManager {
         player.clientHeight * currentPositionRatio
       );
 
-      const shouldFloatAboveControlBar = baseBottom < controlBarHeight * 2;
+      const shouldFloatAboveControlBar = baseBottom < controlBarHeight + 12;
       const bottom = clampBaseBottom(
         !isHidden && shouldFloatAboveControlBar
-          ? baseBottom + controlBarHeight
+          ? controlBarHeight + 12
           : baseBottom
       );
 
@@ -183,20 +188,13 @@ export class BilingualSubtitleManager {
 
     this.#syncPaperBottomAfterDrag = (draggedBottom) => {
       const playerHeight = player.clientHeight;
-      const controlBarHeight = getControlBarHeight();
-      const isHidden = player.classList.contains("ytp-autohide");
       const clampedDraggedBottom = clampBaseBottom(draggedBottom);
-      const baseBottom =
-        !isHidden &&
-        controlBarHeight > 0 &&
-        clampedDraggedBottom >= controlBarHeight &&
-        clampedDraggedBottom < controlBarHeight * 3
-          ? clampBaseBottom(clampedDraggedBottom - controlBarHeight)
-          : clampedDraggedBottom;
 
       if (playerHeight > 0) {
         currentPositionRatio = Number(
-          Math.min(1, Math.max(0, baseBottom / playerHeight)).toFixed(4)
+          Math.min(1, Math.max(0, clampedDraggedBottom / playerHeight)).toFixed(
+            4
+          )
         );
         this.#setting.positionRatio = currentPositionRatio;
         this.#setting.onSubtitlePositionChange?.(currentPositionRatio);
@@ -205,6 +203,13 @@ export class BilingualSubtitleManager {
       syncPaperElBottom({ force: true });
     };
     this.#syncPaperPosition = () => syncPaperElBottom({ force: true });
+    this.#applyExternalPositionRatio = (ratio) => {
+      const next = Number(ratio);
+      if (Number.isFinite(next) && next >= 0 && next <= 1) {
+        currentPositionRatio = next;
+        syncPaperElBottom({ force: true });
+      }
+    };
 
     syncPaperElBottom({ force: true });
 
@@ -248,21 +253,76 @@ export class BilingualSubtitleManager {
       textAlign: "center",
       containerType: "inline-size",
       zIndex: "50",
-      pointerEvents: "auto", // 自身拦截点击，用来做拖拽操作
+      pointerEvents: "none",
+      transition: "bottom 200ms cubic-bezier(0.22, 1, 0.36, 1)",
       display: "none", // 缺省隐藏，有字幕时显示
     });
     this.#paperEl = paper;
 
-    // 3. 字幕文字展示窗口
+    // 3. 字幕文字展示窗口（文字区保留原生划词选择，拖拽交由左侧手柄）
+    const windowWrap = document.createElement("div");
+    Object.assign(windowWrap.style, {
+      position: "relative",
+      display: "inline-flex",
+      alignItems: "center",
+      maxWidth: "100%",
+      pointerEvents: "auto",
+    });
+
+    const dragHandle = document.createElement("button");
+    dragHandle.type = "button";
+    dragHandle.setAttribute("aria-label", "Drag subtitles");
+    Object.assign(dragHandle.style, {
+      position: "absolute",
+      left: "-24px",
+      top: "50%",
+      transform: "translateY(-50%)",
+      width: "18px",
+      height: "28px",
+      padding: "0",
+      border: "0",
+      borderRadius: "6px",
+      background: "rgba(16, 19, 24, 0.65)",
+      color: "rgba(255, 255, 255, 0.85)",
+      cursor: "grab",
+      opacity: "0",
+      transition: "opacity 140ms ease-out",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      pointerEvents: "auto",
+    });
+    dragHandle.innerHTML =
+      '<svg viewBox="0 0 12 16" width="10" height="14" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.2"/><circle cx="8.5" cy="3" r="1.2"/><circle cx="3.5" cy="8" r="1.2"/><circle cx="8.5" cy="8" r="1.2"/><circle cx="3.5" cy="13" r="1.2"/><circle cx="8.5" cy="13" r="1.2"/></svg>';
+    this.#dragHandleEl = dragHandle;
+
+    windowWrap.addEventListener("mouseenter", () => {
+      dragHandle.style.opacity = "0.95";
+    });
+    windowWrap.addEventListener("mouseleave", () => {
+      if (!this.#isDragging) dragHandle.style.opacity = "0";
+    });
+
     this.#captionWindowEl = document.createElement("div");
     this.#captionWindowEl.className = `kiss-caption-window`;
-    // 读取并注入用户自定义的字幕窗口 CSS 样式参数
     this.#captionWindowEl.style.cssText = this.#setting.windowStyle;
     this.#captionWindowEl.style.pointerEvents = "auto";
-    this.#captionWindowEl.style.cursor = "grab";
+    this.#captionWindowEl.style.userSelect = "text";
+    this.#captionWindowEl.style.cursor = "text";
     this.#captionWindowEl.style.opacity = "1";
 
-    this.#paperEl.appendChild(this.#captionWindowEl);
+    const originEl = document.createElement("p");
+    originEl.style.cssText = this.#setting.originStyle;
+    originEl.style.margin = "0";
+    this.#originLineEl = originEl;
+
+    const transEl = document.createElement("p");
+    transEl.style.cssText = this.#setting.translationStyle;
+    transEl.style.margin = "0";
+    this.#transLineEl = transEl;
+
+    windowWrap.append(dragHandle, this.#captionWindowEl);
+    this.#paperEl.appendChild(windowWrap);
     container.appendChild(this.#paperEl);
 
     // 寻找到 YouTube 原生的视频包裹容器节点，以将其挂载进去
@@ -275,11 +335,11 @@ export class BilingualSubtitleManager {
     videoContainer.style.position = "relative";
     videoContainer.appendChild(container);
 
-    // 4. 为字幕框启用拖拽交互
+    // 4. 仅通过手柄启动拖拽，保证字幕文本可直接划词查词
     this.#cleanupDragging = this.#enableDragging(
       this.#paperEl,
       container,
-      this.#captionWindowEl,
+      dragHandle,
       (draggedBottom) => this.#syncPaperBottomAfterDrag?.(draggedBottom)
     );
 
@@ -314,7 +374,9 @@ export class BilingualSubtitleManager {
       e.preventDefault();
 
       isDragging = true;
+      this.#isDragging = true;
       hasDragged = false;
+      dragElement.style.transition = "none";
       handleElement.style.cursor = "grabbing";
       startY = e.clientY;
 
@@ -356,7 +418,11 @@ export class BilingualSubtitleManager {
       e.preventDefault();
 
       isDragging = false;
+      this.#isDragging = false;
+      dragElement.style.transition =
+        "bottom 200ms cubic-bezier(0.22, 1, 0.36, 1)";
       handleElement.style.cursor = "grab";
+      handleElement.style.opacity = "0";
 
       // 卸载全局移动监听，避免内存泄漏与事件漂移
       document.removeEventListener("mousemove", onDragMove, { capture: true });
@@ -530,28 +596,50 @@ export class BilingualSubtitleManager {
     }
 
     if (subtitle) {
-      // 1. 创建字幕原文 (text) 显示节点
-      const p1 = document.createElement("p");
-      p1.style.cssText = this.#setting.originStyle;
-      p1.style.margin = "0";
+      const originEl = this.#originLineEl || document.createElement("p");
+      const transEl = this.#transLineEl || document.createElement("p");
+      this.#originLineEl = originEl;
+      this.#transLineEl = transEl;
 
-      p1.textContent = truncateWords(subtitle.text);
+      const originText = truncateWords(subtitle.text);
+      const transText = subtitle._translateFailed
+        ? ""
+        : truncateWords(subtitle.translation);
 
-      // 2. 创建字幕译文 (translation) 显示节点
-      const p2 = document.createElement("p");
-      p2.style.cssText = this.#setting.translationStyle;
-      p2.style.margin = "0";
-      p2.textContent = truncateWords(subtitle.translation) || "...";
+      if (originEl.textContent !== originText) {
+        originEl.textContent = originText;
+      }
+      if (transEl.textContent !== transText) {
+        transEl.textContent = transText;
+      }
 
-      // 3. 根据用户设置，决定显示双语对照还是仅显示翻译
-      if (this.#setting.isBilingual) {
-        const children =
-          this.#setting.displayOrder === "translation-first"
-            ? [p2, p1]
-            : [p1, p2];
-        this.#captionWindowEl.replaceChildren(...children);
-      } else {
-        this.#captionWindowEl.replaceChildren(p2);
+      originEl.style.cssText = this.#setting.originStyle;
+      originEl.style.margin = "0";
+      transEl.style.cssText = this.#setting.translationStyle;
+      transEl.style.margin = "0";
+
+      const showOrigin = this.#setting.isBilingual || !transText;
+      const desiredOrder = [];
+      if (showOrigin && transText) {
+        if (this.#setting.displayOrder === "translation-first") {
+          transEl.style.marginBottom = "0.22em";
+          desiredOrder.push(transEl, originEl);
+        } else {
+          originEl.style.marginBottom = "0.22em";
+          desiredOrder.push(originEl, transEl);
+        }
+      } else if (transText) {
+        desiredOrder.push(transEl);
+      } else if (showOrigin) {
+        desiredOrder.push(originEl);
+      }
+
+      const currentChildren = Array.from(this.#captionWindowEl.children);
+      const sameOrder =
+        currentChildren.length === desiredOrder.length &&
+        currentChildren.every((child, index) => child === desiredOrder[index]);
+      if (!sameOrder) {
+        this.#captionWindowEl.replaceChildren(...desiredOrder);
       }
 
       this.#paperEl.style.display = "block";
@@ -596,7 +684,7 @@ export class BilingualSubtitleManager {
   }
 
   #needsRepairTranslation(subtitle) {
-    return subtitle?.translation === "[Translation failed]";
+    return Boolean(subtitle?._translateFailed);
   }
 
   /**
@@ -642,6 +730,7 @@ export class BilingualSubtitleManager {
       subtitle.translation = this.#setting.parseLatex
         ? parseMathInText(decoded)
         : decoded;
+      subtitle._translateFailed = false;
       subtitle._isDraftTranslation = isDraft;
       notifySubtitleDisplay();
       return true;
@@ -702,11 +791,10 @@ export class BilingualSubtitleManager {
         return; // 属于 Abort 中止，静默退出
       }
       logger.info("Translation failed for:", subtitle.text, error);
-      if (
-        !subtitle.translation ||
-        subtitle.translation === "[Translation failed]"
-      ) {
-        subtitle.translation = "[Translation failed]";
+      // 失败时静默保留原文，不再把工程报错文本印在视频画面上
+      if (!subtitle.translation) {
+        subtitle._translateFailed = true;
+        this.#setting.onSubtitleError?.(error);
       }
       subtitle._isDraftTranslation = false;
       notifySubtitleDisplay();
@@ -750,13 +838,23 @@ export class BilingualSubtitleManager {
     }
   }
 
-  // 更新配置项
+  // 更新配置项（含窗口与字体样式实时热更新）
   updateSetting(obj) {
     this.#setting = { ...this.#setting, ...obj };
+    if (this.#captionWindowEl && obj && "windowStyle" in obj) {
+      this.#captionWindowEl.style.cssText = this.#setting.windowStyle;
+      this.#captionWindowEl.style.pointerEvents = "auto";
+      this.#captionWindowEl.style.userSelect = "text";
+      this.#captionWindowEl.style.cursor = "text";
+      this.#captionWindowEl.style.opacity = "1";
+    }
     const currentSubtitle =
       this.#formattedSubtitles[this.#currentSubtitleIndex];
     if (currentSubtitle) {
       this.#updateCaptionDisplay(currentSubtitle);
+    }
+    if (obj && "positionRatio" in obj) {
+      this.#applyExternalPositionRatio?.(obj.positionRatio);
     }
   }
 }

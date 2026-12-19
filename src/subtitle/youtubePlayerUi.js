@@ -1,11 +1,12 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
 import { APP_NAME } from "../config";
-import DomManager from "../libs/domManager.js";
 import { createLogoSVG } from "../libs/svg.js";
 import { Menus } from "./Menus.js";
 
 /**
  * YouTube 播放器 UI 层。
- * 只负责按钮、菜单、通知气泡和原生字幕窗口的 DOM 操作，不处理字幕数据和翻译流程。
+ * 菜单挂载在 Shadow DOM 内并右对齐防溢出，支持点外与 Escape 关闭。
  */
 
 export const VIDEO_SELECTOR = "#movie_player video";
@@ -14,13 +15,6 @@ const YT_CAPTION_SELECTOR = "#movie_player #ytp-caption-window-container";
 export const YT_AD_SELECTOR = "#movie_player .video-ads";
 export const YT_SUBTITLE_BUTTON_SELECTOR = "button.ytp-subtitles-button";
 
-/**
- * 异步等待目标 DOM 元素挂载并执行回调，返回取消观察函数以支持切页重绑。
- *
- * @param {string} selector CSS 选择器。
- * @param {function(HTMLElement): void} callback 找到元素后的回调函数。
- * @returns {function(): void} 取消观察的清理函数。
- */
 export function waitForElement(selector, callback) {
   const element = document.querySelector(selector);
   if (element) {
@@ -53,50 +47,91 @@ export function waitForElement(selector, callback) {
   };
 }
 
-/**
- * 管理 YouTube 播放器上的 ImmerTranslate 按钮、菜单和通知。
- */
 export class YouTubePlayerUi {
   #getSetting;
   #getMenuProps;
   #getVideoEl;
   #toggleButton = null;
+  #errorDotEl = null;
   #isMenuShow = false;
-  #menuManager = null;
+  #menuHost = null;
+  #menuRoot = null;
+  #cleanupOutsideListeners = null;
   #notificationEl = null;
   #notificationTimeout = null;
 
-  /**
-   * 创建播放器 UI 管理器。
-   *
-   * @param {object} param0 参数对象。
-   * @param {Function} param0.getSetting 获取当前字幕设置的函数。
-   * @param {Function} param0.getMenuProps 获取菜单 React props 的函数。
-   * @param {Function} param0.getVideoEl 获取当前 video DOM 的函数。
-   */
   constructor({ getSetting, getMenuProps, getVideoEl }) {
     this.#getSetting = getSetting;
     this.#getMenuProps = getMenuProps;
     this.#getVideoEl = getVideoEl;
   }
 
-  /**
-   * 更新菜单组件的 props。
-   *
-   * @returns {void}
-   */
-  updateMenuProps() {
-    if (this.#menuManager && this.#isMenuShow) {
-      this.#menuManager.updateProps(this.#getMenuProps());
+  setErrorIndicator(hasError) {
+    if (this.#errorDotEl) {
+      this.#errorDotEl.style.display = hasError ? "block" : "none";
     }
   }
 
-  /**
-   * 向 YouTube 右侧控制栏注入 ImmerTranslate 字幕菜单按钮。
-   *
-   * @param {HTMLElement|null} ytControls YouTube 原生右侧控制栏容器。
-   * @returns {void}
-   */
+  #renderMenu() {
+    if (!this.#menuRoot) return;
+    const props = this.#getMenuProps();
+    this.#menuRoot.render(
+      <React.StrictMode>
+        <Menus {...props} onClose={() => this.closeMenu()} />
+      </React.StrictMode>
+    );
+  }
+
+  closeMenu() {
+    if (!this.#isMenuShow) return;
+    this.#isMenuShow = false;
+    this.#toggleButton?.setAttribute("aria-expanded", "false");
+    this.#toggleButton?.replaceChildren(
+      createLogoSVG(),
+      ...(this.#errorDotEl ? [this.#errorDotEl] : [])
+    );
+    if (this.#menuHost) {
+      this.#menuHost.style.display = "none";
+    }
+    this.#cleanupOutsideListeners?.();
+    this.#cleanupOutsideListeners = null;
+  }
+
+  #openMenu() {
+    if (!this.#menuHost || !this.#menuRoot) return;
+    this.#isMenuShow = true;
+    this.#toggleButton?.setAttribute("aria-expanded", "true");
+    this.#toggleButton?.replaceChildren(
+      createLogoSVG({ isSelected: true }),
+      ...(this.#errorDotEl ? [this.#errorDotEl] : [])
+    );
+    this.#menuHost.style.display = "block";
+    this.#renderMenu();
+
+    const handlePointerDown = (event) => {
+      const path =
+        typeof event.composedPath === "function" ? event.composedPath() : [];
+      if (
+        (this.#menuHost && path.includes(this.#menuHost)) ||
+        (this.#toggleButton && path.includes(this.#toggleButton))
+      ) {
+        return;
+      }
+      this.closeMenu();
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    this.#cleanupOutsideListeners = () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }
+
+  updateMenuProps() {
+    if (this.#menuRoot && this.#isMenuShow) {
+      this.#renderMenu();
+    }
+  }
+
   injectToggleButton(ytControls) {
     if (
       this.#getSetting().hideSubtitleButton === true ||
@@ -106,7 +141,6 @@ export class YouTubePlayerUi {
       return;
     }
 
-    // 导航重绑或重新注入前先销毁旧菜单与旧按钮实例，防止 React root 泄漏。
     this.removeToggleButton();
 
     const kissControls = document.createElement("div");
@@ -114,36 +148,61 @@ export class YouTubePlayerUi {
     Object.assign(kissControls.style, {
       height: "100%",
       position: "relative",
+      display: "inline-flex",
+      alignItems: "center",
     });
 
     const toggleButton = document.createElement("button");
+    toggleButton.type = "button";
     toggleButton.className = "ytp-button kiss-subtitle-button";
     toggleButton.title = APP_NAME;
+    toggleButton.setAttribute("aria-haspopup", "menu");
+    toggleButton.setAttribute("aria-expanded", "false");
+    toggleButton.style.position = "relative";
 
-    toggleButton.appendChild(createLogoSVG());
+    const errorDot = document.createElement("span");
+    Object.assign(errorDot.style, {
+      position: "absolute",
+      top: "8px",
+      right: "8px",
+      width: "7px",
+      height: "7px",
+      borderRadius: "50%",
+      background: "#F8A39D",
+      boxShadow: "0 0 0 1.5px rgba(16, 19, 24, 0.8)",
+      display: "none",
+      pointerEvents: "none",
+    });
+    this.#errorDotEl = errorDot;
+
+    toggleButton.append(createLogoSVG(), errorDot);
     kissControls.appendChild(toggleButton);
 
-    // 使用 DomManager 挂载 React 菜单，避免直接把菜单结构散落到 provider 编排层。
-    this.#menuManager = new DomManager({
-      id: "kiss-subtitle-menus",
-      className: "notranslate",
-      reactComponent: Menus,
-      rootElement: kissControls,
-      props: this.#getMenuProps(),
+    const menuHost = document.createElement("div");
+    menuHost.id = "kiss-subtitle-menus";
+    menuHost.className = "notranslate";
+    Object.assign(menuHost.style, {
+      all: "initial",
+      position: "absolute",
+      right: "0",
+      bottom: "calc(100% + 12px)",
+      zIndex: "2147483647",
+      display: "none",
     });
+    const shadow = menuHost.attachShadow({ mode: "open" });
+    const mountEl = document.createElement("div");
+    shadow.appendChild(mountEl);
+    kissControls.appendChild(menuHost);
 
-    toggleButton.onclick = () => {
+    this.#menuHost = menuHost;
+    this.#menuRoot = ReactDOM.createRoot(mountEl);
+
+    toggleButton.onclick = (event) => {
+      event.stopPropagation();
       if (!this.#isMenuShow) {
-        this.#isMenuShow = true;
-        this.#toggleButton?.replaceChildren(
-          createLogoSVG({ isSelected: true })
-        );
-        this.#menuManager.show();
-        this.updateMenuProps();
+        this.#openMenu();
       } else {
-        this.#isMenuShow = false;
-        this.#toggleButton?.replaceChildren(createLogoSVG());
-        this.#menuManager.hide();
+        this.closeMenu();
       }
     };
     this.#toggleButton = toggleButton;
@@ -151,15 +210,17 @@ export class YouTubePlayerUi {
     ytControls?.prepend(kissControls);
   }
 
-  /**
-   * 移除已注入的字幕菜单按钮并销毁对应菜单挂载实例。
-   *
-   * @returns {void}
-   */
   removeToggleButton() {
+    this.#cleanupOutsideListeners?.();
+    this.#cleanupOutsideListeners = null;
     this.#isMenuShow = false;
-    this.#menuManager?.destroy();
-    this.#menuManager = null;
+    if (this.#menuRoot) {
+      this.#menuRoot.unmount();
+      this.#menuRoot = null;
+    }
+    this.#menuHost?.remove();
+    this.#menuHost = null;
+    this.#errorDotEl = null;
     const kissControls =
       this.#toggleButton?.closest(".kiss-subtitle-controls") ||
       document.querySelector(".kiss-subtitle-controls");
@@ -167,31 +228,16 @@ export class YouTubePlayerUi {
     this.#toggleButton = null;
   }
 
-  /**
-   * 将 YouTube 原生字幕窗口移出屏幕，避免与双语字幕重叠。
-   *
-   * @returns {void}
-   */
   hideYtCaption() {
     const ytCaption = document.querySelector(YT_CAPTION_SELECTOR);
     ytCaption && (ytCaption.style.top = "-10000px");
   }
 
-  /**
-   * 恢复 YouTube 原生字幕窗口的位置。
-   *
-   * @returns {void}
-   */
   showYtCaption() {
     const ytCaption = document.querySelector(YT_CAPTION_SELECTOR);
     ytCaption && (ytCaption.style.top = "0");
   }
 
-  /**
-   * 创建并插入播放器上方通知气泡。
-   *
-   * @returns {void}
-   */
   createNotificationElement() {
     const notificationEl = document.createElement("div");
     notificationEl.className = "kiss-notification";
@@ -200,21 +246,23 @@ export class YouTubePlayerUi {
       top: "16px",
       left: "50%",
       transform: "translateX(-50%)",
-      background: "rgba(0, 0, 0, 0.5)",
-      color: "#fff",
-      padding: "8px 12px",
+      background: "rgba(16, 19, 24, 0.78)",
+      backdropFilter: "blur(8px)",
+      color: "#EDF1F7",
+      padding: "7px 12px",
       borderRadius: "8px",
+      border: "1px solid rgba(255, 255, 255, 0.12)",
       zIndex: "2147483647",
       opacity: "0",
-      transition: "opacity 0.3s ease-in-out",
+      transition: "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)",
       pointerEvents: "none",
-      fontSize: "16px",
+      fontSize: "13px",
       lineHeight: "1.4",
       width: "auto",
       maxWidth: "min(360px, calc(100% - 32px))",
       textAlign: "left",
       boxSizing: "border-box",
-      boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
+      boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
     });
 
     const videoEl = this.#getVideoEl();
@@ -225,11 +273,6 @@ export class YouTubePlayerUi {
     }
   }
 
-  /**
-   * 隐藏当前通知气泡。
-   *
-   * @returns {void}
-   */
   hideNotification() {
     clearTimeout(this.#notificationTimeout);
     if (this.#notificationEl) {
@@ -237,13 +280,6 @@ export class YouTubePlayerUi {
     }
   }
 
-  /**
-   * 展现通知气泡，支持传入自定义停留展示时长。
-   *
-   * @param {string} message 通知文案。
-   * @param {number} [duration=2000] 停留展示时长，单位毫秒。
-   * @returns {void}
-   */
   showNotification(message, duration = 2000) {
     if (this.#getSetting().showLoadNotification === false) {
       this.hideNotification();
