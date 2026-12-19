@@ -122,6 +122,7 @@ function StyleEditor({
       message: i18n("delete_style_confirm").replace("{name}", displayName),
       confirmText: i18n("delete"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
 
     if (isConfirmed) {

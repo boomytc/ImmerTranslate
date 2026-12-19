@@ -471,6 +471,7 @@ export default function SyncSetting() {
       title: i18n("clear_sync_encrypt_key_title"),
       message: i18n("clear_sync_encrypt_key_message"),
       confirmText: i18n("clear_sync_encrypt_key_confirm"),
+      tone: "danger",
     });
     if (!confirmed) return;
 

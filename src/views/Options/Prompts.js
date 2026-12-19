@@ -326,6 +326,7 @@ function PromptFields({
       ),
       confirmText: i18n("delete"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
 
     if (isConfirmed) {

@@ -40,11 +40,7 @@ export function ConfirmProvider({ children }) {
     [i18n]
   );
 
-  /**
-   * 调起确认对话框的主入口，返回一个 Promise，用户点击确认时 resolve(true)，取消/关闭时 resolve(false)
-   * @param {object} config 外部传入的对话框配置，可覆盖默认的 title, message, confirmText, cancelText 等
-   * @returns {Promise<boolean>}
-   */
+  // 合并默认本地化翻译和外部自定义配置
   const confirm = useCallback(
     (config) => {
       return new Promise((resolve) => {
@@ -54,8 +50,11 @@ export function ConfirmProvider({ children }) {
           resolveRef.current = null;
           previousResolve(false);
         }
-        // 合并默认本地化翻译和外部自定义配置
-        setDialogConfig({ ...translatedDefaults, ...config });
+        setDialogConfig({
+          tone: "default",
+          ...translatedDefaults,
+          ...config,
+        });
         // 保存 resolve 句柄，等待用户交互触发
         resolveRef.current = resolve;
       });
@@ -63,15 +62,21 @@ export function ConfirmProvider({ children }) {
     [translatedDefaults]
   );
 
-  // 处理关闭/取消操作
-  const handleClose = useCallback(() => {
-    const resolve = resolveRef.current;
-    resolveRef.current = null;
-    if (resolve) {
-      resolve(false);
-    }
-    setDialogConfig(null);
-  }, []);
+  // 处理关闭/取消操作；危险确认禁止点遮罩误关
+  const handleClose = useCallback(
+    (_event, reason) => {
+      if (dialogConfig?.tone === "danger" && reason === "backdropClick") {
+        return;
+      }
+      const resolve = resolveRef.current;
+      resolveRef.current = null;
+      if (resolve) {
+        resolve(false);
+      }
+      setDialogConfig(null);
+    },
+    [dialogConfig?.tone]
+  );
 
   // 处理确认操作
   const handleConfirm = useCallback(() => {
@@ -94,6 +99,8 @@ export function ConfirmProvider({ children }) {
     };
   }, []);
 
+  const isDanger = dialogConfig?.tone === "danger";
+
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
@@ -103,6 +110,13 @@ export function ConfirmProvider({ children }) {
         onClose={handleClose}
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
+        PaperProps={{
+          sx: {
+            borderRadius: "var(--kt-radius-panel, 16px)",
+            border: "1px solid var(--kt-linev)",
+            backgroundImage: "none",
+          },
+        }}
       >
         {dialogConfig && (
           <>
@@ -110,13 +124,27 @@ export function ConfirmProvider({ children }) {
               {dialogConfig.title}
             </DialogTitle>
             <DialogContent>
-              <DialogContentText id="confirm-dialog-description">
+              <DialogContentText
+                id="confirm-dialog-description"
+                sx={{ color: "var(--kt-onv)", whiteSpace: "pre-line" }}
+              >
                 {dialogConfig.message}
               </DialogContentText>
             </DialogContent>
-            <DialogActions>
-              <Button onClick={handleClose}>{dialogConfig.cancelText}</Button>
-              <Button onClick={handleConfirm} color="primary" autoFocus>
+            <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+              <Button
+                variant="outlined"
+                onClick={handleClose}
+                autoFocus={isDanger}
+              >
+                {dialogConfig.cancelText}
+              </Button>
+              <Button
+                variant="contained"
+                color={isDanger ? "error" : "primary"}
+                onClick={handleConfirm}
+                autoFocus={!isDanger}
+              >
                 {dialogConfig.confirmText}
               </Button>
             </DialogActions>

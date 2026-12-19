@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertProvider } from "../../hooks/Alert";
 import { ConfirmProvider } from "../../hooks/Confirm";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
 import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
@@ -29,8 +30,6 @@ import Tranbox from "./Tranbox";
 import MouseHoverSetting from "./MouseHover";
 import SubtitleSetting from "./Subtitle";
 import StylesSetting from "./StylesSetting";
-import Backdrop from "@mui/material/Backdrop";
-import CircularProgress from "@mui/material/CircularProgress";
 import InteractionLock from "./InteractionLock";
 import {
   createOptionsStartup,
@@ -38,33 +37,120 @@ import {
   OPTIONS_SYNC_KEYS,
 } from "./startup";
 
-function SyncBackdrop({ open }) {
+function SyncStatusBar({ open, onSkip }) {
   const i18n = useI18n();
+  if (!open) return null;
   return (
-    <Backdrop
-      aria-label={i18n("syncing_required_data")}
+    <Box
       role="status"
-      open={open}
-      sx={(theme) => ({
-        color: "#fff",
-        zIndex: theme.zIndex.modal + 1,
-      })}
+      aria-live="polite"
+      sx={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: (theme) => theme.zIndex.modal + 1,
+        pointerEvents: "none",
+      }}
     >
-      <CircularProgress color="inherit" size={36} />
-    </Backdrop>
+      <Box
+        sx={{
+          position: "relative",
+          height: "2px",
+          width: "100%",
+          overflow: "hidden",
+          bgcolor: "var(--kt-sf2)",
+        }}
+      >
+        <Box
+          sx={{
+            position: "absolute",
+            insetBlock: 0,
+            left: 0,
+            width: "42%",
+            bgcolor: "var(--kt-pri)",
+            transformOrigin: "left center",
+            animation:
+              "kt-m3-sweep-x 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite",
+            "@media (prefers-reduced-motion: reduce)": {
+              animation: "none",
+              width: "100%",
+              opacity: 0.65,
+            },
+          }}
+        />
+      </Box>
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          pt: 1.25,
+          px: 2,
+        }}
+      >
+        <Box
+          sx={{
+            pointerEvents: "auto",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 1.5,
+            px: 1.75,
+            py: 0.75,
+            borderRadius: "999px",
+            border: "1px solid var(--kt-linev)",
+            bgcolor: "var(--kt-sf0)",
+            color: "var(--kt-on)",
+            fontSize: "var(--kt-text-sm, 13px)",
+            boxShadow:
+              "0 6px 20px color-mix(in oklab, var(--kt-on) 12%, transparent)",
+          }}
+        >
+          <span className="kt-ai-pulse-dot" aria-hidden="true" />
+          <span>{i18n("syncing_required_data")}</span>
+          <Button
+            size="small"
+            variant="text"
+            onClick={onSkip}
+            sx={{ minWidth: "auto", px: 1, py: 0.25, fontWeight: 600 }}
+          >
+            {i18n("skip_sync")}
+          </Button>
+        </Box>
+      </Box>
+    </Box>
   );
 }
 
-function OptionsContent({ pendingKeys, children }) {
+function OptionsContent({
+  pendingKeys,
+  syncConfigured,
+  skipped,
+  onSkip,
+  children,
+}) {
   const { pathname } = useLocation();
-  const syncing = getRequiredOptionsSyncKeys(pathname).some((key) =>
-    pendingKeys.includes(key)
-  );
+  const [indicatorReady, setIndicatorReady] = useState(false);
+  const syncing =
+    syncConfigured &&
+    !skipped &&
+    getRequiredOptionsSyncKeys(pathname).some((key) =>
+      pendingKeys.includes(key)
+    );
+
+  // 150ms 阈值避免快网或本地同步时闪现进度条
+  useEffect(() => {
+    if (!syncing) {
+      setIndicatorReady(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setIndicatorReady(true), 150);
+    return () => window.clearTimeout(timer);
+  }, [syncing]);
 
   return (
     <>
       <InteractionLock locked={syncing}>{children}</InteractionLock>
-      <SyncBackdrop open={syncing} />
+      <SyncStatusBar open={syncing && indicatorReady} onSkip={onSkip} />
     </>
   );
 }
@@ -72,6 +158,8 @@ function OptionsContent({ pendingKeys, children }) {
 export default function Options() {
   const [error, setError] = useState("");
   const [pendingKeys, setPendingKeys] = useState(OPTIONS_SYNC_KEYS);
+  const [syncConfigured, setSyncConfigured] = useState(false);
+  const [syncSkipped, setSyncSkipped] = useState(false);
   const startupRef = useRef(null);
 
   useEffect(() => {
@@ -81,6 +169,13 @@ export default function Options() {
     const reportError = (err) => {
       if (active) setError(err?.message || String(err));
     };
+
+    startupRef.current.configured?.then(
+      (configured) => {
+        if (active) setSyncConfigured(Boolean(configured));
+      },
+      () => {}
+    );
 
     Object.entries(startupRef.current.completed).forEach(([key, completed]) => {
       completed.then(() => {
@@ -126,7 +221,12 @@ export default function Options() {
     <SettingProvider context="options">
       <ThemeProvider>
         <HashRouter>
-          <OptionsContent pendingKeys={pendingKeys}>
+          <OptionsContent
+            pendingKeys={pendingKeys}
+            syncConfigured={syncConfigured}
+            skipped={syncSkipped}
+            onSkip={() => setSyncSkipped(true)}
+          >
             <AlertProvider>
               <ConfirmProvider>
                 <Routes>

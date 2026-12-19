@@ -214,6 +214,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
       message: i18n("restore_rule_confirm").replace("{name}", targetName),
       confirmText: i18n("restore_default"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
     if (!confirmed) return;
 
@@ -229,6 +230,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
       message: i18n("delete_rule_confirm").replace("{name}", rule.pattern),
       confirmText: i18n("delete"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
     if (confirmed) {
       try {
@@ -910,6 +912,7 @@ function UserRules({ rules }) {
       message: i18n("clear_all_rules_confirm"),
       confirmText: i18n("clear_all"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
     if (isConfirmed) {
       try {

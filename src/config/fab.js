@@ -10,7 +10,7 @@ export const DEFAULT_FAB = {
   shownSites: "",
   halfHide: true,
   opacity: 1,
-  size: 56,
+  size: 42,
 };
 
 let fabVisibilityHolds = 0;

@@ -9,7 +9,7 @@ import { OPT_STYLE_NONE } from "./styles";
 // --- 规则模式关键字 ---
 export const GLOBAL_KEY = "*"; // 全局匹配键名，表示继承全局设置
 
-export const DEFAULT_COLOR = "#209CEE"; // 默认的生词高亮背景色/波浪线颜色
+export const DEFAULT_COLOR = "#0F5C9E"; // 默认的生词高亮背景色/波浪线颜色
 
 export const DEFAULT_TRANS_TAG = "font"; // 默认翻译译文所外包的 HTML 标签名
 const DEFAULT_SELECT_STYLE =

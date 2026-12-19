@@ -327,6 +327,12 @@ export default class TranslatorManager {
     if (typeof this._transboxManager?.update === "function") {
       this._transboxManager.update({
         tranboxSetting: this.#cloneConfig(stored.tranboxSetting),
+        transApis: stored.transApis,
+        prompts: stored.prompts,
+        subtitleSetting: stored.subtitleSetting,
+        langDetector: stored.langDetector,
+        translateVariants: stored.translateVariants,
+        parseLatex: stored.parseLatex,
         uiLang: stored.uiLang,
       });
     }

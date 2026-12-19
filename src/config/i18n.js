@@ -2256,6 +2256,30 @@ export const I18N = {
     zh: `请输入有效数字`,
     en: `Enter a valid number`,
   },
+  validation_clamped_min: {
+    zh: `已调整至下限 {min}`,
+    en: `Adjusted to minimum {min}`,
+  },
+  validation_clamped_max: {
+    zh: `已调整至上限 {max}`,
+    en: `Adjusted to maximum {max}`,
+  },
+  skip_sync: {
+    zh: `跳过本次同步`,
+    en: `Skip sync`,
+  },
+  search_placeholder: {
+    zh: `搜索…`,
+    en: `Search…`,
+  },
+  no_options_found: {
+    zh: `无匹配项`,
+    en: `No matches`,
+  },
+  close_label: {
+    zh: `关闭`,
+    en: `Close`,
+  },
 };
 
 export const normalizeUiLang = (lang) =>

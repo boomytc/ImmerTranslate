@@ -414,6 +414,105 @@ export const M3_GLOBAL_CSS = String.raw`
   50% { opacity: 1; transform: scale(1); }
 }
 
+@keyframes kt-beam-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes kt-glyph-sweep-once {
+  0% { background-position: 140% 0; }
+  100% { background-position: -40% 0; }
+}
+
+@keyframes kt-toast-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.kt-expand-inflow {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--kt-dur-slow, 220ms) var(--kt-ease, ease-out),
+    opacity var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+
+.kt-expand-inflow[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.kt-expand-inflow__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Single-hue cerulean border beam reserved for active translation state. */
+.kt-border-beam {
+  position: relative;
+  overflow: hidden;
+}
+
+.kt-border-beam::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 260deg,
+    var(--kt-pri) 320deg,
+    transparent 360deg
+  );
+  animation: kt-beam-spin 1.6s linear infinite;
+  pointer-events: none;
+}
+
+/* One-shot subtle shimmer reserved for onboarding first translation reveal. */
+.kt-glyph-sweep {
+  background-image: linear-gradient(
+    110deg,
+    var(--kt-on) 0%,
+    var(--kt-on) 38%,
+    var(--kt-pri) 50%,
+    var(--kt-on) 62%,
+    var(--kt-on) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kt-glyph-sweep-once 900ms var(--kt-ease, ease-out) 1 both;
+}
+
+.kt-sonner-toast {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--kt-radius-surface, 12px);
+  border: 1px solid var(--kt-linev);
+  background: var(--kt-sf0);
+  color: var(--kt-on);
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--kt-on) 12%, transparent);
+  font-size: var(--kt-text-sm, 13px);
+  line-height: 1.45;
+}
+
+.kt-sonner-toast__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: color-mix(in oklab, var(--kt-pri) 42%, transparent);
+  transform-origin: left center;
+}
+
+.kt-sonner-toast:hover .kt-sonner-toast__track {
+  animation-play-state: paused;
+}
+
 .kt-shimmer-lines {
   display: flex;
   flex-direction: column;
@@ -462,6 +561,29 @@ export const M3_GLOBAL_CSS = String.raw`
   :root[data-kt-m3-root] .MuiCircularProgress-svg,
   .kt-m3-root .MuiCircularProgress-svg {
     animation-duration: 3.6s;
+  }
+
+  .kt-expand-inflow {
+    transition: none;
+  }
+
+  .kt-border-beam::before {
+    animation: none;
+    background: var(--kt-pri);
+    opacity: 0.35;
+  }
+
+  .kt-glyph-sweep {
+    animation: none;
+    background-image: none;
+    color: var(--kt-on);
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+  }
+
+  .kt-sonner-toast__track {
+    animation: none !important;
+    display: none;
   }
 
   .kt-shimmer-line {

@@ -731,6 +731,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       message: i18n("restore_api_confirm").replace("{name}", displayName),
       confirmText: i18n("restore_default"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
     if (!isConfirmed) return;
     try {
@@ -756,6 +757,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       message: i18n("delete_api_confirm").replace("{name}", displayName),
       confirmText: i18n("delete"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
 
     if (isConfirmed) {
@@ -2450,6 +2452,7 @@ export default function Apis() {
       ).replace("{count}", checkedApiCount),
       confirmText: i18n("delete"),
       cancelText: i18n("cancel"),
+      tone: "danger",
     });
 
     if (!isConfirmed) return;

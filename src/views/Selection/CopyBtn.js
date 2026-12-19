@@ -86,7 +86,7 @@ export default function CopyBtn({
     resetTimerRef.current = window.setTimeout(() => {
       setCopied(false);
       resetTimerRef.current = null;
-    }, 500);
+    }, 1500);
   };
 
   return (
@@ -100,6 +100,11 @@ export default function CopyBtn({
           "@media (prefers-reduced-motion: no-preference)": {
             transition:
               "background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), color var(--kt-dur, 150ms) var(--kt-ease, ease-out), transform var(--kt-dur, 150ms) var(--kt-ease, ease-out)",
+            "& svg": {
+              transition:
+                "transform var(--kt-dur, 150ms) var(--kt-ease, ease-out)",
+              transform: copied ? "scale(1.08)" : "scale(1)",
+            },
           },
           "@media (hover: hover)": {
             "&:hover": { color: copied ? "var(--kt-grn)" : "var(--kt-on)" },

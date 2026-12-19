@@ -2,95 +2,144 @@ import {
   createContext,
   useContext,
   useState,
-  forwardRef,
   useCallback,
   useMemo,
 } from "react";
 import Snackbar from "@mui/material/Snackbar";
-import MuiAlert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
+import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { useI18n } from "./I18n";
 
-// 包装 Material UI 的 Alert 组件，使用 forwardRef 以便 Snackbar 能够定位和控制它
-const Alert = forwardRef(function Alert(props, ref) {
-  return <MuiAlert elevation={6} ref={ref} variant="filled" {...props} />;
-});
+const SEVERITY_META = {
+  success: { Icon: CheckCircleOutlineRoundedIcon, color: "var(--kt-grn)" },
+  error: { Icon: ErrorOutlineRoundedIcon, color: "var(--kt-err)" },
+  warning: { Icon: WarningAmberRoundedIcon, color: "var(--kt-warn)" },
+  info: { Icon: InfoOutlinedIcon, color: "var(--kt-pri)" },
+};
 
-// 创建全局 Alert 上下文，以便在子组件中快速调用提示弹窗
 const AlertContext = createContext(null);
 
 /**
- * 消息提示 Provider，注入 Context 后，方便在应用的任何地方全局调用消息提示弹窗
- * @param {*} param0
- * @returns
+ * Sonner 风格轻量浮卡提示 Provider。
+ * 常规提示 2400ms 自动收起，错误与带操作提示保留更长并支持悬停暂停倒计时。
  */
 export function AlertProvider({ children }) {
-  // 提示条靠右下角弹出，避免遮挡设置页顶部的页面标题与主操作栏
-  const vertical = "bottom";
-  const horizontal = "right";
+  const i18n = useI18n();
+  const [state, setState] = useState({
+    open: false,
+    severity: "info",
+    message: null,
+    action: null,
+    duration: 2400,
+    id: 0,
+  });
 
-  // 状态控制：Snackbar 是否显示
-  const [open, setOpen] = useState(false);
-  // 状态控制：提示类型 (error, warning, info, success)
-  const [severity, setSeverity] = useState("info");
-  // 状态控制：提示文本内容
-  const [message, setMessage] = useState(null);
-  const [messageId, setMessageId] = useState(0);
-
-  // 显示提示的辅助函数
-  const showAlert = useCallback((msg, type) => {
-    setMessage(msg);
-    setSeverity(type);
-    setMessageId((current) => current + 1);
-    setOpen(true);
+  const showAlert = useCallback((msg, type = "info", options = {}) => {
+    const defaultDuration =
+      options.action || type === "error" || type === "warning" ? 5000 : 2400;
+    setState((prev) => ({
+      open: true,
+      severity: type,
+      message: msg,
+      action: options.action || null,
+      duration: options.duration ?? defaultDuration,
+      id: prev.id + 1,
+    }));
   }, []);
 
-  // 处理 Snackbar 关闭事件
   const handleClose = useCallback((_, reason) => {
-    // 如果用户点击 Snackbar 以外的区域，默认不关闭（防止用户误触导致提示消失）
-    if (reason === "clickaway") {
-      return;
-    }
-    setOpen(false);
+    if (reason === "clickaway") return;
+    setState((prev) => ({ ...prev, open: false }));
   }, []);
 
-  // 缓存导出的接口对象，避免子组件因为 Context Value 的改变而产生不必要的重绘
   const value = useMemo(
     () => ({
-      error: (msg) => showAlert(msg, "error"),
-      warning: (msg) => showAlert(msg, "warning"),
-      info: (msg) => showAlert(msg, "info"),
-      success: (msg) => showAlert(msg, "success"),
+      error: (msg, options) => showAlert(msg, "error", options),
+      warning: (msg, options) => showAlert(msg, "warning", options),
+      info: (msg, options) => showAlert(msg, "info", options),
+      success: (msg, options) => showAlert(msg, "success", options),
     }),
     [showAlert]
   );
+
+  const meta = SEVERITY_META[state.severity] || SEVERITY_META.info;
+  const StatusIcon = meta.Icon;
 
   return (
     <AlertContext.Provider value={value}>
       {children}
       <Snackbar
-        key={messageId}
-        open={open}
-        autoHideDuration={5000} // 自动隐藏时间为 5 秒
+        key={state.id}
+        open={state.open}
+        autoHideDuration={state.duration}
+        resumeHideDuration={1200}
         onClose={handleClose}
-        anchorOrigin={{ vertical, horizontal }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       >
-        <Alert
-          onClose={handleClose}
-          severity={severity}
-          sx={{
-            width: "min(300px, calc(100vw - 32px))",
+        <div
+          className="kt-sonner-toast"
+          role={state.severity === "error" ? "alert" : "status"}
+          style={{
+            width: "min(340px, calc(100vw - 32px))",
             maxWidth: "calc(100vw - 32px)",
-            wordBreak: "break-word",
-            overflowWrap: "anywhere",
           }}
         >
-          {message}
-        </Alert>
+          <StatusIcon
+            aria-hidden="true"
+            sx={{ fontSize: 18, flex: "none", color: meta.color }}
+          />
+          <span
+            style={{
+              flex: "1 1 auto",
+              minWidth: 0,
+              wordBreak: "break-word",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {state.message}
+          </span>
+          {state.action && (
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => {
+                state.action.onClick?.();
+                setState((prev) => ({ ...prev, open: false }));
+              }}
+              sx={{ flex: "none", minWidth: "auto", px: 1, fontWeight: 600 }}
+            >
+              {state.action.label}
+            </Button>
+          )}
+          <IconButton
+            size="small"
+            aria-label={i18n("close_label", "Close")}
+            onClick={handleClose}
+            sx={{ flex: "none", color: "var(--kt-onv)", p: 0.25 }}
+          >
+            <CloseRoundedIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+          {state.duration > 0 && (
+            <span
+              className="kt-sonner-toast__track"
+              aria-hidden="true"
+              style={{
+                background: `color-mix(in oklab, ${meta.color} 38%, transparent)`,
+                animation: `kt-toast-countdown ${state.duration}ms linear forwards`,
+              }}
+            />
+          )}
+        </div>
       </Snackbar>
     </AlertContext.Provider>
   );
 }
 
-// 导出 Hook，方便子组件获取 Alert 的 error, warning, info, success 触发方法
 export function useAlert() {
   return useContext(AlertContext);
 }
