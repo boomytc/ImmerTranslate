@@ -13,12 +13,12 @@ import {
   getPromptDisplayName,
   getSubtitlePromptOptions,
 } from "../../config";
-import { formatLanguageOptionName } from "../../libs/language";
 import { useSubtitle } from "../../hooks/Subtitle";
 import { useApiList, getApiDisplayName } from "../../hooks/Api";
 import { buildSafeApiOptions } from "./optionHelpers";
 import { usePromptList } from "../../hooks/Prompt";
 import ValidationInput from "../../hooks/ValidationInput";
+import ExpandInFlow from "../../components/ExpandInFlow";
 import {
   useState,
   useEffect,
@@ -508,7 +508,7 @@ export default function SubtitleSetting() {
   );
 
   return (
-    <Box>
+    <Box data-setting-id="subtitle">
       <SettingsDisclosure label={i18n("usage_guide")} defaultOpen={false}>
         <ul>
           <li>{i18n("subtitle_helper_1")}</li>
@@ -540,6 +540,14 @@ export default function SubtitleSetting() {
                 }
               />
             </SettingsRow>
+            <SettingsRow label={i18n("to_lang")}>
+              <SettingsSelect
+                value={safeToLang}
+                label={i18n("to_lang")}
+                onChange={(value) => updateSubtitle({ toLang: value })}
+                options={OPT_LANGS_TO}
+              />
+            </SettingsRow>
             <SettingsRow label={i18n("is_bilingual_view")}>
               <SettingsSwitch
                 checked={isBilingual}
@@ -564,385 +572,378 @@ export default function SubtitleSetting() {
           </SettingsCard>
         </SettingsSection>
 
-        <SettingsSection title={i18n("settings_quality_group")}>
-          <SettingsCard>
-            <SettingsRow label={i18n("translate_service")}>
-              <SettingsSelect
-                value={safeApiSlug}
-                label={i18n("translate_service")}
-                onChange={(value) => updateSubtitle({ apiSlug: value })}
-                options={safeApiOptions}
-              />
-            </SettingsRow>
-            <SettingsRow
-              label={i18n("ai_segmentation")}
-              description={
-                segDiffWarning ? (
-                  <span className="kt-inline-status kt-inline-status--err">
-                    {i18n("seg_trans_diff_warning")}
-                  </span>
-                ) : undefined
-              }
-            >
-              <SettingsSelect
-                value={safeSegSlug}
-                label={i18n("ai_segmentation")}
-                onChange={(value) => updateSubtitle({ segSlug: value })}
-                options={[
-                  { value: "-", label: i18n("disable") },
-                  ...aiEnabledApis.map((api) => ({
-                    value: api.apiSlug,
-                    label: getApiDisplayName(api),
-                  })),
-                ]}
-              />
-            </SettingsRow>
-          </SettingsCard>
-        </SettingsSection>
-
-        <SettingsAdvanced label={i18n("settings_detailed_controls")}>
-          <Stack spacing={2.5} sx={{ pt: 1 }}>
-            <SettingsCard>
-              <SettingsRow label={i18n("force_subtitle_retranslate")}>
-                <SettingsSwitch
-                  checked={Boolean(forceSubtitleRetranslate)}
-                  label={i18n("force_subtitle_retranslate")}
-                  onChange={(checked) =>
-                    updateSubtitle({ forceSubtitleRetranslate: checked })
+        <ExpandInFlow open={Boolean(enabled)}>
+          <Box>
+            <SettingsSection title={i18n("settings_quality_group")}>
+              <SettingsCard>
+                <SettingsRow label={i18n("translate_service")}>
+                  <SettingsSelect
+                    value={safeApiSlug}
+                    label={i18n("translate_service")}
+                    onChange={(value) => updateSubtitle({ apiSlug: value })}
+                    options={safeApiOptions}
+                  />
+                </SettingsRow>
+                <SettingsRow
+                  label={i18n("ai_segmentation")}
+                  description={
+                    segDiffWarning ? (
+                      <span className="kt-inline-status kt-inline-status--err">
+                        {i18n("seg_trans_diff_warning")}
+                      </span>
+                    ) : undefined
                   }
-                />
-              </SettingsRow>
-              <SettingsRow label={i18n("subtitle_loading_notification")}>
-                <SettingsSwitch
-                  checked={Boolean(showLoadNotification)}
-                  label={i18n("subtitle_loading_notification")}
-                  onChange={(checked) =>
-                    updateSubtitle({ showLoadNotification: checked })
-                  }
-                />
-              </SettingsRow>
-              <SettingsRow label={i18n("hide_subtitle_button")}>
-                <SettingsSwitch
-                  checked={Boolean(hideSubtitleButton)}
-                  label={i18n("hide_subtitle_button")}
-                  onChange={(checked) =>
-                    updateSubtitle({ hideSubtitleButton: checked })
-                  }
-                />
-              </SettingsRow>
-            </SettingsCard>
-
-            <div className="kt-form-grid">
-              {safeSegSlug !== "-" && (
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  name="segPromptSlug"
-                  value={segPromptValue}
-                  label={i18n("seg_prompt_mode")}
-                  onChange={handleSegPromptChange}
                 >
-                  <MenuItem value={PROMPT_MODE_FOLLOW_API}>
-                    {i18n("follow_api_prompt")}
-                  </MenuItem>
-                  {subtitlePromptOptions.map((prompt) => (
-                    <MenuItem key={prompt.slug} value={prompt.slug}>
-                      {getPromptDisplayName(prompt, i18n)}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              )}
-              <TextField
-                select
-                fullWidth
-                size="small"
-                name="aiContextSlug"
-                value={safeAiContextSlug}
-                label={i18n("ai_enhanced_context")}
-                onChange={handleChange}
-              >
-                <MenuItem value={"-"}>{i18n("disable")}</MenuItem>
-                {aiEnabledApis.map((api) => (
-                  <MenuItem key={api.apiSlug} value={api.apiSlug}>
-                    {getApiDisplayName(api)}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                fullWidth
-                select
-                size="small"
-                name="toLang"
-                value={safeToLang}
-                label={i18n("to_lang")}
-                onChange={handleChange}
-              >
-                {OPT_LANGS_TO.map(([lang, name]) => (
-                  <MenuItem key={lang} value={lang}>
-                    {formatLanguageOptionName(name)}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <ValidationInput
-                fullWidth
-                size="small"
-                label={i18n("ai_chunk_length")}
-                type="number"
-                name="chunkLength"
-                value={chunkLength}
-                onChange={handleChange}
-                min={200}
-                max={20000}
-              />
-              <ValidationInput
-                fullWidth
-                size="small"
-                label={i18n("long_sentence_threshold")}
-                type="number"
-                name="longSentenceThreshold"
-                value={longSentenceThreshold}
-                onChange={handleChange}
-                min={20}
-                max={500}
-              />
-              <ValidationInput
-                fullWidth
-                size="small"
-                label={i18n("pre_trans_seconds")}
-                type="number"
-                name="preTrans"
-                value={preTrans}
-                onChange={handleChange}
-                min={10}
-                max={36000}
-              />
-              <ValidationInput
-                fullWidth
-                size="small"
-                label={i18n("throttle_trans_interval")}
-                type="number"
-                name="throttleTrans"
-                value={throttleTrans}
-                onChange={handleChange}
-                min={1}
-                max={3600}
-              />
-            </div>
-          </Stack>
-        </SettingsAdvanced>
+                  <SettingsSelect
+                    value={safeSegSlug}
+                    label={i18n("ai_segmentation")}
+                    onChange={(value) => updateSubtitle({ segSlug: value })}
+                    options={[
+                      { value: "-", label: i18n("disable") },
+                      ...aiEnabledApis.map((api) => ({
+                        value: api.apiSlug,
+                        label: getApiDisplayName(api),
+                      })),
+                    ]}
+                  />
+                </SettingsRow>
+              </SettingsCard>
+            </SettingsSection>
 
-        <SettingsSection title={i18n("settings_appearance_group")}>
-          <SubtitleStylePreview
-            windowStyle={localWindowStyle}
-            originStyle={localOriginStyle}
-            translationStyle={localTransStyle}
-            displayOrder={displayOrder}
-            isBilingual={isBilingual}
-          />
-
-          <Box className="kt-subtitle-controls">
-            <Box className="kt-subtitle-group">
-              <Box className="kt-subtitle-grid kt-subtitle-grid--columns">
-                <Box sx={{ minWidth: 0 }}>
-                  {textStyleControls(
-                    i18n("origin_styles"),
-                    originFontSize,
-                    originCssObj,
-                    updateOriginCss
-                  )}
-                </Box>
-                <Box sx={{ minWidth: 0 }}>
-                  {textStyleControls(
-                    i18n("translation_styles"),
-                    transFontSize,
-                    transCssObj,
-                    updateTranslationCss
-                  )}
-                </Box>
-              </Box>
-            </Box>
-
-            <Box className="kt-subtitle-group">
-              <h4 className="kt-subtitle-group__title">
-                {i18n("background_styles")}
-              </h4>
-              <Box className="kt-subtitle-grid">
-                <Box className="kt-subtitle-slider-row">
-                  <span className="kt-subtitle-slider-row__label">
-                    {i18n("background_color")}
-                  </span>
-                  <input
-                    type="color"
-                    className="kt-color-swatch"
-                    aria-label={i18n("background_color")}
-                    value={windowBgHex}
-                    onChange={(e) => {
-                      const rgb = hexToRgb(e.target.value);
-                      updateWindowCss(
-                        "background-color",
-                        `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${windowBgRgba.a})`
-                      );
-                    }}
-                  />
-                  <output
-                    className="kt-subtitle-slider-row__value"
-                    style={{
-                      flex: 1,
-                      textAlign: "left",
-                      fontFamily: "var(--kt-font-mono)",
-                    }}
-                  >
-                    {windowBgHex}
-                  </output>
-                </Box>
-                <Box className="kt-subtitle-slider-row">
-                  <span className="kt-subtitle-slider-row__label">
-                    {i18n("opacity")}
-                  </span>
-                  <Slider
-                    size="small"
-                    aria-label={i18n("opacity")}
-                    value={windowBgRgba.a}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    onChange={(_e, val) => {
-                      updateWindowCss(
-                        "background-color",
-                        `rgba(${windowBgRgba.r}, ${windowBgRgba.g}, ${windowBgRgba.b}, ${val})`
-                      );
-                    }}
-                    sx={{ flex: 1 }}
-                  />
-                  <output className="kt-subtitle-slider-row__value">
-                    {Math.round(windowBgRgba.a * 100)}%
-                  </output>
-                </Box>
-                <Box className="kt-subtitle-slider-row">
-                  <span className="kt-subtitle-slider-row__label">
-                    {`${i18n("padding")} · ${i18n("vertical")}`}
-                  </span>
-                  <Slider
-                    size="small"
-                    aria-label={`${i18n("padding")} ${i18n("vertical")}`}
-                    value={windowPadding.vertical}
-                    min={0}
-                    max={windowPadding.verticalMax}
-                    step={windowPadding.step}
-                    onChange={(_e, val) => {
-                      updateWindowCss(
-                        "padding",
-                        `${val}${windowPadding.unit} ${windowPadding.horizontal}${windowPadding.unit}`
-                      );
-                    }}
-                    sx={{ flex: 1 }}
-                  />
-                  <output className="kt-subtitle-slider-row__value">
-                    {`${windowPadding.vertical}${windowPadding.unit}`}
-                  </output>
-                </Box>
-                <Box className="kt-subtitle-slider-row">
-                  <span className="kt-subtitle-slider-row__label">
-                    {`${i18n("padding")} · ${i18n("horizontal")}`}
-                  </span>
-                  <Slider
-                    size="small"
-                    aria-label={`${i18n("padding")} ${i18n("horizontal")}`}
-                    value={windowPadding.horizontal}
-                    min={0}
-                    max={windowPadding.horizontalMax}
-                    step={windowPadding.step}
-                    onChange={(_e, val) => {
-                      updateWindowCss(
-                        "padding",
-                        `${windowPadding.vertical}${windowPadding.unit} ${val}${windowPadding.unit}`
-                      );
-                    }}
-                    sx={{ flex: 1 }}
-                  />
-                  <output className="kt-subtitle-slider-row__value">
-                    {`${windowPadding.horizontal}${windowPadding.unit}`}
-                  </output>
-                </Box>
-                <Box className="kt-subtitle-slider-row">
-                  <span className="kt-subtitle-slider-row__label">
-                    {i18n("line_height")}
-                  </span>
-                  <Slider
-                    size="small"
-                    aria-label={i18n("line_height")}
-                    value={windowLineHeight}
-                    min={1}
-                    max={2.5}
-                    step={0.1}
-                    onChange={(_e, val) =>
-                      updateWindowCss("line-height", String(val))
-                    }
-                    sx={{ flex: 1 }}
-                  />
-                  <output className="kt-subtitle-slider-row__value">
-                    {windowLineHeight.toFixed(1)}
-                  </output>
-                </Box>
-              </Box>
-              <Box sx={{ mt: 2 }}>
-                <SettingsCard>
-                  <SettingsRow label={i18n("text_shadow")}>
+            <SettingsAdvanced label={i18n("settings_detailed_controls")}>
+              <Stack spacing={2.5} sx={{ pt: 1 }}>
+                <Box component="ul" className="kt-settings-advanced__rows">
+                  <SettingsRow label={i18n("force_subtitle_retranslate")}>
                     <SettingsSwitch
-                      checked={windowHasTextShadow}
-                      label={i18n("text_shadow")}
-                      onChange={(checked) => {
-                        if (checked) {
-                          updateWindowCss("text-shadow", "1px 1px 2px black");
-                        } else {
-                          const newObj = { ...windowCssRef.current };
-                          delete newObj["text-shadow"];
-                          updateWindowCssDirect(objectToCss(newObj));
-                        }
-                      }}
+                      checked={Boolean(forceSubtitleRetranslate)}
+                      label={i18n("force_subtitle_retranslate")}
+                      onChange={(checked) =>
+                        updateSubtitle({ forceSubtitleRetranslate: checked })
+                      }
                     />
                   </SettingsRow>
-                </SettingsCard>
-              </Box>
-            </Box>
+                  <SettingsRow label={i18n("subtitle_loading_notification")}>
+                    <SettingsSwitch
+                      checked={Boolean(showLoadNotification)}
+                      label={i18n("subtitle_loading_notification")}
+                      onChange={(checked) =>
+                        updateSubtitle({ showLoadNotification: checked })
+                      }
+                    />
+                  </SettingsRow>
+                  <SettingsRow label={i18n("hide_subtitle_button")}>
+                    <SettingsSwitch
+                      checked={Boolean(hideSubtitleButton)}
+                      label={i18n("hide_subtitle_button")}
+                      onChange={(checked) =>
+                        updateSubtitle({ hideSubtitleButton: checked })
+                      }
+                    />
+                  </SettingsRow>
+                </Box>
 
-            <SettingsAdvanced label={i18n("advanced_css")}>
-              <Box className="kt-form-grid kt-form-grid--3" sx={{ pt: 1 }}>
-                <CodeField
-                  size="small"
-                  label={i18n("origin_styles")}
-                  name="originStyle"
-                  value={localOriginStyle}
-                  onChange={handleChange}
-                  minRows={4}
-                  maxRows={10}
-                  fullWidth
-                />
-                <CodeField
-                  size="small"
-                  label={i18n("translation_styles")}
-                  name="translationStyle"
-                  value={localTransStyle}
-                  onChange={handleChange}
-                  minRows={4}
-                  maxRows={10}
-                  fullWidth
-                />
-                <CodeField
-                  size="small"
-                  label={i18n("background_styles")}
-                  name="windowStyle"
-                  value={localWindowStyle}
-                  onChange={handleChange}
-                  minRows={4}
-                  maxRows={10}
-                  fullWidth
-                />
-              </Box>
+                <div className="kt-form-grid">
+                  {safeSegSlug !== "-" && (
+                    <TextField
+                      select
+                      fullWidth
+                      size="small"
+                      name="segPromptSlug"
+                      value={segPromptValue}
+                      label={i18n("seg_prompt_mode")}
+                      onChange={handleSegPromptChange}
+                    >
+                      <MenuItem value={PROMPT_MODE_FOLLOW_API}>
+                        {i18n("follow_api_prompt")}
+                      </MenuItem>
+                      {subtitlePromptOptions.map((prompt) => (
+                        <MenuItem key={prompt.slug} value={prompt.slug}>
+                          {getPromptDisplayName(prompt, i18n)}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  )}
+                  <TextField
+                    select
+                    fullWidth
+                    size="small"
+                    name="aiContextSlug"
+                    value={safeAiContextSlug}
+                    label={i18n("ai_enhanced_context")}
+                    onChange={handleChange}
+                  >
+                    <MenuItem value={"-"}>{i18n("disable")}</MenuItem>
+                    {aiEnabledApis.map((api) => (
+                      <MenuItem key={api.apiSlug} value={api.apiSlug}>
+                        {getApiDisplayName(api)}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <ValidationInput
+                    fullWidth
+                    size="small"
+                    label={i18n("ai_chunk_length")}
+                    type="number"
+                    name="chunkLength"
+                    value={chunkLength}
+                    onChange={handleChange}
+                    min={200}
+                    max={20000}
+                  />
+                  <ValidationInput
+                    fullWidth
+                    size="small"
+                    label={i18n("long_sentence_threshold")}
+                    type="number"
+                    name="longSentenceThreshold"
+                    value={longSentenceThreshold}
+                    onChange={handleChange}
+                    min={20}
+                    max={500}
+                  />
+                  <ValidationInput
+                    fullWidth
+                    size="small"
+                    label={i18n("pre_trans_seconds")}
+                    type="number"
+                    name="preTrans"
+                    value={preTrans}
+                    onChange={handleChange}
+                    min={10}
+                    max={36000}
+                    endAdornment="s"
+                  />
+                  <ValidationInput
+                    fullWidth
+                    size="small"
+                    label={i18n("throttle_trans_interval")}
+                    type="number"
+                    name="throttleTrans"
+                    value={throttleTrans}
+                    onChange={handleChange}
+                    min={1}
+                    max={3600}
+                    endAdornment="s"
+                  />
+                </div>
+              </Stack>
             </SettingsAdvanced>
+
+            <SettingsSection title={i18n("settings_appearance_group")}>
+              <SubtitleStylePreview
+                windowStyle={localWindowStyle}
+                originStyle={localOriginStyle}
+                translationStyle={localTransStyle}
+                displayOrder={displayOrder}
+                isBilingual={isBilingual}
+              />
+
+              <Box className="kt-subtitle-controls">
+                <Box className="kt-subtitle-group">
+                  <Box className="kt-subtitle-grid kt-subtitle-grid--columns">
+                    <Box sx={{ minWidth: 0 }}>
+                      {textStyleControls(
+                        i18n("origin_styles"),
+                        originFontSize,
+                        originCssObj,
+                        updateOriginCss
+                      )}
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      {textStyleControls(
+                        i18n("translation_styles"),
+                        transFontSize,
+                        transCssObj,
+                        updateTranslationCss
+                      )}
+                    </Box>
+                  </Box>
+                </Box>
+
+                <Box className="kt-subtitle-group">
+                  <h4 className="kt-subtitle-group__title">
+                    {i18n("background_styles")}
+                  </h4>
+                  <Box className="kt-subtitle-grid">
+                    <Box className="kt-subtitle-slider-row">
+                      <span className="kt-subtitle-slider-row__label">
+                        {i18n("background_color")}
+                      </span>
+                      <input
+                        type="color"
+                        className="kt-color-swatch"
+                        aria-label={i18n("background_color")}
+                        value={windowBgHex}
+                        onChange={(e) => {
+                          const rgb = hexToRgb(e.target.value);
+                          updateWindowCss(
+                            "background-color",
+                            `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${windowBgRgba.a})`
+                          );
+                        }}
+                      />
+                      <output
+                        className="kt-subtitle-slider-row__value"
+                        style={{
+                          flex: 1,
+                          textAlign: "left",
+                          fontFamily: "var(--kt-font-mono)",
+                        }}
+                      >
+                        {windowBgHex}
+                      </output>
+                    </Box>
+                    <Box className="kt-subtitle-slider-row">
+                      <span className="kt-subtitle-slider-row__label">
+                        {i18n("opacity")}
+                      </span>
+                      <Slider
+                        size="small"
+                        aria-label={i18n("opacity")}
+                        value={windowBgRgba.a}
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        onChange={(_e, val) => {
+                          updateWindowCss(
+                            "background-color",
+                            `rgba(${windowBgRgba.r}, ${windowBgRgba.g}, ${windowBgRgba.b}, ${val})`
+                          );
+                        }}
+                        sx={{ flex: 1 }}
+                      />
+                      <output className="kt-subtitle-slider-row__value">
+                        {Math.round(windowBgRgba.a * 100)}%
+                      </output>
+                    </Box>
+                    <Box className="kt-subtitle-slider-row">
+                      <span className="kt-subtitle-slider-row__label">
+                        {`${i18n("padding")} · ${i18n("vertical")}`}
+                      </span>
+                      <Slider
+                        size="small"
+                        aria-label={`${i18n("padding")} ${i18n("vertical")}`}
+                        value={windowPadding.vertical}
+                        min={0}
+                        max={windowPadding.verticalMax}
+                        step={windowPadding.step}
+                        onChange={(_e, val) => {
+                          updateWindowCss(
+                            "padding",
+                            `${val}${windowPadding.unit} ${windowPadding.horizontal}${windowPadding.unit}`
+                          );
+                        }}
+                        sx={{ flex: 1 }}
+                      />
+                      <output className="kt-subtitle-slider-row__value">
+                        {`${windowPadding.vertical}${windowPadding.unit}`}
+                      </output>
+                    </Box>
+                    <Box className="kt-subtitle-slider-row">
+                      <span className="kt-subtitle-slider-row__label">
+                        {`${i18n("padding")} · ${i18n("horizontal")}`}
+                      </span>
+                      <Slider
+                        size="small"
+                        aria-label={`${i18n("padding")} ${i18n("horizontal")}`}
+                        value={windowPadding.horizontal}
+                        min={0}
+                        max={windowPadding.horizontalMax}
+                        step={windowPadding.step}
+                        onChange={(_e, val) => {
+                          updateWindowCss(
+                            "padding",
+                            `${windowPadding.vertical}${windowPadding.unit} ${val}${windowPadding.unit}`
+                          );
+                        }}
+                        sx={{ flex: 1 }}
+                      />
+                      <output className="kt-subtitle-slider-row__value">
+                        {`${windowPadding.horizontal}${windowPadding.unit}`}
+                      </output>
+                    </Box>
+                    <Box className="kt-subtitle-slider-row">
+                      <span className="kt-subtitle-slider-row__label">
+                        {i18n("line_height")}
+                      </span>
+                      <Slider
+                        size="small"
+                        aria-label={i18n("line_height")}
+                        value={windowLineHeight}
+                        min={1}
+                        max={2.5}
+                        step={0.1}
+                        onChange={(_e, val) =>
+                          updateWindowCss("line-height", String(val))
+                        }
+                        sx={{ flex: 1 }}
+                      />
+                      <output className="kt-subtitle-slider-row__value">
+                        {windowLineHeight.toFixed(1)}
+                      </output>
+                    </Box>
+                    <Box className="kt-subtitle-slider-row">
+                      <span className="kt-subtitle-slider-row__label">
+                        {i18n("text_shadow")}
+                      </span>
+                      <SettingsSwitch
+                        checked={windowHasTextShadow}
+                        label={i18n("text_shadow")}
+                        onChange={(checked) => {
+                          if (checked) {
+                            updateWindowCss("text-shadow", "1px 1px 2px black");
+                          } else {
+                            const newObj = { ...windowCssRef.current };
+                            delete newObj["text-shadow"];
+                            updateWindowCssDirect(objectToCss(newObj));
+                          }
+                        }}
+                      />
+                    </Box>
+                  </Box>
+                </Box>
+
+                <SettingsAdvanced label={i18n("advanced_css")}>
+                  <Box className="kt-form-grid kt-form-grid--3" sx={{ pt: 1 }}>
+                    <CodeField
+                      size="small"
+                      validateMode="css"
+                      label={i18n("origin_styles")}
+                      name="originStyle"
+                      value={localOriginStyle}
+                      onChange={handleChange}
+                      minRows={4}
+                      maxRows={10}
+                      fullWidth
+                    />
+                    <CodeField
+                      size="small"
+                      validateMode="css"
+                      label={i18n("translation_styles")}
+                      name="translationStyle"
+                      value={localTransStyle}
+                      onChange={handleChange}
+                      minRows={4}
+                      maxRows={10}
+                      fullWidth
+                    />
+                    <CodeField
+                      size="small"
+                      validateMode="css"
+                      label={i18n("background_styles")}
+                      name="windowStyle"
+                      value={localWindowStyle}
+                      onChange={handleChange}
+                      minRows={4}
+                      maxRows={10}
+                      fullWidth
+                    />
+                  </Box>
+                </SettingsAdvanced>
+              </Box>
+            </SettingsSection>
           </Box>
-        </SettingsSection>
+        </ExpandInFlow>
       </Box>
     </Box>
   );

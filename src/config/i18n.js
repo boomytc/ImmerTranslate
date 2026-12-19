@@ -46,10 +46,6 @@ export const I18N = {
     zh: "段落翻译",
     en: "Paragraph translation",
   },
-  paragraph_settings_description: {
-    zh: "配置鼠标悬停与按键触发的段落翻译",
-    en: "Configure mouse hover and shortcuts for paragraph translation",
-  },
   mouse_controls: {
     zh: "鼠标操作",
     en: "Mouse controls",
@@ -753,16 +749,16 @@ export const I18N = {
     en: `Sync now`,
   },
   sync_success: {
-    zh: `同步成功！`,
+    zh: `同步成功`,
     en: `Sync completed`,
   },
   sync_failed: {
-    zh: `同步失败！`,
+    zh: `同步失败`,
     en: `Sync failed`,
   },
   error_got_some_wrong: {
-    zh: `抱歉，出错了！`,
-    en: `Sorry, something went wrong!`,
+    zh: `操作失败，请重试`,
+    en: `Something went wrong. Please try again.`,
   },
   test_success: {
     zh: `测试成功`,
@@ -921,7 +917,7 @@ export const I18N = {
     en: `Toggle translation shortcut`,
   },
   hide_fab_button: {
-    zh: `悬浮按钮显示`,
+    zh: `悬浮球显示`,
     en: `Floating button`,
   },
   fab_global_switch: {
@@ -969,7 +965,7 @@ export const I18N = {
     en: `Input translation icon`,
   },
   fab_click_action: {
-    zh: `单击悬浮按钮动作`,
+    zh: `单击悬浮球动作`,
     en: `Single-click floating button`,
   },
   fab_click_menu: {
@@ -1025,8 +1021,8 @@ export const I18N = {
     en: `Trigger translation shortcut`,
   },
   trigger_trans_shortcut_help: {
-    zh: `默认为单击“AltLeft+KeyI”`,
-    en: `Default is "AltLeft+KeyI"`,
+    zh: `默认快捷键为左 Alt + I`,
+    en: `Default shortcut: Left Alt + I`,
   },
   shortcut_press_count: {
     zh: `快捷键连击次数`,
@@ -1323,42 +1319,6 @@ export const I18N = {
   options_close_navigation: {
     zh: `关闭设置导航`,
     en: `Close settings navigation`,
-  },
-  options_overview_description: {
-    zh: `全局默认行为与通用设置`,
-    en: `Global defaults and general settings`,
-  },
-  options_appearance_description: {
-    zh: `界面语言、主题与译文视觉呈现`,
-    en: `Interface language, theme, and translation presentation`,
-  },
-  options_web_description: {
-    zh: `网页扫描、译文呈现与站点规则`,
-    en: `Page scanning, presentation, and site rules`,
-  },
-  options_services_description: {
-    zh: `管理翻译接口与 AI 模型`,
-    en: `Manage translation APIs and AI models`,
-  },
-  options_sync_description: {
-    zh: `跨设备同步设置与规则`,
-    en: `Sync settings and rules across devices`,
-  },
-  options_selection_description: {
-    zh: `控制划词后的翻译面板、词典与触发方式`,
-    en: `Configure the selection panel, dictionaries, and triggers`,
-  },
-  options_input_description: {
-    zh: `控制输入框翻译的语言、快捷键与提交方式`,
-    en: `Configure input translation languages, shortcuts, and submission`,
-  },
-  options_subtitle_description: {
-    zh: `配置双语字幕、断句与显示顺序`,
-    en: `Configure bilingual captions, segmentation, and display order`,
-  },
-  options_prompts_description: {
-    zh: `管理 AI 翻译、断句与词典提示词`,
-    en: `Manage prompts for AI translation, segmentation, and dictionaries`,
   },
   settings_interface_theme: {
     zh: `界面主题`,
@@ -1929,12 +1889,12 @@ export const I18N = {
     en: `Hide function button`,
   },
   subtitle_load_succeed: {
-    zh: `双语字幕加载成功！`,
-    en: `Bilingual subtitles loaded successfully!`,
+    zh: `双语字幕加载成功`,
+    en: `Bilingual subtitles loaded`,
   },
   subtitle_load_failed: {
-    zh: `双语字幕加载失败！`,
-    en: `Failed to load bilingual subtitles!`,
+    zh: `双语字幕加载失败`,
+    en: `Failed to load bilingual subtitles`,
   },
   starting_to_process_subtitle: {
     zh: `开始处理字幕数据...`,
@@ -2109,7 +2069,7 @@ export const I18N = {
     en: `Background color`,
   },
   opacity: {
-    zh: `透明度`,
+    zh: `不透明度`,
     en: `Opacity`,
   },
   line_height: {

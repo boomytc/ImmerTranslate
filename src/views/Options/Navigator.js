@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import ApiRoundedIcon from "@mui/icons-material/ApiRounded";
 import CloudSyncRoundedIcon from "@mui/icons-material/CloudSyncRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -15,46 +15,21 @@ import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import { NavLink } from "react-router-dom";
 import Logo from "../../components/Logo";
 import { useI18n } from "../../hooks/I18n";
-import { useSetting } from "../../hooks/Setting";
 import DarkModeButton from "./DarkModeButton";
 
-const NAV_KEYWORDS = {
-  overview:
-    "通用 概览 快捷键 黑名单 缓存 悬浮球 浮球 右键菜单 语言检测 导入 导出 日志 剪贴板 csp general overview shortcut hotkey blacklist cache fab floating button context menu detector import export log clipboard",
-  appearance:
-    "外观 样式 主题 深色 浅色 界面语言 自定义 css 字体 appearance theme dark light mode language custom css style",
-  web: "网页翻译 规则 全局规则 个人规则 域名 选择器 术语 专有名词 仅译文 切分 标题 web translation rules global personal domain selector terms glossary split title",
-  selection:
-    "划词 选中 翻译框 词典 必应 有道 ai词典 快捷键 跟随选区 黑名单 selection tranbox popup dictionary bing youdao shortcut blacklist",
-  hover:
-    "段落 悬停 鼠标 长按 气泡 快捷键 黑名单 paragraph hover mouse hold bubble shortcut blacklist",
-  input:
-    "输入框 打字 连击 触发符 红点 快捷键 黑名单 input box typing combo trigger sign dot shortcut blacklist",
-  subtitle:
-    "字幕 视频 youtube 双语 断句 预翻译 样式 字体 阴影 subtitle video youtube bilingual segmentation style font shadow",
-  apis: "翻译服务 接口 密钥 api key 模型 流式 上下文 思考 温度 并发 自定义 测试 service provider model stream context thinking temperature batch custom test",
-  prompts:
-    "提示词 模板 系统提示词 用户提示词 占位符 词典 断句 prompt template system user placeholder",
-  sync: "同步 备份 云端 webdav gist 坚果云 nextcloud 加密 口令 分享码 sync backup cloud encryption key share token",
-  about: "关于 版本 许可证 github 官网 主页 about version license homepage",
-};
+const isMac =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || "");
 
-function normalizeSearchText(text, uiLang) {
-  try {
-    return text.toLocaleLowerCase(uiLang?.replace(/_/g, "-") || undefined);
-  } catch {
-    return text.toLocaleLowerCase();
-  }
-}
-
-export default function Navigator({ open, compact = false, onClose }) {
+export default function Navigator({
+  open,
+  compact = false,
+  onClose,
+  onOpenCommandPalette,
+}) {
   const i18n = useI18n();
-  const {
-    setting: { uiLang },
-  } = useSetting();
-  const [query, setQuery] = useState("");
 
-  const primaryGroups = useMemo(
+  const visibleGroups = useMemo(
     () => [
       {
         id: "general",
@@ -129,32 +104,6 @@ export default function Navigator({ open, compact = false, onClose }) {
     [i18n]
   );
 
-  const normalizedQuery = normalizeSearchText(query.trim(), uiLang);
-  const searchableGroups = useMemo(() => {
-    if (!normalizedQuery) return primaryGroups;
-    return [
-      ...primaryGroups,
-      {
-        id: "about",
-        label: "",
-        items: [["about", i18n("about"), "/about", InfoRoundedIcon]],
-      },
-    ];
-  }, [i18n, normalizedQuery, primaryGroups]);
-
-  const visibleGroups = searchableGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(([id, label]) => {
-        if (!normalizedQuery) return true;
-        const searchable = `${label} ${group.label} ${NAV_KEYWORDS[id] || ""}`;
-        return normalizeSearchText(searchable, uiLang).includes(
-          normalizedQuery
-        );
-      }),
-    }))
-    .filter((group) => group.items.length);
-
   return (
     <aside
       id="kt-options-navigation"
@@ -194,16 +143,21 @@ export default function Navigator({ open, compact = false, onClose }) {
           <DarkModeButton />
         )}
       </div>
-      <label className="kt-options-search">
+      <button
+        type="button"
+        className="kt-options-search kt-options-search-trigger"
+        onClick={() => {
+          if (compact) onClose?.(false);
+          onOpenCommandPalette?.();
+        }}
+        aria-label={i18n("options_search")}
+      >
         <SearchRoundedIcon aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={i18n("options_search")}
-          aria-label={i18n("options_search")}
-        />
-      </label>
+        <span className="kt-options-search-trigger__text">
+          {i18n("options_search")}
+        </span>
+        <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
+      </button>
       <nav className="kt-options-nav" aria-label={i18n("setting")}>
         {visibleGroups.length ? (
           visibleGroups.map((group) => {
@@ -248,23 +202,21 @@ export default function Navigator({ open, compact = false, onClose }) {
           </div>
         )}
       </nav>
-      {!normalizedQuery && (
-        <footer className="kt-options-sidebar__footer">
-          <NavLink
-            className="kt-options-nav__link"
-            to="/about"
-            onClick={compact ? () => onClose?.(false) : undefined}
-          >
-            <InfoRoundedIcon aria-hidden="true" />
-            <span>{i18n("about")}</span>
-          </NavLink>
-          {process.env.REACT_APP_VERSION && (
-            <span className="kt-options-sidebar__version">
-              {`v${process.env.REACT_APP_VERSION}`}
-            </span>
-          )}
-        </footer>
-      )}
+      <footer className="kt-options-sidebar__footer">
+        <NavLink
+          className="kt-options-nav__link"
+          to="/about"
+          onClick={compact ? () => onClose?.(false) : undefined}
+        >
+          <InfoRoundedIcon aria-hidden="true" />
+          <span>{i18n("about")}</span>
+        </NavLink>
+        {process.env.REACT_APP_VERSION && (
+          <span className="kt-options-sidebar__version">
+            {`v${process.env.REACT_APP_VERSION}`}
+          </span>
+        )}
+      </footer>
     </aside>
   );
 }

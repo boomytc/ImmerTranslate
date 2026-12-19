@@ -1,14 +1,10 @@
 export const SETTINGS_I18N = {
   fab_appearance: {
-    zh: `悬浮按钮外观`,
+    zh: `悬浮球外观`,
     en: `Floating button appearance`,
   },
-  fab_preview_refresh_helper: {
-    zh: `刷新已打开的网页后，新设置生效。`,
-    en: `Refresh open pages to apply the new settings.`,
-  },
   fab_half_hide: {
-    zh: `悬浮按钮半隐藏`,
+    zh: `悬浮球半隐藏`,
     en: `Hide half of the floating button`,
   },
   fab_half_hide_helper: {
@@ -140,12 +136,12 @@ export const SETTINGS_I18N = {
     en: `Quick toggles`,
   },
   style_stage_source: {
-    zh: `Clear typography stays quiet so you can read both languages smoothly.`,
-    en: `Clear typography stays quiet so you can read both languages smoothly.`,
+    zh: `When scientists mapped the deep ocean floor, they discovered thermal vents supporting ecosystems far from sunlight.`,
+    en: `When scientists mapped the deep ocean floor, they discovered thermal vents supporting ecosystems far from sunlight.`,
   },
   style_stage_translation: {
-    zh: `清晰的排版保持克制，让双语对照阅读更自然流畅。`,
-    en: `清晰的排版保持克制，让双语对照阅读更自然流畅。`,
+    zh: `当科学家绘制深海海床地图时，他们发现了在远离阳光处孕育生态系统的热液喷口。`,
+    en: `当科学家绘制深海海床地图时，他们发现了在远离阳光处孕育生态系统的热液喷口。`,
   },
   subtitle_preview_source: {
     zh: `Bilingual captions stay easy to read across scenes.`,
@@ -236,8 +232,8 @@ export const SETTINGS_I18N = {
     en: `Model`,
   },
   api_temperature: {
-    zh: `温度 (0.0-2.0)`,
-    en: `Temperature (0.0-2.0)`,
+    zh: `温度`,
+    en: `Temperature`,
   },
   api_max_tokens: {
     zh: `最大 Token 数 (0-1000000)`,
@@ -362,5 +358,377 @@ export const SETTINGS_I18N = {
   ai_streaming_status: {
     zh: `正在生成…`,
     en: `Generating…`,
+  },
+  domain_chip_placeholder: {
+    zh: `输入域名或规则，回车添加`,
+    en: `Enter a domain or pattern, then press Enter`,
+  },
+  domain_chip_add: {
+    zh: `添加`,
+    en: `Add`,
+  },
+  domain_chip_remove: {
+    zh: `移除 {name}`,
+    en: `Remove {name}`,
+  },
+  domain_chip_count: {
+    zh: `{count} 条`,
+    en: `{count} items`,
+  },
+  domain_chip_clear_all: {
+    zh: `清空`,
+    en: `Clear all`,
+  },
+  domain_chip_cleared: {
+    zh: `已清空 {count} 条规则`,
+    en: `Cleared {count} patterns`,
+  },
+  domain_chip_undo: {
+    zh: `撤销`,
+    en: `Undo`,
+  },
+  domain_chip_wildcard: {
+    zh: `通配`,
+    en: `Wildcard`,
+  },
+  domain_chip_exact: {
+    zh: `域名`,
+    en: `Domain`,
+  },
+  shortcut_listening_hint: {
+    zh: `请按下组合键，Esc 取消`,
+    en: `Press shortcut keys, Esc to cancel`,
+  },
+  shortcut_conflict_warning: {
+    zh: `与「{name}」快捷键重复`,
+    en: `Conflicts with "{name}"`,
+  },
+  import_setting_confirm: {
+    zh: `导入设置将覆盖当前本地配置，确定继续吗？`,
+    en: `Importing settings will overwrite your current local configuration. Continue?`,
+  },
+  style_group_recommended: {
+    zh: `推荐阅读`,
+    en: `Recommended`,
+  },
+  style_group_fun: {
+    zh: `趣味样式`,
+    en: `Fun`,
+  },
+  style_builder_text_color: {
+    zh: `文字颜色`,
+    en: `Text color`,
+  },
+  style_builder_inherit: {
+    zh: `继承`,
+    en: `Inherit`,
+  },
+  style_builder_bg_tint: {
+    zh: `底色填充`,
+    en: `Background tint`,
+  },
+  style_builder_left_border: {
+    zh: `左侧竖线`,
+    en: `Left border`,
+  },
+  style_builder_underline: {
+    zh: `下划线`,
+    en: `Underline`,
+  },
+  style_builder_underline_none: {
+    zh: `无`,
+    en: `None`,
+  },
+  style_builder_underline_solid: {
+    zh: `实线`,
+    en: `Solid`,
+  },
+  style_builder_underline_dashed: {
+    zh: `虚线`,
+    en: `Dashed`,
+  },
+  style_builder_underline_dotted: {
+    zh: `点线`,
+    en: `Dotted`,
+  },
+  style_builder_underline_wavy: {
+    zh: `波浪`,
+    en: `Wavy`,
+  },
+  inherit_global: {
+    zh: `继承全局`,
+    en: `Inherit`,
+  },
+  rule_tri_inherit: {
+    zh: `继承`,
+    en: `Inherit`,
+  },
+  rule_tri_off: {
+    zh: `关`,
+    en: `Off`,
+  },
+  rule_tri_on: {
+    zh: `开`,
+    en: `On`,
+  },
+  rules_advanced_group: {
+    zh: `高级匹配、术语与自定义样式`,
+    en: `Selectors, glossary & custom CSS`,
+  },
+  code_invalid_json: {
+    zh: `JSON 格式有误，请检查括号与逗号。`,
+    en: `Invalid JSON. Check braces and commas.`,
+  },
+  code_invalid_css: {
+    zh: `CSS 语法可能有误，请检查花括号与冒号。`,
+    en: `Possible CSS syntax error. Check braces and colons.`,
+  },
+  model_group_preset: {
+    zh: `推荐模型`,
+    en: `Recommended`,
+  },
+  model_group_fetched: {
+    zh: `已拉取模型`,
+    en: `Fetched`,
+  },
+  set_as_default_service: {
+    zh: `设为全局默认`,
+    en: `Set as default`,
+  },
+  set_as_default_success: {
+    zh: `已将「{name}」设为全局默认翻译服务`,
+    en: `Set "{name}" as the global default service`,
+  },
+  raw_error_details: {
+    zh: `原始报错`,
+    en: `Raw error`,
+  },
+  copy_error: {
+    zh: `复制错误`,
+    en: `Copy error`,
+  },
+  search_services_placeholder: {
+    zh: `搜索服务名称或类型…`,
+    en: `Search services…`,
+  },
+  sync_status_configured: {
+    zh: `云同步已配置`,
+    en: `Sync configured`,
+  },
+  sync_status_unconfigured: {
+    zh: `未配置云同步`,
+    en: `Sync not configured`,
+  },
+  sync_last_synced: {
+    zh: `上次同步 {time}`,
+    en: `Last synced {time}`,
+  },
+  sync_never_synced: {
+    zh: `尚未同步`,
+    en: `Never synced`,
+  },
+  sync_encrypt_key_set: {
+    zh: `已设置`,
+    en: `Set`,
+  },
+  sync_encrypt_key_unset: {
+    zh: `未设置`,
+    en: `Not set`,
+  },
+  export_share_code: {
+    zh: `导出配置分享码`,
+    en: `Export share code`,
+  },
+  import_share_code: {
+    zh: `从分享码导入`,
+    en: `Import share code`,
+  },
+  sync_share_code_warning: {
+    zh: `分享码包含同步凭据和加密口令，仅限在自己信任的设备间传递。`,
+    en: `Share codes contain credentials and your passphrase. Only share between your own trusted devices.`,
+  },
+  import_share_code_confirm: {
+    zh: `导入将覆盖当前本地同步配置（包含地址、凭据与加密口令），确定继续吗？`,
+    en: `Importing will overwrite your current local sync configuration (URL, token, and passphrase). Continue?`,
+  },
+  cmdk_placeholder: {
+    zh: `搜索设置项、服务、规则或快捷操作…`,
+    en: `Search settings, services, rules, or actions…`,
+  },
+  cmdk_group_pages: {
+    zh: `页面`,
+    en: `Pages`,
+  },
+  cmdk_group_settings: {
+    zh: `设置项`,
+    en: `Settings`,
+  },
+  cmdk_group_services: {
+    zh: `翻译服务`,
+    en: `Services`,
+  },
+  cmdk_group_rules: {
+    zh: `个人规则`,
+    en: `Personal rules`,
+  },
+  cmdk_group_styles: {
+    zh: `译文样式`,
+    en: `Styles`,
+  },
+  cmdk_group_prompts: {
+    zh: `提示词`,
+    en: `Prompts`,
+  },
+  cmdk_group_actions: {
+    zh: `快捷操作`,
+    en: `Quick actions`,
+  },
+  cmdk_action_theme_light: {
+    zh: `切换为浅色模式`,
+    en: `Switch to light theme`,
+  },
+  cmdk_action_theme_dark: {
+    zh: `切换为深色模式`,
+    en: `Switch to dark theme`,
+  },
+  cmdk_action_theme_auto: {
+    zh: `切换为跟随系统外观`,
+    en: `Switch to system theme`,
+  },
+  cmdk_action_clear_cache: {
+    zh: `立即清空翻译缓存`,
+    en: `Clear translation cache now`,
+  },
+  cmdk_action_welcome: {
+    zh: `重新查看新手引导`,
+    en: `Replay welcome guide`,
+  },
+  cmdk_hint_navigate: {
+    zh: `选择`,
+    en: `Navigate`,
+  },
+  cmdk_hint_open: {
+    zh: `打开`,
+    en: `Open`,
+  },
+  cmdk_hint_close: {
+    zh: `关闭`,
+    en: `Close`,
+  },
+  replay_welcome_guide: {
+    zh: `查看引导`,
+    en: `Guide`,
+  },
+  prompt_var_text: {
+    zh: `待翻译原文`,
+    en: `Source text`,
+  },
+  prompt_var_segments: {
+    zh: `批量待译片段（JSON）`,
+    en: `Batch segments (JSON)`,
+  },
+  prompt_var_to: {
+    zh: `目标语言代码`,
+    en: `Target language code`,
+  },
+  prompt_var_from: {
+    zh: `源语言代码`,
+    en: `Source language code`,
+  },
+  prompt_var_to_lang: {
+    zh: `目标语言名称`,
+    en: `Target language name`,
+  },
+  prompt_var_from_lang: {
+    zh: `源语言名称`,
+    en: `Source language name`,
+  },
+  prompt_var_title: {
+    zh: `当前网页标题`,
+    en: `Page title`,
+  },
+  prompt_var_description: {
+    zh: `网页摘要信息`,
+    en: `Page description`,
+  },
+  prompt_var_summary: {
+    zh: `全文语境摘要`,
+    en: `Context summary`,
+  },
+  prompt_var_context: {
+    zh: `相邻上下文`,
+    en: `Neighboring context`,
+  },
+  prompt_var_tone: {
+    zh: `翻译语气风格`,
+    en: `Translation tone`,
+  },
+  prompt_var_glossary: {
+    zh: `命中术语表`,
+    en: `Matched glossary`,
+  },
+  welcome_skip: {
+    zh: `跳过`,
+    en: `Skip`,
+  },
+  welcome_back: {
+    zh: `上一步`,
+    en: `Back`,
+  },
+  welcome_next: {
+    zh: `下一步`,
+    en: `Next`,
+  },
+  welcome_finish: {
+    zh: `进入设置中心`,
+    en: `Open settings`,
+  },
+  welcome_step_1_title: {
+    zh: `选一个顺眼的双语阅读样式`,
+    en: `Pick a comfortable reading style`,
+  },
+  welcome_step_1_desc: {
+    zh: `点击卡片即时预览，默认保留原文排版。`,
+    en: `Click a card to preview. Pure host inheritance is the default.`,
+  },
+  welcome_step_2_title: {
+    zh: `试一下划词查词`,
+    en: `Try inline word lookup`,
+  },
+  welcome_step_2_desc: {
+    zh: `点击下方高亮单词，体验真实查词卡片。`,
+    en: `Click the highlighted word below to open the lookup card.`,
+  },
+  welcome_step_3_title: {
+    zh: `连接服务与快捷键`,
+    en: `Services & shortcuts`,
+  },
+  welcome_step_3_desc: {
+    zh: `免钥翻译开箱即用，也可在这里快速填入自己的 AI Key。`,
+    en: `Free translation works out of the box, or add your own AI API key below.`,
+  },
+  welcome_free_ready: {
+    zh: `免钥翻译已就绪`,
+    en: `Free translation ready`,
+  },
+  welcome_byok_title: {
+    zh: `快速接入 AI 翻译（可选）`,
+    en: `Quick AI setup (optional)`,
+  },
+  welcome_byok_provider: {
+    zh: `服务商`,
+    en: `Provider`,
+  },
+  welcome_byok_test_save: {
+    zh: `测试并启用`,
+    en: `Test & enable`,
+  },
+  welcome_shortcut_practice: {
+    zh: `快捷键练习`,
+    en: `Shortcut practice`,
+  },
+  welcome_shortcut_placeholder: {
+    zh: `在此按下任意组合键查看键帽效果`,
+    en: `Press any key combination to preview`,
   },
 };

@@ -1,26 +1,119 @@
+import { useState } from "react";
 import TextField from "@mui/material/TextField";
+import { useI18n } from "../../hooks/I18n";
 import { SETTINGS_FONT_SIZE } from "./typography";
 
 // 等宽字体集常数，便于排版格式化代码
 const MONO_FONT =
   'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
+function validateCodeText(text, mode, i18n) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed || !mode) return "";
+  if (mode === "json") {
+    try {
+      JSON.parse(trimmed);
+      return "";
+    } catch {
+      return i18n("code_invalid_json");
+    }
+  }
+  if (mode === "css") {
+    let depth = 0;
+    for (let i = 0; i < trimmed.length; i += 1) {
+      if (trimmed[i] === "{") depth += 1;
+      else if (trimmed[i] === "}") depth -= 1;
+      if (depth < 0) return i18n("code_invalid_css");
+    }
+    if (depth !== 0) return i18n("code_invalid_css");
+    if (!trimmed.includes("{") && !trimmed.includes(":")) {
+      return i18n("code_invalid_css");
+    }
+    return "";
+  }
+  return "";
+}
+
 /**
- * 等宽字体代码文本编辑器组件
- * (常用于编辑自定义 CSS、自定义 JS 请求/响应 Hook、自定义规则 JSON 等)
- *
- * @param {Object} props
- * @param {Object} [props.InputProps] - MUI 原生的输入框配置属性
+ * 等宽字体代码文本编辑器组件。
+ * 默认关闭拼写检查与自动大写，支持 Tab 插入两空格及失焦 JSON/CSS 基础校验。
  */
-export default function CodeField({ InputProps, ...rest }) {
+export default function CodeField({
+  InputProps,
+  inputProps,
+  validateMode,
+  onChange,
+  onBlur,
+  onKeyDown,
+  error,
+  helperText,
+  ...rest
+}) {
+  const i18n = useI18n();
+  const [validationError, setValidationError] = useState("");
+
+  const handleChange = (event) => {
+    if (validationError) setValidationError("");
+    onChange?.(event);
+  };
+
+  const handleBlur = (event) => {
+    if (validateMode) {
+      setValidationError(
+        validateCodeText(event.target.value, validateMode, i18n)
+      );
+    }
+    onBlur?.(event);
+  };
+
+  const handleKeyDown = (event) => {
+    if (
+      event.key === "Tab" &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      const target = event.target;
+      if (target && typeof target.selectionStart === "number") {
+        event.preventDefault();
+        const start = target.selectionStart;
+        const end = target.selectionEnd;
+        const val = target.value;
+        const nextVal = `${val.slice(0, start)}  ${val.slice(end)}`;
+        target.value = nextVal;
+        target.selectionStart = start + 2;
+        target.selectionEnd = start + 2;
+        handleChange({
+          target,
+          currentTarget: target,
+          preventDefault: () => {},
+        });
+        return;
+      }
+    }
+    onKeyDown?.(event);
+  };
+
   return (
     <TextField
-      multiline // 默认支持多行输入
+      multiline
       {...rest}
+      error={Boolean(error || validationError)}
+      helperText={validationError || helperText}
+      onChange={handleChange}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      inputProps={{
+        spellCheck: false,
+        autoCapitalize: "off",
+        autoCorrect: "off",
+        ...inputProps,
+      }}
       InputProps={{
         ...InputProps,
         sx: {
-          fontFamily: MONO_FONT, // 强制应用等宽字体
+          fontFamily: MONO_FONT,
           fontSize: SETTINGS_FONT_SIZE,
           ...(InputProps?.sx || {}),
         },

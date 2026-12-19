@@ -6,11 +6,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { useLocation } from "react-router-dom";
 import AddIcon from "@mui/icons-material/Add";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import LockIcon from "@mui/icons-material/Lock";
 import RestoreIcon from "@mui/icons-material/Restore";
 import SaveIcon from "@mui/icons-material/Save";
 import TextSnippetIcon from "@mui/icons-material/TextSnippet";
@@ -125,6 +126,21 @@ function getPromptPlaceholders(category) {
   return [];
 }
 
+const PLACEHOLDER_META = {
+  [INPUT_PLACE_TEXT]: ["prompt_var_text", "Hello world"],
+  [INPUT_PLACE_SEGMENTS]: ["prompt_var_segments", '["Hello"]'],
+  [INPUT_PLACE_TO]: ["prompt_var_to", "zh-CN"],
+  [INPUT_PLACE_FROM]: ["prompt_var_from", "en"],
+  [INPUT_PLACE_TO_LANG]: ["prompt_var_to_lang", "Simplified Chinese"],
+  [INPUT_PLACE_FROM_LANG]: ["prompt_var_from_lang", "English"],
+  [INPUT_PLACE_TITLE]: ["prompt_var_title", "Example Page"],
+  [INPUT_PLACE_DESCRIPTION]: ["prompt_var_description", "Article summary"],
+  [INPUT_PLACE_SUMMARY]: ["prompt_var_summary", "Key context"],
+  [INPUT_PLACE_CONTEXT]: ["prompt_var_context", "Previous sentence"],
+  [INPUT_PLACE_TONE]: ["prompt_var_tone", "Concise"],
+  [INPUT_PLACE_GLOSSARY]: ["prompt_var_glossary", "API -> 接口"],
+};
+
 function PromptVariableMenu({ category, disabled, onInsert, idPrefix }) {
   const i18n = useI18n();
   const [anchorEl, setAnchorEl] = useState(null);
@@ -156,18 +172,46 @@ function PromptVariableMenu({ category, disabled, onInsert, idPrefix }) {
         open={open}
         onClose={() => setAnchorEl(null)}
       >
-        {placeholders.map((placeholder) => (
-          <MenuItem
-            key={placeholder}
-            onClick={() => {
-              setAnchorEl(null);
-              onInsert(placeholder);
-            }}
-            sx={{ fontFamily: "var(--kt-font-mono)" }}
-          >
-            {placeholder}
-          </MenuItem>
-        ))}
+        {placeholders.map((placeholder) => {
+          const [descKey, sample] = PLACEHOLDER_META[placeholder] || [];
+          return (
+            <MenuItem
+              key={placeholder}
+              onClick={() => {
+                setAnchorEl(null);
+                onInsert(placeholder);
+              }}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 2,
+              }}
+            >
+              <Box
+                component="code"
+                sx={{
+                  fontFamily: "var(--kt-font-mono)",
+                  fontSize: "var(--kt-text-sm)",
+                }}
+              >
+                {placeholder}
+              </Box>
+              {descKey && (
+                <Box
+                  component="span"
+                  sx={{
+                    fontSize: "var(--kt-text-sm)",
+                    color: "var(--kt-onv)",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {`${i18n(descKey)} · ${sample}`}
+                </Box>
+              )}
+            </MenuItem>
+          );
+        })}
       </Menu>
     </>
   );
@@ -185,7 +229,10 @@ function PromptListItem({ prompt, selected, isPreset, onSelect }) {
         onClick={onSelect}
       >
         {isPreset ? (
-          <LockIcon fontSize="small" className="kt-master-row__icon" />
+          <DescriptionOutlinedIcon
+            fontSize="small"
+            className="kt-master-row__icon"
+          />
         ) : (
           <TextSnippetIcon fontSize="small" className="kt-master-row__icon" />
         )}
@@ -530,6 +577,7 @@ function PromptFields({
 
 export default function Prompts() {
   const i18n = useI18n();
+  const location = useLocation();
   const confirm = useConfirm();
   const {
     prompts,
@@ -539,7 +587,14 @@ export default function Prompts() {
     copyPrompt,
     isPresetPromptSlug,
   } = usePromptList();
-  const [selectedPromptSlug, setSelectedPromptSlug] = useState("");
+  const [selectedPromptSlug, setSelectedPromptSlug] = useState(
+    () => location.state?.selectPromptSlug || ""
+  );
+  useEffect(() => {
+    if (location.state?.selectPromptSlug) {
+      setSelectedPromptSlug(location.state.selectPromptSlug);
+    }
+  }, [location.state?.selectPromptSlug]);
   const [editorDirty, setEditorDirty] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const detailPanelRef = useRef(null);
@@ -635,7 +690,8 @@ export default function Prompts() {
     handleClose();
   };
 
-  const handleCopyPrompt = (prompt, promptDisplayName) => {
+  const handleCopyPrompt = async (prompt, promptDisplayName) => {
+    if (!(await confirmDiscardChanges())) return;
     const promptSlug = copyPrompt(prompt, promptDisplayName);
     setEditorDirty(false);
     setSelectedPromptSlug(promptSlug);
@@ -692,11 +748,9 @@ export default function Prompts() {
                     onSelect={() => void handleSelectPrompt(prompt)}
                   />
                 ))}
-                <li className="kt-master-rail__group">
-                  {i18n("preset_prompts")}
-                </li>
               </>
             )}
+            <li className="kt-master-rail__group">{i18n("preset_prompts")}</li>
             {presetPrompts.map((prompt) => (
               <PromptListItem
                 key={normalizePrompt(prompt).slug}
@@ -754,7 +808,10 @@ export default function Prompts() {
                 onClick={() => void handleAddPromptFromTemplate(template)}
                 sx={{ gap: 1 }}
               >
-                <LockIcon fontSize="small" sx={{ color: "var(--kt-onv)" }} />
+                <DescriptionOutlinedIcon
+                  fontSize="small"
+                  sx={{ color: "var(--kt-onv)" }}
+                />
                 <Box component="span" sx={{ flex: 1 }}>
                   {getPromptDisplayName(template, i18n)}
                 </Box>

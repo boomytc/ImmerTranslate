@@ -1,17 +1,19 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
 import EditIcon from "@mui/icons-material/Edit";
 import CheckIcon from "@mui/icons-material/Check";
 import ClearIcon from "@mui/icons-material/Clear";
-import { useCallback, useEffect, useState, useRef } from "react";
 import { shortcutListener } from "../../libs/shortcut";
 import { useI18n } from "../../hooks/I18n";
 import { formatShortcutKey } from "../../libs/shortcutLabel";
 
+const normalizeCombo = (keys = []) =>
+  [...keys].map(String).filter(Boolean).sort().join("+");
+
 /**
- * 快捷键录入输入框组件 (ShortcutInput)
- * 允许用户点击编辑按钮后，直接在键盘上按下对应的组合键，自动捕获并录入为快捷键配置
+ * 键帽样式快捷键录制组件。
+ * 录制中保留旧值淡化显示并提示按 Esc 取消，支持同组快捷键冲突检测。
  */
 export default function ShortcutInput({
   value: keys = [],
@@ -19,22 +21,24 @@ export default function ShortcutInput({
   label,
   helperText,
   compact = false,
+  conflictKeys = [],
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editingKeys, setEditingKeys] = useState([]);
+  const [hasCaptured, setHasCaptured] = useState(false);
   const editingRef = useRef(false);
   const hasCapturedRef = useRef(false);
   const originalKeysRef = useRef(keys);
-  const inputRef = useRef(null);
+  const boxRef = useRef(null);
   const i18n = useI18n();
 
   const stopEditing = useCallback(() => {
     editingRef.current = false;
     hasCapturedRef.current = false;
+    setHasCaptured(false);
     setIsEditing(false);
   }, []);
 
-  // 提交并保存录入的快捷键组合，并退出编辑状态；未修改时不触发冗余 onChange
   const commitChanges = useCallback(
     (keysToCommit = editingKeys) => {
       if (!editingRef.current) return;
@@ -56,14 +60,12 @@ export default function ShortcutInput({
     [editingKeys, onChange, stopEditing]
   );
 
-  // 按 Escape 取消编辑并回滚到编辑前的值
   const cancelEdit = useCallback(() => {
     if (!editingRef.current) return;
     stopEditing();
     setEditingKeys(originalKeysRef.current);
   }, [stopEditing]);
 
-  // 失去焦点时，仅在用户确实按下了新组合键时保存；否则保持原值避免误清空
   const handleBlur = () => {
     if (!editingRef.current) return;
     if (hasCapturedRef.current) {
@@ -73,31 +75,26 @@ export default function ShortcutInput({
     }
   };
 
-  // 点击编辑图标：备份原值并开始监听键盘输入
   const handleEditClick = () => {
     originalKeysRef.current = keys;
     hasCapturedRef.current = false;
     editingRef.current = true;
+    setHasCaptured(false);
     setEditingKeys([]);
     setIsEditing(true);
   };
 
-  // 显式清除快捷键
   const handleClearClick = () => {
     stopEditing();
     setEditingKeys([]);
     onChange([]);
   };
 
-  // 仅在编辑状态下，注册并启动全局快捷键捕获监听器
   useEffect(() => {
     if (!isEditing) {
-      return;
+      return undefined;
     }
-    const inputElement = inputRef.current;
-    if (inputElement) {
-      inputElement.focus();
-    }
+    boxRef.current?.focus();
     const clearShortcut = shortcutListener((pressedKeys, event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -106,6 +103,7 @@ export default function ShortcutInput({
         return;
       }
       hasCapturedRef.current = true;
+      setHasCaptured(true);
       setEditingKeys([...pressedKeys]);
     });
 
@@ -114,83 +112,125 @@ export default function ShortcutInput({
     };
   }, [cancelEdit, isEditing]);
 
-  const displayValue = isEditing ? editingKeys : keys;
-  const formattedValue = displayValue.map(formatShortcutKey).join(" + ");
-  const hasValue = displayValue.length > 0;
-  const placeholderText = isEditing
-    ? i18n("pls_press_shortcut")
-    : i18n("not_set");
+  const displayKeys = isEditing ? (hasCaptured ? editingKeys : keys) : keys;
+  const activeCombo = normalizeCombo(
+    isEditing && hasCaptured ? editingKeys : keys
+  );
+  const conflictLabel = useMemo(() => {
+    if (!activeCombo || !Array.isArray(conflictKeys)) return "";
+    const matched = conflictKeys.find(
+      (item) =>
+        item &&
+        Array.isArray(item.keys) &&
+        item.keys.length > 0 &&
+        normalizeCombo(item.keys) === activeCombo
+    );
+    return matched?.label || "";
+  }, [activeCombo, conflictKeys]);
+
+  const hasValue = displayKeys.length > 0;
+  const showDimmedPrevious = isEditing && !hasCaptured && keys.length > 0;
 
   return (
-    <Stack
-      className={`kt-shortcut-input ${
-        compact ? "kt-shortcut-input--compact" : ""
-      } ${isEditing ? "kt-shortcut-input--editing" : "kt-shortcut-input--idle"}`.trim()}
-      direction="row"
-      alignItems="center"
-      spacing={0.5}
-      useFlexGap
+    <div
+      className={`kt-shortcut-field ${
+        compact ? "kt-shortcut-field--compact" : ""
+      }`.trim()}
     >
-      <TextField
-        size="small"
-        hiddenLabel={compact}
-        label={compact ? undefined : label}
-        name={label || "shortcut"}
-        value={formattedValue}
-        placeholder={placeholderText}
-        fullWidth
-        inputRef={inputRef}
-        inputProps={{
-          "aria-label": label,
-          readOnly: !isEditing,
-        }}
-        onClick={() => {
-          if (!isEditing) handleEditClick();
-        }}
-        onBlur={handleBlur}
-        helperText={
-          compact
-            ? undefined
-            : isEditing
-              ? i18n("pls_press_shortcut")
-              : helperText
-        }
-      />
-      {isEditing ? (
-        <IconButton
-          key="save"
-          size="small"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => commitChanges(editingKeys)}
-          color="primary"
-          aria-label={`${i18n("save")} ${label}`}
-          title={`${i18n("save")} ${label}`}
+      <Stack
+        className={`kt-shortcut-input ${
+          compact ? "kt-shortcut-input--compact" : ""
+        } ${isEditing ? "kt-shortcut-input--editing" : "kt-shortcut-input--idle"}`.trim()}
+        direction="row"
+        alignItems="center"
+        spacing={0.5}
+        useFlexGap
+      >
+        <div
+          ref={boxRef}
+          role="button"
+          tabIndex={0}
+          aria-label={label}
+          aria-pressed={isEditing}
+          className={`kt-shortcut-cap-box ${
+            isEditing ? "kt-shortcut-cap-box--recording" : ""
+          } ${conflictLabel ? "kt-shortcut-cap-box--conflict" : ""}`.trim()}
+          onClick={() => {
+            if (!isEditing) handleEditClick();
+          }}
+          onKeyDown={(event) => {
+            if (!isEditing && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              handleEditClick();
+            }
+          }}
+          onBlur={handleBlur}
         >
-          <CheckIcon fontSize="small" />
-        </IconButton>
+          {hasValue ? (
+            <span
+              className={`kt-settings-keys ${
+                showDimmedPrevious ? "kt-settings-keys--dimmed" : ""
+              }`.trim()}
+            >
+              {displayKeys.map((key) => (
+                <kbd key={key}>{formatShortcutKey(key)}</kbd>
+              ))}
+            </span>
+          ) : (
+            <span className="kt-shortcut-cap-box__placeholder">
+              {isEditing ? i18n("shortcut_listening_hint") : i18n("not_set")}
+            </span>
+          )}
+          {showDimmedPrevious && (
+            <span className="kt-shortcut-cap-box__hint">
+              {i18n("shortcut_listening_hint")}
+            </span>
+          )}
+        </div>
+        {isEditing ? (
+          <IconButton
+            key="save"
+            size="small"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => commitChanges(editingKeys)}
+            color="primary"
+            aria-label={`${i18n("save")} ${label}`}
+            title={`${i18n("save")} ${label}`}
+          >
+            <CheckIcon fontSize="small" />
+          </IconButton>
+        ) : (
+          <IconButton
+            key="edit"
+            size="small"
+            onClick={handleEditClick}
+            aria-label={`${i18n("edit")} ${label}`}
+            title={`${i18n("edit")} ${label}`}
+          >
+            <EditIcon fontSize="small" />
+          </IconButton>
+        )}
+        {hasValue && (
+          <IconButton
+            key="clear"
+            size="small"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleClearClick}
+            aria-label={`${i18n("clear")} ${label}`}
+            title={`${i18n("clear")} ${label}`}
+          >
+            <ClearIcon fontSize="small" />
+          </IconButton>
+        )}
+      </Stack>
+      {conflictLabel ? (
+        <span className="kt-shortcut-conflict" role="alert">
+          {i18n("shortcut_conflict_warning").replace("{name}", conflictLabel)}
+        </span>
       ) : (
-        <IconButton
-          key="edit"
-          size="small"
-          onClick={handleEditClick}
-          aria-label={`${i18n("edit")} ${label}`}
-          title={`${i18n("edit")} ${label}`}
-        >
-          <EditIcon fontSize="small" />
-        </IconButton>
+        !compact &&
+        helperText && <span className="kt-shortcut-helper">{helperText}</span>
       )}
-      {hasValue && (
-        <IconButton
-          key="clear"
-          size="small"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={handleClearClick}
-          aria-label={`${i18n("clear")} ${label}`}
-          title={`${i18n("clear")} ${label}`}
-        >
-          <ClearIcon fontSize="small" />
-        </IconButton>
-      )}
-    </Stack>
+    </div>
   );
 }

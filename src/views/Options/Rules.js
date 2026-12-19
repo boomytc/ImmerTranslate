@@ -17,6 +17,7 @@ import {
   OPT_SPLIT_PARAGRAPH_ALL,
 } from "../../config";
 import { useState, useEffect, useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import { useI18n } from "../../hooks/I18n";
 import Typography from "@mui/material/Typography";
 import Accordion from "@mui/material/Accordion";
@@ -41,7 +42,6 @@ import SaveIcon from "@mui/icons-material/Save";
 import ValidationInput from "../../hooks/ValidationInput";
 import { kissLog } from "../../libs/log";
 import { useApiList, getApiDisplayName } from "../../hooks/Api";
-import ShowMoreButton from "./ShowMoreButton";
 import { useConfirm } from "../../hooks/Confirm";
 import { useAllTextStyles } from "../../hooks/CustomStyles";
 import { sameRulePattern } from "../../libs/siteMatch";
@@ -93,7 +93,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
     calculateInitialValues(rule)
   );
   const [formValues, setFormValues] = useState(initialFormValues);
-  const [showMore, setShowMore] = useState(false);
   const { enabledApis } = useApiList();
   const { allTextStyles } = useAllTextStyles();
 
@@ -280,7 +279,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
 
   const GlobalItem = !isGlobalRule && (
     <MenuItem key={GLOBAL_KEY} value={GLOBAL_KEY}>
-      {GLOBAL_KEY}
+      {i18n("inherit_global")}
     </MenuItem>
   );
 
@@ -331,21 +330,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
         )}
 
         <div className="kt-form-grid">
-          {!isGlobalRule && (
-            <TextField
-              select
-              size="small"
-              fullWidth
-              name="transOpen"
-              value={transOpen}
-              label={i18n("translate_alt")}
-              onChange={handleChange}
-            >
-              {GlobalItem}
-              <MenuItem value={"true"}>{i18n("default_enabled")}</MenuItem>
-              <MenuItem value={"false"}>{i18n("default_disabled")}</MenuItem>
-            </TextField>
-          )}
           <TextField
             select
             size="small"
@@ -411,24 +395,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               </MenuItem>
             ))}
           </TextField>
-
-          {!isGlobalRule &&
-            BOOLEAN_RULE_FIELDS.map(({ name, labelKey }) => (
-              <TextField
-                key={name}
-                select
-                size="small"
-                fullWidth
-                name={name}
-                value={formValues[name] ?? "false"}
-                label={i18n(labelKey)}
-                onChange={handleChange}
-              >
-                {GlobalItem}
-                <MenuItem value={"false"}>{i18n("disable")}</MenuItem>
-                <MenuItem value={"true"}>{i18n("enable")}</MenuItem>
-              </TextField>
-            ))}
 
           <TextField
             select
@@ -581,8 +547,53 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
           </SettingsCard>
         )}
 
+        {!isGlobalRule && (
+          <div className="kt-rule-tri-grid">
+            {[
+              { name: "transOpen", labelKey: "translate_alt" },
+              ...BOOLEAN_RULE_FIELDS,
+            ].map(({ name, labelKey }) => {
+              const current = formValues[name] ?? GLOBAL_KEY;
+              const isOverride = current !== GLOBAL_KEY;
+              return (
+                <div
+                  key={name}
+                  className={`kt-rule-tri-row ${
+                    isOverride ? "kt-rule-tri-row--override" : ""
+                  }`.trim()}
+                >
+                  <span className="kt-rule-tri-row__label">
+                    {i18n(labelKey)}
+                  </span>
+                  <div
+                    className="kt-rule-tri-state"
+                    role="radiogroup"
+                    aria-label={i18n(labelKey)}
+                  >
+                    {[
+                      [GLOBAL_KEY, "rule_tri_inherit"],
+                      ["false", "rule_tri_off"],
+                      ["true", "rule_tri_on"],
+                    ].map(([val, textKey]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        role="radio"
+                        aria-checked={current === val}
+                        onClick={() => updateFormValue(name, val)}
+                      >
+                        {i18n(textKey)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         <SettingsAdvanced
-          label={i18n("rules_selectors_section")}
+          label={i18n("rules_advanced_group")}
           open={autoExpandSelectors}
         >
           <Stack spacing={2} sx={{ pt: 1 }}>
@@ -630,11 +641,6 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               value={blockSelector}
               onChange={handleChange}
             />
-          </Stack>
-        </SettingsAdvanced>
-
-        {showMore && (
-          <>
             <TextField
               size="small"
               label={i18n("terms")}
@@ -657,6 +663,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             />
             <CodeField
               size="small"
+              validateMode="css"
               label={i18n("terms_style")}
               name="termsStyle"
               value={termsStyle}
@@ -665,6 +672,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             />
             <CodeField
               size="small"
+              validateMode="css"
               label={i18n("highlight_style")}
               name="highlightStyle"
               value={highlightStyle}
@@ -673,6 +681,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             />
             <CodeField
               size="small"
+              validateMode="css"
               label={i18n("text_ext_style")}
               name="textExtStyle"
               value={textExtStyle}
@@ -681,6 +690,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             />
             <CodeField
               size="small"
+              validateMode="css"
               label={i18n("selector_style")}
               name="selectStyle"
               value={selectStyle}
@@ -689,6 +699,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             />
             <CodeField
               size="small"
+              validateMode="css"
               label={i18n("selector_parent_style")}
               name="parentStyle"
               value={parentStyle}
@@ -697,6 +708,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             />
             <CodeField
               size="small"
+              validateMode="css"
               label={i18n("selector_grand_style")}
               name="grandStyle"
               value={grandStyle}
@@ -705,6 +717,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             />
             <CodeField
               size="small"
+              validateMode="css"
               label={i18n("inject_css")}
               helperText={i18n("inject_css_helper")}
               name="injectCss"
@@ -712,95 +725,75 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               onChange={handleChange}
               maxRows={10}
             />
-          </>
-        )}
+          </Stack>
+        </SettingsAdvanced>
 
         {editMode ? (
           <Stack
             direction="row"
             alignItems="center"
-            justifyContent="space-between"
-            spacing={1.5}
+            spacing={1}
             useFlexGap
             flexWrap="wrap"
           >
-            <Stack
-              direction="row"
-              alignItems="center"
-              spacing={1}
-              useFlexGap
-              flexWrap="wrap"
+            <Button
+              size="small"
+              variant="contained"
+              type="submit"
+              startIcon={<SaveIcon />}
+              disabled={!isModified}
             >
-              <Button
-                size="small"
-                variant="contained"
-                type="submit"
-                startIcon={<SaveIcon />}
-                disabled={!isModified}
-              >
-                {i18n("save")}
-              </Button>
-              {isModified && (
-                <Button
-                  size="small"
-                  variant="text"
-                  onClick={handleCancel}
-                  startIcon={<CancelIcon />}
-                >
-                  {i18n("discard_changes")}
-                </Button>
-              )}
-              <Button size="small" variant="text" onClick={handleRestore}>
-                {i18n("restore_default")}
-              </Button>
-              {!isGlobalRule && (
-                <Button
-                  size="small"
-                  variant="text"
-                  color="error"
-                  onClick={handleDelete}
-                  startIcon={<DeleteIcon />}
-                >
-                  {i18n("delete")}
-                </Button>
-              )}
-            </Stack>
-            <ShowMoreButton showMore={showMore} onChange={setShowMore} />
-          </Stack>
-        ) : (
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            spacing={1.5}
-            useFlexGap
-            flexWrap="wrap"
-          >
-            <Stack
-              direction="row"
-              alignItems="center"
-              spacing={1}
-              useFlexGap
-              flexWrap="wrap"
-            >
-              <Button
-                size="small"
-                variant="contained"
-                type="submit"
-                startIcon={<SaveIcon />}
-              >
-                {i18n("save")}
-              </Button>
+              {i18n("save")}
+            </Button>
+            {isModified && (
               <Button
                 size="small"
                 variant="text"
                 onClick={handleCancel}
                 startIcon={<CancelIcon />}
               >
-                {i18n("cancel")}
+                {i18n("discard_changes")}
               </Button>
-            </Stack>
-            <ShowMoreButton showMore={showMore} onChange={setShowMore} />
+            )}
+            <Button size="small" variant="text" onClick={handleRestore}>
+              {i18n("restore_default")}
+            </Button>
+            {!isGlobalRule && (
+              <Button
+                size="small"
+                variant="text"
+                color="error"
+                onClick={handleDelete}
+                startIcon={<DeleteIcon />}
+              >
+                {i18n("delete")}
+              </Button>
+            )}
+          </Stack>
+        ) : (
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            useFlexGap
+            flexWrap="wrap"
+          >
+            <Button
+              size="small"
+              variant="contained"
+              type="submit"
+              startIcon={<SaveIcon />}
+            >
+              {i18n("save")}
+            </Button>
+            <Button
+              size="small"
+              variant="text"
+              onClick={handleCancel}
+              startIcon={<CancelIcon />}
+            >
+              {i18n("cancel")}
+            </Button>
           </Stack>
         )}
       </Stack>
@@ -875,13 +868,17 @@ function RuleAccordion({ rule, rules, isExpanded = false }) {
 }
 
 // 个人自定义规则面板组件
-function UserRules({ rules }) {
+function UserRules({ rules, initialPattern = "" }) {
   const i18n = useI18n();
   const alert = useAlert();
   const [showAdd, setShowAdd] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialPattern);
   const [patternKeyword, setPatternKeyword] = useState("");
   const confirm = useConfirm();
+
+  useEffect(() => {
+    if (initialPattern) setSearchQuery(initialPattern);
+  }, [initialPattern]);
 
   const handleImport = async (data) => {
     try {
@@ -1030,7 +1027,14 @@ function UserRules({ rules }) {
       <Box>
         {visibleRules.length > 0 ? (
           visibleRules.map((rule) => (
-            <RuleAccordion key={rule.pattern} rule={rule} rules={rules} />
+            <RuleAccordion
+              key={rule.pattern}
+              rule={rule}
+              rules={rules}
+              isExpanded={Boolean(
+                initialPattern && rule.pattern === initialPattern
+              )}
+            />
           ))
         ) : personalRules.length === 0 ? (
           !showAdd && (
@@ -1097,15 +1101,23 @@ function GlobalRule({ rules }) {
 
 export default function Rules() {
   const i18n = useI18n();
-  const [activeTab, setActiveTab] = useState(0);
+  const location = useLocation();
+  const targetPattern = location.state?.selectRulePattern || "";
+  const [activeTab, setActiveTab] = useState(() => (targetPattern ? 1 : 0));
   const rules = useRules();
+
+  useEffect(() => {
+    if (targetPattern) {
+      setActiveTab(1);
+    }
+  }, [targetPattern]);
 
   const handleTabChange = (_e, newValue) => {
     setActiveTab(newValue);
   };
 
   return (
-    <Box>
+    <Box data-setting-id="rules">
       <SettingsDisclosure label={i18n("usage_guide")} defaultOpen={false}>
         <ul>
           <li>{i18n("rules_warn_1")}</li>
@@ -1145,7 +1157,9 @@ export default function Rules() {
           aria-labelledby="kt-rules-personal-tab"
           hidden={activeTab !== 1}
         >
-          {activeTab === 1 && <UserRules rules={rules} />}
+          {activeTab === 1 && (
+            <UserRules rules={rules} initialPattern={targetPattern} />
+          )}
         </div>
       </Stack>
     </Box>

@@ -1,13 +1,15 @@
 import Box from "@mui/material/Box";
+import { useCallback, useMemo } from "react";
 import { useI18n } from "../../hooks/I18n";
 import ShortcutInput from "./ShortcutInput";
 import CodeField from "./CodeField";
-import TextField from "@mui/material/TextField";
 import { useMouseHoverSetting } from "../../hooks/MouseHover";
+import { useInputRule } from "../../hooks/InputRule";
 import { useApiList, getApiDisplayName } from "../../hooks/Api";
-import { useCallback } from "react";
 import { useBlurDraft } from "./optionHelpers";
 import { limitNumber } from "../../libs/utils";
+import ExpandInFlow from "../../components/ExpandInFlow";
+import DomainChipInput from "./DomainChipInput";
 import {
   DEFAULT_MOUSEHOVER_KEY,
   DEFAULT_MOUSE_HOVER_BUBBLE_STYLE,
@@ -52,12 +54,148 @@ function normalizeHoldDelay(value) {
   return limitNumber(num, MIN_HOLD_DELAY, MAX_HOLD_DELAY);
 }
 
+function ScopeDiagram({ mode }) {
+  return (
+    <svg
+      className="kt-visual-radio-card__svg"
+      viewBox="0 0 120 44"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        x="4"
+        y="4"
+        width="112"
+        height="36"
+        rx="4"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        fill={mode === OPT_MOUSE_HOVER_TRANS_AREA ? "currentColor" : "none"}
+        fillOpacity={mode === OPT_MOUSE_HOVER_TRANS_AREA ? "0.1" : "0"}
+      />
+      <rect
+        x="10"
+        y="9"
+        width="100"
+        height="26"
+        rx="3"
+        fill={mode === OPT_MOUSE_HOVER_TRANS_REGION ? "currentColor" : "none"}
+        fillOpacity={mode === OPT_MOUSE_HOVER_TRANS_REGION ? "0.14" : "0"}
+        stroke={mode === OPT_MOUSE_HOVER_TRANS_REGION ? "currentColor" : "none"}
+        strokeOpacity="0.45"
+      />
+      <rect
+        x="16"
+        y="13"
+        width="88"
+        height="7"
+        rx="2"
+        fill="currentColor"
+        fillOpacity={mode === OPT_MOUSE_HOVER_TRANS_PARAGRAPH ? "0.75" : "0.28"}
+      />
+      <rect
+        x="16"
+        y="24"
+        width="64"
+        height="7"
+        rx="2"
+        fill="currentColor"
+        fillOpacity={mode === OPT_MOUSE_HOVER_TRANS_PARAGRAPH ? "0.18" : "0.35"}
+      />
+    </svg>
+  );
+}
+
+function DisplayDiagram({ mode }) {
+  const isInline = mode === OPT_MOUSE_HOVER_TRANS_DISPLAY_INLINE;
+  return (
+    <svg
+      className="kt-visual-radio-card__svg"
+      viewBox="0 0 120 44"
+      fill="none"
+      aria-hidden="true"
+    >
+      {isInline ? (
+        <>
+          <rect
+            x="10"
+            y="14"
+            width="46"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.28"
+          />
+          <rect
+            x="60"
+            y="14"
+            width="50"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.82"
+          />
+          <rect
+            x="10"
+            y="26"
+            width="38"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.28"
+          />
+          <rect
+            x="52"
+            y="26"
+            width="42"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.82"
+          />
+        </>
+      ) : (
+        <>
+          <rect
+            x="10"
+            y="10"
+            width="86"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.28"
+          />
+          <rect
+            x="10"
+            y="21"
+            width="96"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.82"
+          />
+          <rect
+            x="10"
+            y="32"
+            width="52"
+            height="5"
+            rx="2"
+            fill="currentColor"
+            fillOpacity="0.55"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+
 /**
- * Mouse hover translation settings panel.
+ * 段落悬停翻译设置面板。
  */
 export default function MouseHoverSetting() {
   const i18n = useI18n();
   const { mouseHoverSetting, updateMouseHoverSetting } = useMouseHoverSetting();
+  const { inputRule } = useInputRule();
   const { enabledApis } = useApiList();
 
   const handleShortcutInput = useCallback(
@@ -119,13 +257,7 @@ export default function MouseHoverSetting() {
     apiSlug = GLOBAL_KEY,
     bubbleStyle = DEFAULT_MOUSE_HOVER_BUBBLE_STYLE,
   } = mouseHoverSetting;
-  const {
-    value: blacklistValue,
-    setDraft: setBlacklistDraft,
-    commit: commitBlacklist,
-  } = useBlurDraft(blacklist, (value) =>
-    updateMouseHoverSetting({ blacklist: value })
-  );
+
   const {
     value: bubbleStyleValue,
     setDraft: setBubbleStyleDraft,
@@ -145,14 +277,65 @@ export default function MouseHoverSetting() {
     : OPT_MOUSE_HOVER_TRANS_DISPLAY_BLOCK;
   const normalizedHoldDelay = normalizeHoldDelay(mouseHoverHoldDelay);
 
+  const primaryConflicts = useMemo(
+    () => [
+      {
+        label: `${i18n("trigger_trans_shortcut")} 2`,
+        keys: mouseHoverKey2,
+      },
+      {
+        label: i18n("input_translate"),
+        keys: inputRule?.triggerShortcut || [],
+      },
+    ],
+    [i18n, inputRule?.triggerShortcut, mouseHoverKey2]
+  );
+
+  const secondaryConflicts = useMemo(
+    () => [
+      {
+        label: i18n("trigger_trans_shortcut"),
+        keys: mouseHoverKey,
+      },
+      {
+        label: i18n("input_translate"),
+        keys: inputRule?.triggerShortcut || [],
+      },
+    ],
+    [i18n, inputRule?.triggerShortcut, mouseHoverKey]
+  );
+
+  const scopeOptions = [
+    {
+      value: OPT_MOUSE_HOVER_TRANS_PARAGRAPH,
+      label: i18n("mousehover_hold_scope_paragraph"),
+    },
+    {
+      value: OPT_MOUSE_HOVER_TRANS_REGION,
+      label: i18n("mousehover_hold_scope_region"),
+    },
+    {
+      value: OPT_MOUSE_HOVER_TRANS_AREA,
+      label: i18n("mousehover_hold_scope_area"),
+    },
+  ];
+
+  const displayOptions = [
+    {
+      value: OPT_MOUSE_HOVER_TRANS_DISPLAY_BLOCK,
+      label: i18n("mousehover_hold_display_block"),
+    },
+    {
+      value: OPT_MOUSE_HOVER_TRANS_DISPLAY_INLINE,
+      label: i18n("mousehover_hold_display_inline"),
+    },
+  ];
+
   return (
-    <Box>
+    <Box data-setting-id="hover">
       <SettingsSection title={i18n("mouse_controls")}>
         <SettingsCard>
-          <SettingsRow
-            label={i18n("use_mousehover_translation")}
-            description={i18n("use_mousehover_translation_helper")}
-          >
+          <SettingsRow label={i18n("use_mousehover_translation")}>
             <SettingsSwitch
               checked={useMouseHover}
               label={i18n("use_mousehover_translation")}
@@ -161,214 +344,223 @@ export default function MouseHoverSetting() {
               }
             />
           </SettingsRow>
-          <SettingsRow
-            label={i18n("trigger_trans_shortcut")}
-            description={i18n("mousehover_key_help")}
-          >
-            <ShortcutInput
-              compact
-              value={mouseHoverKey}
-              onChange={handleShortcutInput}
-              label={i18n("trigger_trans_shortcut")}
-            />
-          </SettingsRow>
-          <SettingsRow
-            label={i18n("mousehover_hold_key")}
-            description={i18n("mousehover_hold_key_helper")}
-          >
-            <SettingsSwitch
-              checked={mouseHoverKeyHold}
-              label={i18n("mousehover_hold_key")}
-              onChange={handleHoldKeyChange}
-            />
-          </SettingsRow>
-          <SettingsRow label={i18n("mousehover_display_mode")}>
-            <SettingsSegmented
-              value={displayMode}
-              label={i18n("mousehover_display_mode")}
-              onChange={(value) =>
-                updateMouseHoverSetting({ displayMode: value })
-              }
-              items={[
-                {
-                  value: OPT_MOUSE_HOVER_DISPLAY_BILINGUAL,
-                  label: i18n("mousehover_display_bilingual"),
-                },
-                {
-                  value: OPT_MOUSE_HOVER_DISPLAY_BUBBLE,
-                  label: i18n("mousehover_display_bubble"),
-                },
-              ]}
-            />
-          </SettingsRow>
-          {displayMode === OPT_MOUSE_HOVER_DISPLAY_BUBBLE && (
-            <SettingsRow
-              label={i18n("translate_service")}
-              description={i18n("mousehover_bubble_api_helper")}
-            >
-              <SettingsSelect
-                value={selectedApiSlug}
-                label={i18n("translate_service")}
-                onChange={(value) =>
-                  updateMouseHoverSetting({ apiSlug: value })
-                }
-                options={[
-                  {
-                    value: GLOBAL_KEY,
-                    label: i18n("mousehover_follow_page_rule"),
-                  },
-                  ...enabledApis.map((api) => ({
-                    value: api.apiSlug,
-                    label: getApiDisplayName(api),
-                  })),
-                ]}
-              />
-            </SettingsRow>
-          )}
         </SettingsCard>
       </SettingsSection>
 
-      {(mouseHoverKeyHold || mouseHoverKey2Hold) && (
-        <SettingsSection title={i18n("mousehover_hold_key")}>
-          <SettingsCard>
+      <ExpandInFlow open={Boolean(useMouseHover)}>
+        <Box>
+          <SettingsSection>
+            <SettingsCard>
+              <SettingsRow
+                label={i18n("trigger_trans_shortcut")}
+                description={i18n("mousehover_key_help")}
+              >
+                <ShortcutInput
+                  compact
+                  value={mouseHoverKey}
+                  conflictKeys={primaryConflicts}
+                  onChange={handleShortcutInput}
+                  label={i18n("trigger_trans_shortcut")}
+                />
+              </SettingsRow>
+              <SettingsRow
+                label={i18n("mousehover_hold_key")}
+                description={i18n("mousehover_hold_key_helper")}
+              >
+                <SettingsSwitch
+                  checked={mouseHoverKeyHold}
+                  label={i18n("mousehover_hold_key")}
+                  onChange={handleHoldKeyChange}
+                />
+              </SettingsRow>
+              <SettingsRow label={i18n("mousehover_display_mode")}>
+                <SettingsSegmented
+                  value={displayMode}
+                  label={i18n("mousehover_display_mode")}
+                  onChange={(value) =>
+                    updateMouseHoverSetting({ displayMode: value })
+                  }
+                  items={[
+                    {
+                      value: OPT_MOUSE_HOVER_DISPLAY_BILINGUAL,
+                      label: i18n("mousehover_display_bilingual"),
+                    },
+                    {
+                      value: OPT_MOUSE_HOVER_DISPLAY_BUBBLE,
+                      label: i18n("mousehover_display_bubble"),
+                    },
+                  ]}
+                />
+              </SettingsRow>
+              {displayMode === OPT_MOUSE_HOVER_DISPLAY_BUBBLE && (
+                <SettingsRow
+                  label={i18n("translate_service")}
+                  description={i18n("mousehover_bubble_api_helper")}
+                >
+                  <SettingsSelect
+                    value={selectedApiSlug}
+                    label={i18n("translate_service")}
+                    onChange={(value) =>
+                      updateMouseHoverSetting({ apiSlug: value })
+                    }
+                    options={[
+                      {
+                        value: GLOBAL_KEY,
+                        label: i18n("mousehover_follow_page_rule"),
+                      },
+                      ...enabledApis.map((api) => ({
+                        value: api.apiSlug,
+                        label: getApiDisplayName(api),
+                      })),
+                    ]}
+                  />
+                </SettingsRow>
+              )}
+            </SettingsCard>
+          </SettingsSection>
+
+          <ExpandInFlow open={Boolean(mouseHoverKeyHold || mouseHoverKey2Hold)}>
+            <SettingsSection title={i18n("mousehover_hold_key")}>
+              <SettingsCard>
+                <SettingsRow
+                  label={i18n("mousehover_hold_delay")}
+                  description={i18n("mousehover_hold_delay_helper")}
+                >
+                  <SettingsRange
+                    value={normalizedHoldDelay}
+                    min={MIN_HOLD_DELAY}
+                    max={MAX_HOLD_DELAY}
+                    step={50}
+                    unit=" ms"
+                    label={i18n("mousehover_hold_delay")}
+                    onChange={handleHoldDelayChange}
+                  />
+                </SettingsRow>
+                <SettingsRow stacked label={i18n("mousehover_hold_scope")}>
+                  <div
+                    className="kt-visual-radio-grid"
+                    role="radiogroup"
+                    aria-label={i18n("mousehover_hold_scope")}
+                  >
+                    {scopeOptions.map((item) => (
+                      <button
+                        key={item.value}
+                        type="button"
+                        role="radio"
+                        className="kt-visual-radio-card"
+                        aria-checked={selectedTransMode === item.value}
+                        onClick={() =>
+                          updateMouseHoverSetting({
+                            mouseHoverTransMode: item.value,
+                          })
+                        }
+                      >
+                        <ScopeDiagram mode={item.value} />
+                        <span className="kt-visual-radio-card__label">
+                          {item.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </SettingsRow>
+                <SettingsRow stacked label={i18n("mousehover_hold_display")}>
+                  <div
+                    className="kt-visual-radio-grid kt-visual-radio-grid--2"
+                    role="radiogroup"
+                    aria-label={i18n("mousehover_hold_display")}
+                  >
+                    {displayOptions.map((item) => (
+                      <button
+                        key={item.value}
+                        type="button"
+                        role="radio"
+                        className="kt-visual-radio-card"
+                        aria-checked={selectedTransDisplay === item.value}
+                        onClick={() =>
+                          updateMouseHoverSetting({
+                            mouseHoverTransDisplay: item.value,
+                          })
+                        }
+                      >
+                        <DisplayDiagram mode={item.value} />
+                        <span className="kt-visual-radio-card__label">
+                          {item.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </SettingsRow>
+                <SettingsRow
+                  label={i18n("mousehover_hold_prevent_click")}
+                  description={i18n("mousehover_hold_prevent_click_helper")}
+                >
+                  <SettingsSwitch
+                    checked={mouseHoverPreventClick}
+                    label={i18n("mousehover_hold_prevent_click")}
+                    onChange={handlePreventClickChange}
+                  />
+                </SettingsRow>
+              </SettingsCard>
+            </SettingsSection>
+          </ExpandInFlow>
+
+          <SettingsAdvanced rows label={i18n("settings_detailed_controls")}>
             <SettingsRow
-              label={i18n("mousehover_hold_delay")}
-              description={i18n("mousehover_hold_delay_helper")}
+              label={`${i18n("trigger_trans_shortcut")} 2`}
+              description={i18n("mousehover_key_help")}
             >
-              <SettingsRange
-                value={normalizedHoldDelay}
-                min={MIN_HOLD_DELAY}
-                max={MAX_HOLD_DELAY}
-                step={50}
-                unit=" ms"
-                label={i18n("mousehover_hold_delay")}
-                onChange={handleHoldDelayChange}
+              <ShortcutInput
+                compact
+                value={mouseHoverKey2}
+                conflictKeys={secondaryConflicts}
+                onChange={handleAltShortcutInput}
+                label={`${i18n("trigger_trans_shortcut")} 2`}
               />
             </SettingsRow>
             <SettingsRow
-              label={i18n("mousehover_hold_scope")}
-              description={i18n("mousehover_hold_scope_helper")}
-            >
-              <SettingsSelect
-                value={selectedTransMode}
-                label={i18n("mousehover_hold_scope")}
-                onChange={(value) =>
-                  updateMouseHoverSetting({ mouseHoverTransMode: value })
-                }
-                options={[
-                  {
-                    value: OPT_MOUSE_HOVER_TRANS_PARAGRAPH,
-                    label: i18n("mousehover_hold_scope_paragraph"),
-                  },
-                  {
-                    value: OPT_MOUSE_HOVER_TRANS_REGION,
-                    label: i18n("mousehover_hold_scope_region"),
-                  },
-                  {
-                    value: OPT_MOUSE_HOVER_TRANS_AREA,
-                    label: i18n("mousehover_hold_scope_area"),
-                  },
-                ]}
-              />
-            </SettingsRow>
-            <SettingsRow
-              label={i18n("mousehover_hold_display")}
-              description={i18n("mousehover_hold_display_helper")}
-            >
-              <SettingsSelect
-                value={selectedTransDisplay}
-                label={i18n("mousehover_hold_display")}
-                onChange={(value) =>
-                  updateMouseHoverSetting({ mouseHoverTransDisplay: value })
-                }
-                options={[
-                  {
-                    value: OPT_MOUSE_HOVER_TRANS_DISPLAY_BLOCK,
-                    label: i18n("mousehover_hold_display_block"),
-                  },
-                  {
-                    value: OPT_MOUSE_HOVER_TRANS_DISPLAY_INLINE,
-                    label: i18n("mousehover_hold_display_inline"),
-                  },
-                ]}
-              />
-            </SettingsRow>
-            <SettingsRow
-              label={i18n("mousehover_hold_prevent_click")}
-              description={
-                mouseHoverPreventClick
-                  ? i18n("mousehover_hold_prevent_click_helper")
-                  : undefined
-              }
+              label={`${i18n("mousehover_hold_key")} 2`}
+              description={i18n("mousehover_hold_key_helper")}
             >
               <SettingsSwitch
-                checked={mouseHoverPreventClick}
-                label={i18n("mousehover_hold_prevent_click")}
-                onChange={handlePreventClickChange}
+                checked={mouseHoverKey2Hold}
+                label={`${i18n("mousehover_hold_key")} 2`}
+                onChange={handleAltHoldKeyChange}
               />
             </SettingsRow>
-          </SettingsCard>
-        </SettingsSection>
-      )}
+            {displayMode === OPT_MOUSE_HOVER_DISPLAY_BUBBLE && (
+              <SettingsRow
+                stacked
+                label={i18n("mousehover_bubble_style")}
+                description={i18n("mousehover_bubble_style_helper")}
+              >
+                <CodeField
+                  fullWidth
+                  hiddenLabel
+                  size="small"
+                  name="bubbleStyle"
+                  validateMode="css"
+                  value={bubbleStyleValue}
+                  inputProps={{ "aria-label": i18n("mousehover_bubble_style") }}
+                  onChange={(e) => setBubbleStyleDraft(e.target.value)}
+                  onBlur={(e) => commitBubbleStyle(e.target.value)}
+                  maxRows={12}
+                />
+              </SettingsRow>
+            )}
+          </SettingsAdvanced>
 
-      <SettingsAdvanced rows label={i18n("settings_detailed_controls")}>
-        <SettingsRow
-          label={`${i18n("trigger_trans_shortcut")} 2`}
-          description={i18n("mousehover_key_help")}
-        >
-          <ShortcutInput
-            compact
-            value={mouseHoverKey2}
-            onChange={handleAltShortcutInput}
-            label={`${i18n("trigger_trans_shortcut")} 2`}
-          />
-        </SettingsRow>
-        <SettingsRow
-          label={`${i18n("mousehover_hold_key")} 2`}
-          description={i18n("mousehover_hold_key_helper")}
-        >
-          <SettingsSwitch
-            checked={mouseHoverKey2Hold}
-            label={`${i18n("mousehover_hold_key")} 2`}
-            onChange={handleAltHoldKeyChange}
-          />
-        </SettingsRow>
-        {displayMode === OPT_MOUSE_HOVER_DISPLAY_BUBBLE && (
-          <SettingsRow
-            stacked
-            label={i18n("mousehover_bubble_style")}
-            description={i18n("mousehover_bubble_style_helper")}
-          >
-            <CodeField
-              fullWidth
-              hiddenLabel
-              size="small"
-              name="bubbleStyle"
-              value={bubbleStyleValue}
-              inputProps={{ "aria-label": i18n("mousehover_bubble_style") }}
-              onChange={(e) => setBubbleStyleDraft(e.target.value)}
-              onBlur={(e) => commitBubbleStyle(e.target.value)}
-              maxRows={12}
+          <SettingsSection title={i18n("blacklist")}>
+            <DomainChipInput
+              ariaLabel={i18n("blacklist")}
+              helperText={i18n("pattern_helper")}
+              value={blacklist}
+              onChange={(nextValue) =>
+                updateMouseHoverSetting({ blacklist: nextValue })
+              }
             />
-          </SettingsRow>
-        )}
-      </SettingsAdvanced>
-
-      <SettingsSection title={i18n("blacklist")}>
-        <TextField
-          fullWidth
-          hiddenLabel
-          size="small"
-          helperText={i18n("pattern_helper")}
-          name="blacklist"
-          value={blacklistValue}
-          inputProps={{ "aria-label": i18n("blacklist") }}
-          onChange={(e) => setBlacklistDraft(e.target.value)}
-          onBlur={(e) => commitBlacklist(e.target.value)}
-          maxRows={10}
-          multiline
-        />
-      </SettingsSection>
+          </SettingsSection>
+        </Box>
+      </ExpandInFlow>
     </Box>
   );
 }

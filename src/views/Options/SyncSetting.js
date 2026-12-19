@@ -35,7 +35,12 @@ import FolderSharedRoundedIcon from "@mui/icons-material/FolderSharedRounded";
 import CodeRoundedIcon from "@mui/icons-material/CodeRounded";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import { SettingsDisclosure, SettingsSection } from "./SettingsCard";
+import {
+  SettingsCard,
+  SettingsDisclosure,
+  SettingsRow,
+  SettingsSection,
+} from "./SettingsCard";
 
 const SYNC_METHOD_METADATA = {
   [OPT_SYNCTYPE_WEBDAV]: {
@@ -356,6 +361,14 @@ export default function SyncSetting() {
         updatedConfig.syncUrl ||
         updatedConfig.syncType === OPT_SYNCTYPE_GIST
       ) {
+        const confirmed = await confirm({
+          title: i18n("import_share_code"),
+          message: i18n("import_share_code_confirm"),
+          confirmText: i18n("import"),
+          cancelText: i18n("cancel"),
+          tone: "danger",
+        });
+        if (!confirmed) return;
         await updateSync({
           syncType: updatedConfig.syncType,
           syncUrl: updatedConfig.syncUrl || "",
@@ -494,18 +507,54 @@ export default function SyncSetting() {
     syncUser = "",
     syncKey = "",
     syncEncryptKey = "",
+    syncMeta = {},
   } = sync;
   const syncUrlValue = fieldDrafts.syncUrl ?? syncUrl;
   const syncUserValue = fieldDrafts.syncUser ?? syncUser;
   const syncKeyValue = fieldDrafts.syncKey ?? syncKey;
   const isGistSync = syncType === OPT_SYNCTYPE_GIST;
+  const isSyncConfigured = Boolean(
+    syncKey && syncEncryptKey && (isGistSync || syncUrl)
+  );
+  const lastSyncTs = Object.values(syncMeta || {}).reduce((latest, entry) => {
+    const ts = Number(entry?.updateAt || 0);
+    return ts > latest ? ts : latest;
+  }, 0);
+  const lastSyncLabel = lastSyncTs
+    ? i18n("sync_last_synced").replace(
+        "{time}",
+        new Date(lastSyncTs).toLocaleString()
+      )
+    : i18n("sync_never_synced");
+  const hasSavedMissingEncryptKey = Boolean(
+    !syncEncryptKey && (isGistSync ? syncKey : syncUrl && syncKey)
+  );
   const selectedSyncMethodIndex = OPT_SYNCTYPE_ALL.indexOf(syncType);
   const tabbableSyncMethodIndex =
     selectedSyncMethodIndex === -1 ? 0 : selectedSyncMethodIndex;
   const editEncryptKeyLabel = `${i18n("edit")} ${i18n("data_sync_encrypt_key")}`;
 
   return (
-    <Box>
+    <Box data-setting-id="sync">
+      <section
+        className={`kt-overview-strip ${
+          isSyncConfigured ? "" : "kt-overview-strip--warn"
+        }`.trim()}
+        aria-live="polite"
+      >
+        <div className="kt-overview-strip__status">
+          <span className="kt-overview-strip__dot" aria-hidden="true" />
+          <span className="kt-overview-strip__title">
+            {i18n(
+              isSyncConfigured
+                ? "sync_status_configured"
+                : "sync_status_unconfigured"
+            )}
+          </span>
+          <span className="kt-overview-strip__meta">{lastSyncLabel}</span>
+        </div>
+      </section>
+
       <SettingsDisclosure label={i18n("usage_guide")} defaultOpen={false}>
         <ul>
           <li>{i18n("sync_warn_encryption")}</li>
@@ -612,73 +661,68 @@ export default function SyncSetting() {
               }}
             />
 
-            <Box>
-              <TextField
-                fullWidth
-                size="small"
-                type={showSyncEncryptKey ? "text" : "password"}
+            <SettingsCard>
+              <SettingsRow
                 label={i18n("data_sync_encrypt_key")}
-                name="syncEncryptKey"
-                value={syncEncryptKey}
-                InputProps={{
-                  readOnly: true,
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      {syncEncryptKey && (
-                        <IconButton
-                          size="small"
-                          aria-label={`${i18n(
-                            showSyncEncryptKey ? "hide" : "show"
-                          )} ${i18n("data_sync_encrypt_key")}`}
-                          onClick={() =>
-                            setShowSyncEncryptKey((value) => !value)
-                          }
-                          onMouseDown={(e) => e.preventDefault()}
-                        >
-                          {showSyncEncryptKey ? (
-                            <VisibilityOffIcon fontSize="small" />
-                          ) : (
-                            <VisibilityIcon fontSize="small" />
-                          )}
-                        </IconButton>
-                      )}
-                      <Button
-                        size="small"
-                        variant="text"
-                        aria-label={editEncryptKeyLabel}
-                        startIcon={<EditIcon fontSize="small" />}
-                        sx={{ minHeight: 28, px: 1, ml: 0.5 }}
-                        onClick={() =>
-                          openEncryptKeyDialog(
-                            syncEncryptKey ? "change" : "set"
-                          )
-                        }
+                description={
+                  syncEncryptKey ? (
+                    showSyncEncryptKey ? (
+                      <Box
+                        component="code"
+                        sx={{ fontFamily: "var(--kt-font-mono)" }}
                       >
-                        {i18n("edit")}
-                      </Button>
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              {!syncEncryptKey && (
-                <FormHelperText error={Boolean(syncUrlValue || syncKeyValue)}>
-                  {syncUrlValue || syncKeyValue
-                    ? i18n("sync_encrypt_key_not_set")
-                    : i18n("sync_encrypt_key_hint")}
-                </FormHelperText>
-              )}
-              {syncEncryptKey && (
-                <Button
-                  size="small"
-                  variant="text"
-                  color="error"
-                  onClick={handleClearLocalEncryptKey}
-                  sx={{ mt: 0.75 }}
-                >
-                  {i18n("clear_sync_encrypt_key")}
-                </Button>
-              )}
-            </Box>
+                        {syncEncryptKey}
+                      </Box>
+                    ) : (
+                      i18n("sync_encrypt_key_set")
+                    )
+                  ) : hasSavedMissingEncryptKey ? (
+                    i18n("sync_encrypt_key_not_set")
+                  ) : (
+                    i18n("sync_encrypt_key_hint")
+                  )
+                }
+              >
+                <Stack direction="row" alignItems="center" spacing={0.5}>
+                  {syncEncryptKey && (
+                    <IconButton
+                      size="small"
+                      aria-label={`${i18n(
+                        showSyncEncryptKey ? "hide" : "show"
+                      )} ${i18n("data_sync_encrypt_key")}`}
+                      onClick={() => setShowSyncEncryptKey((value) => !value)}
+                    >
+                      {showSyncEncryptKey ? (
+                        <VisibilityOffIcon fontSize="small" />
+                      ) : (
+                        <VisibilityIcon fontSize="small" />
+                      )}
+                    </IconButton>
+                  )}
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    aria-label={editEncryptKeyLabel}
+                    startIcon={<EditIcon fontSize="small" />}
+                    onClick={() =>
+                      openEncryptKeyDialog(syncEncryptKey ? "change" : "set")
+                    }
+                  >
+                    {i18n(syncEncryptKey ? "edit" : "add")}
+                  </Button>
+                  {syncEncryptKey && (
+                    <Button
+                      size="small"
+                      variant="text"
+                      color="error"
+                      onClick={handleClearLocalEncryptKey}
+                    >
+                      {i18n("clear_sync_encrypt_key")}
+                    </Button>
+                  )}
+                </Stack>
+              </SettingsRow>
+            </SettingsCard>
           </Stack>
 
           <Stack
@@ -706,21 +750,24 @@ export default function SyncSetting() {
             </LoadingButton>
             <Button
               size="small"
-              variant="text"
+              variant="outlined"
               onClick={handleGenerateShareString}
               startIcon={<ContentCopyIcon />}
             >
-              {i18n("copy")}
+              {i18n("export_share_code")}
             </Button>
             <Button
               onClick={handleImportFromClipboard}
               size="small"
-              variant="text"
+              variant="outlined"
               startIcon={<ContentPasteIcon />}
             >
-              {i18n("import")}
+              {i18n("import_share_code")}
             </Button>
           </Stack>
+          <FormHelperText sx={{ mt: 1 }}>
+            {i18n("sync_share_code_warning")}
+          </FormHelperText>
         </SettingsSection>
       </Box>
       <Dialog

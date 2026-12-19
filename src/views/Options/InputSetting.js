@@ -1,5 +1,4 @@
 import Box from "@mui/material/Box";
-import TextField from "@mui/material/TextField";
 import { useI18n } from "../../hooks/I18n";
 import {
   OPT_LANGS_FROM_REVERSED as OPT_LANGS_FROM,
@@ -12,10 +11,13 @@ import {
 } from "../../config";
 import ShortcutInput from "./ShortcutInput";
 import { useInputRule } from "../../hooks/InputRule";
-import { useCallback } from "react";
+import { useMouseHoverSetting } from "../../hooks/MouseHover";
+import { useCallback, useMemo } from "react";
 import { useApiList } from "../../hooks/Api";
 import { limitNumber } from "../../libs/utils";
-import { buildSafeApiOptions, useBlurDraft } from "./optionHelpers";
+import { buildSafeApiOptions } from "./optionHelpers";
+import ExpandInFlow from "../../components/ExpandInFlow";
+import DomainChipInput from "./DomainChipInput";
 import {
   SettingsAdvanced,
   SettingsCard,
@@ -49,6 +51,7 @@ function normalizeTriggerTime(value) {
 export default function InputSetting() {
   const i18n = useI18n();
   const { inputRule, updateInputRule } = useInputRule();
+  const { mouseHoverSetting } = useMouseHoverSetting();
   const { enabledApis } = useApiList();
 
   const handleShortcutInput = useCallback(
@@ -56,6 +59,20 @@ export default function InputSetting() {
       updateInputRule({ triggerShortcut: val });
     },
     [updateInputRule]
+  );
+
+  const conflictKeys = useMemo(
+    () => [
+      {
+        label: i18n("paragraph_translate"),
+        keys: mouseHoverSetting?.mouseHoverKey || [],
+      },
+      {
+        label: `${i18n("paragraph_translate")} 2`,
+        keys: mouseHoverSetting?.mouseHoverKey2 || [],
+      },
+    ],
+    [i18n, mouseHoverSetting?.mouseHoverKey, mouseHoverSetting?.mouseHoverKey2]
   );
 
   const {
@@ -70,11 +87,6 @@ export default function InputSetting() {
     showDot,
     blacklist = "",
   } = inputRule;
-  const {
-    value: blacklistValue,
-    setDraft: setBlacklistDraft,
-    commit: commitBlacklist,
-  } = useBlurDraft(blacklist, (value) => updateInputRule({ blacklist: value }));
   const normalizedTriggerTime = normalizeTriggerTime(triggerTime);
 
   const { options: safeApiOptions, safeValue: safeApiSlug } =
@@ -91,7 +103,7 @@ export default function InputSetting() {
     : OPT_LANGS_TO[0]?.[0] || "en";
 
   return (
-    <Box>
+    <Box data-setting-id="input">
       <SettingsSection>
         <SettingsCard>
           <SettingsRow label={i18n("use_input_box_translation")}>
@@ -101,115 +113,120 @@ export default function InputSetting() {
               onChange={(checked) => updateInputRule({ transOpen: checked })}
             />
           </SettingsRow>
-          <SettingsRow
-            label={i18n("trigger_trans_shortcut")}
-            description={i18n("trigger_trans_shortcut_help")}
-          >
-            <ShortcutInput
-              compact
-              value={triggerShortcut}
-              onChange={handleShortcutInput}
-              label={i18n("trigger_trans_shortcut")}
-            />
-          </SettingsRow>
-          <SettingsRow label={i18n("shortcut_press_count")}>
-            <SettingsSegmented
-              className="kt-settings-segmented--numeric"
-              value={Number(triggerCount)}
-              label={i18n("shortcut_press_count")}
-              onChange={(value) => updateInputRule({ triggerCount: value })}
-              items={[1, 2, 3, 4, 5].map((value) => ({
-                value,
-                label: `${value}×`,
-              }))}
-            />
-          </SettingsRow>
-          <SettingsRow
-            label={i18n("input_trans_start_sign")}
-            description={i18n("input_trans_start_sign_help")}
-          >
-            <SettingsSelect
-              value={safeTransSign}
-              label={i18n("input_trans_start_sign")}
-              onChange={(value) => updateInputRule({ transSign: value })}
-              options={[
-                { value: "", label: i18n("style_none") },
-                ...OPT_INPUT_TRANS_SIGNS.map((value) => ({
-                  value,
-                  label: value,
-                })),
-              ]}
-            />
-          </SettingsRow>
-          <SettingsRow label={i18n("to_lang")}>
-            <SettingsSelect
-              value={safeToLang}
-              label={i18n("to_lang")}
-              onChange={(value) => updateInputRule({ toLang: value })}
-              options={OPT_LANGS_TO}
-            />
-          </SettingsRow>
-          <SettingsRow label={i18n("show_translation_dot")}>
-            <SettingsSwitch
-              checked={isInputDotShown(showDot)}
-              label={i18n("show_translation_dot")}
-              onChange={(checked) =>
-                updateInputRule({
-                  showDot: checked
-                    ? OPT_INPUT_DOT_ALWAYS
-                    : OPT_INPUT_DOT_DISABLE,
-                })
-              }
-            />
-          </SettingsRow>
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsAdvanced rows label={i18n("settings_detailed_controls")}>
-        <SettingsRow label={i18n("translate_service")}>
-          <SettingsSelect
-            value={safeApiSlug}
-            label={i18n("translate_service")}
-            onChange={(value) => updateInputRule({ apiSlug: value })}
-            options={safeApiOptions}
-          />
-        </SettingsRow>
-        <SettingsRow label={i18n("from_lang")}>
-          <SettingsSelect
-            value={safeFromLang}
-            label={i18n("from_lang")}
-            onChange={(value) => updateInputRule({ fromLang: value })}
-            options={OPT_LANGS_FROM}
-          />
-        </SettingsRow>
-        <SettingsRow label={i18n("combo_timeout")}>
-          <SettingsRange
-            value={normalizedTriggerTime}
-            min={MIN_TRIGGER_TIME}
-            max={MAX_TRIGGER_TIME}
-            step={1}
-            unit=" ms"
-            label={i18n("combo_timeout")}
-            onChange={(value) => updateInputRule({ triggerTime: value })}
-          />
-        </SettingsRow>
-      </SettingsAdvanced>
+      <ExpandInFlow open={Boolean(transOpen)}>
+        <Box>
+          <SettingsSection>
+            <SettingsCard>
+              <SettingsRow
+                label={i18n("trigger_trans_shortcut")}
+                description={i18n("trigger_trans_shortcut_help")}
+              >
+                <ShortcutInput
+                  compact
+                  value={triggerShortcut}
+                  conflictKeys={conflictKeys}
+                  onChange={handleShortcutInput}
+                  label={i18n("trigger_trans_shortcut")}
+                />
+              </SettingsRow>
+              <SettingsRow label={i18n("shortcut_press_count")}>
+                <SettingsSegmented
+                  className="kt-settings-segmented--numeric"
+                  value={Number(triggerCount)}
+                  label={i18n("shortcut_press_count")}
+                  onChange={(value) => updateInputRule({ triggerCount: value })}
+                  items={[1, 2, 3, 4, 5].map((value) => ({
+                    value,
+                    label: `${value}×`,
+                  }))}
+                />
+              </SettingsRow>
+              <SettingsRow
+                label={i18n("input_trans_start_sign")}
+                description={i18n("input_trans_start_sign_help")}
+              >
+                <SettingsSelect
+                  value={safeTransSign}
+                  label={i18n("input_trans_start_sign")}
+                  onChange={(value) => updateInputRule({ transSign: value })}
+                  options={[
+                    { value: "", label: i18n("style_none") },
+                    ...OPT_INPUT_TRANS_SIGNS.map((value) => ({
+                      value,
+                      label: value,
+                    })),
+                  ]}
+                />
+              </SettingsRow>
+              <SettingsRow label={i18n("to_lang")}>
+                <SettingsSelect
+                  value={safeToLang}
+                  label={i18n("to_lang")}
+                  onChange={(value) => updateInputRule({ toLang: value })}
+                  options={OPT_LANGS_TO}
+                />
+              </SettingsRow>
+              <SettingsRow label={i18n("translate_service")}>
+                <SettingsSelect
+                  value={safeApiSlug}
+                  label={i18n("translate_service")}
+                  onChange={(value) => updateInputRule({ apiSlug: value })}
+                  options={safeApiOptions}
+                />
+              </SettingsRow>
+              <SettingsRow label={i18n("show_translation_dot")}>
+                <SettingsSwitch
+                  checked={isInputDotShown(showDot)}
+                  label={i18n("show_translation_dot")}
+                  onChange={(checked) =>
+                    updateInputRule({
+                      showDot: checked
+                        ? OPT_INPUT_DOT_ALWAYS
+                        : OPT_INPUT_DOT_DISABLE,
+                    })
+                  }
+                />
+              </SettingsRow>
+            </SettingsCard>
+          </SettingsSection>
 
-      <SettingsSection title={i18n("blacklist")}>
-        <TextField
-          fullWidth
-          hiddenLabel
-          size="small"
-          helperText={i18n("pattern_helper")}
-          name="blacklist"
-          value={blacklistValue}
-          inputProps={{ "aria-label": i18n("blacklist") }}
-          onChange={(e) => setBlacklistDraft(e.target.value)}
-          onBlur={(e) => commitBlacklist(e.target.value)}
-          maxRows={10}
-          multiline
-        />
-      </SettingsSection>
+          <SettingsAdvanced rows label={i18n("settings_detailed_controls")}>
+            <SettingsRow label={i18n("from_lang")}>
+              <SettingsSelect
+                value={safeFromLang}
+                label={i18n("from_lang")}
+                onChange={(value) => updateInputRule({ fromLang: value })}
+                options={OPT_LANGS_FROM}
+              />
+            </SettingsRow>
+            <SettingsRow label={i18n("combo_timeout")}>
+              <SettingsRange
+                value={normalizedTriggerTime}
+                min={MIN_TRIGGER_TIME}
+                max={MAX_TRIGGER_TIME}
+                step={1}
+                unit=" ms"
+                label={i18n("combo_timeout")}
+                onChange={(value) => updateInputRule({ triggerTime: value })}
+              />
+            </SettingsRow>
+          </SettingsAdvanced>
+
+          <SettingsSection title={i18n("blacklist")}>
+            <DomainChipInput
+              ariaLabel={i18n("blacklist")}
+              helperText={i18n("pattern_helper")}
+              value={blacklist}
+              onChange={(nextValue) =>
+                updateInputRule({ blacklist: nextValue })
+              }
+            />
+          </SettingsSection>
+        </Box>
+      </ExpandInFlow>
     </Box>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Slider from "@mui/material/Slider";
 import CodeField from "./CodeField";
 import Button from "@mui/material/Button";
 import List from "@mui/material/List";
@@ -21,6 +23,7 @@ import {
   useStyleList,
 } from "../../hooks/CustomStyles";
 import { normalizeUiLang } from "../../config/i18n";
+import { OPT_STYLE_FUN } from "../../config/styles";
 import { useSetting } from "../../hooks/Setting";
 import { useSystemDarkPreference } from "../../hooks/SystemColorScheme";
 import { kissLog } from "../../libs/log";
@@ -30,11 +33,225 @@ import {
   resolveM3ThemeMode,
 } from "../../styles/m3";
 import {
+  colorToHex,
+  hexToRgb,
+  objectToCss,
+  parseCssToObject,
+  parseRgba,
+} from "./subtitleStyleUtils";
+import {
+  SettingsAdvanced,
   SettingsCard,
   SettingsRow,
   SettingsSection,
   SettingsSegmented,
 } from "./SettingsCard";
+
+const FUN_STYLE_SET = new Set(OPT_STYLE_FUN);
+
+const UNDERLINE_OPTIONS = ["none", "solid", "dashed", "dotted", "wavy"];
+
+function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
+  const i18n = useI18n();
+  const cssObj = useMemo(() => parseCssToObject(styleCode), [styleCode]);
+
+  const updateProps = (patch) => {
+    const next = { ...cssObj };
+    Object.entries(patch).forEach(([key, val]) => {
+      if (val === "" || val === null || val === undefined) {
+        delete next[key];
+      } else {
+        next[key] = val;
+      }
+    });
+    onChangeCode(objectToCss(next));
+  };
+
+  const textColor = cssObj["color"] || "";
+  const bgRgba = parseRgba(cssObj["background-color"] || "") || {
+    r: 15,
+    g: 92,
+    b: 158,
+    a: 0,
+  };
+  const borderLeftRaw = cssObj["border-left"] || "";
+  const hasLeftBorder = Boolean(borderLeftRaw && borderLeftRaw !== "none");
+  const borderColorMatch = borderLeftRaw.match(
+    /#[0-9a-f]{3,6}|rgba?\([^)]+\)/i
+  );
+  const borderColor = borderColorMatch
+    ? colorToHex(borderColorMatch[0])
+    : "#0f5c9e";
+  const decoLine = cssObj["text-decoration-line"] || "";
+  const decoStyle = decoLine.includes("underline")
+    ? cssObj["text-decoration-style"] || "solid"
+    : "none";
+  const opacityVal = Number.isFinite(parseFloat(cssObj["opacity"]))
+    ? Math.min(1, Math.max(0.4, parseFloat(cssObj["opacity"])))
+    : 1;
+
+  return (
+    <div className="kt-style-builder">
+      <div className="kt-style-builder__row">
+        <span className="kt-style-builder__label">
+          {i18n("style_builder_text_color")}
+        </span>
+        <div className="kt-style-builder__controls">
+          <input
+            type="color"
+            className="kt-color-swatch"
+            aria-label={i18n("style_builder_text_color")}
+            value={textColor ? colorToHex(textColor) : "#0f5c9e"}
+            onChange={(event) => updateProps({ color: event.target.value })}
+          />
+          <Button
+            size="small"
+            variant={textColor ? "text" : "outlined"}
+            onClick={() => updateProps({ color: "" })}
+          >
+            {i18n("style_builder_inherit")}
+          </Button>
+        </div>
+      </div>
+
+      <div className="kt-style-builder__row">
+        <span className="kt-style-builder__label">
+          {i18n("style_builder_bg_tint")}
+        </span>
+        <div className="kt-style-builder__controls">
+          <input
+            type="color"
+            className="kt-color-swatch"
+            aria-label={i18n("style_builder_bg_tint")}
+            value={colorToHex(`rgb(${bgRgba.r}, ${bgRgba.g}, ${bgRgba.b})`)}
+            onChange={(event) => {
+              const rgb = hexToRgb(event.target.value);
+              const nextAlpha = bgRgba.a > 0 ? bgRgba.a : 0.12;
+              updateProps({
+                "background-color": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${nextAlpha})`,
+                "border-radius": cssObj["border-radius"] || "4px",
+              });
+            }}
+          />
+          <Slider
+            size="small"
+            aria-label={i18n("opacity")}
+            value={Math.round(bgRgba.a * 100)}
+            min={0}
+            max={40}
+            step={2}
+            onChange={(_e, val) => {
+              const pct = Number(val);
+              if (pct <= 0) {
+                updateProps({ "background-color": "" });
+              } else {
+                updateProps({
+                  "background-color": `rgba(${bgRgba.r}, ${bgRgba.g}, ${bgRgba.b}, ${(pct / 100).toFixed(2)})`,
+                  "border-radius": cssObj["border-radius"] || "4px",
+                });
+              }
+            }}
+            sx={{ flex: 1, minWidth: 110, maxWidth: 180 }}
+          />
+          <output className="kt-subtitle-slider-row__value">
+            {Math.round(bgRgba.a * 100)}%
+          </output>
+        </div>
+      </div>
+
+      <div className="kt-style-builder__row">
+        <span className="kt-style-builder__label">
+          {i18n("style_builder_left_border")}
+        </span>
+        <div className="kt-style-builder__controls">
+          <Button
+            size="small"
+            variant={hasLeftBorder ? "contained" : "outlined"}
+            onClick={() => {
+              if (hasLeftBorder) {
+                updateProps({ "border-left": "", "padding-left": "" });
+              } else {
+                updateProps({
+                  "border-left": `2px solid ${borderColor}`,
+                  "padding-left": "8px",
+                });
+              }
+            }}
+          >
+            {hasLeftBorder ? i18n("rule_tri_on") : i18n("rule_tri_off")}
+          </Button>
+          {hasLeftBorder && (
+            <input
+              type="color"
+              className="kt-color-swatch"
+              aria-label={i18n("style_builder_left_border")}
+              value={borderColor}
+              onChange={(event) =>
+                updateProps({
+                  "border-left": `2px solid ${event.target.value}`,
+                  "padding-left": cssObj["padding-left"] || "8px",
+                })
+              }
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="kt-style-builder__row">
+        <span className="kt-style-builder__label">
+          {i18n("style_builder_underline")}
+        </span>
+        <div className="kt-style-builder__controls">
+          <SettingsSegmented
+            value={decoStyle}
+            label={i18n("style_builder_underline")}
+            onChange={(value) => {
+              if (value === "none") {
+                updateProps({
+                  "text-decoration-line": "",
+                  "text-decoration-style": "",
+                  "text-underline-offset": "",
+                });
+              } else {
+                updateProps({
+                  "text-decoration-line": "underline",
+                  "text-decoration-style": value,
+                  "text-underline-offset": "3px",
+                });
+              }
+            }}
+            items={UNDERLINE_OPTIONS.map((opt) => ({
+              value: opt,
+              label: i18n(`style_builder_underline_${opt}`),
+            }))}
+          />
+        </div>
+      </div>
+
+      <div className="kt-style-builder__row">
+        <span className="kt-style-builder__label">{i18n("opacity")}</span>
+        <div className="kt-style-builder__controls">
+          <Slider
+            size="small"
+            aria-label={i18n("opacity")}
+            value={opacityVal}
+            min={0.4}
+            max={1}
+            step={0.05}
+            onChange={(_e, val) => {
+              const num = Number(val);
+              updateProps({ opacity: num >= 1 ? "" : num.toFixed(2) });
+            }}
+            sx={{ flex: 1, minWidth: 110, maxWidth: 180 }}
+          />
+          <output className="kt-subtitle-slider-row__value">
+            {Math.round(opacityVal * 100)}%
+          </output>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const UI_LANGUAGE_OPTIONS = [
   { value: "zh", label: "中文" },
@@ -161,29 +378,44 @@ function StyleEditor({
         onChange={onFieldChange}
         disabled={isBuiltin}
       />
-      <CodeField
-        className={isBuiltin ? "kt-readonly-field" : "kt-resizable-text-field"}
-        size="small"
-        label={i18n("style_code")}
-        name="styleCode"
-        value={styleCode}
-        onChange={onFieldChange}
-        minRows={4}
-        maxRows={12}
-        disabled={isBuiltin}
-        inputProps={{
-          className: isBuiltin ? undefined : "kt-resizable-textarea",
-          style: { resize: isBuiltin ? "none" : "vertical" },
-        }}
-        sx={{
-          "& .MuiInputBase-root": {
-            overflow: isBuiltin ? "hidden" : "visible",
-          },
-          '& textarea:not([aria-hidden="true"])': {
-            resize: isBuiltin ? "none" : "vertical",
-          },
-        }}
-      />
+      {!isBuiltin && (
+        <VisualStyleBuilder
+          styleCode={styleCode}
+          onChangeCode={(nextCode) =>
+            onFieldChange({ target: { name: "styleCode", value: nextCode } })
+          }
+        />
+      )}
+      <SettingsAdvanced label={i18n("advanced_css")} open={isBuiltin}>
+        <CodeField
+          fullWidth
+          validateMode={isBuiltin ? undefined : "css"}
+          className={
+            isBuiltin ? "kt-readonly-field" : "kt-resizable-text-field"
+          }
+          size="small"
+          label={i18n("style_code")}
+          name="styleCode"
+          value={styleCode}
+          onChange={onFieldChange}
+          minRows={4}
+          maxRows={12}
+          disabled={isBuiltin}
+          inputProps={{
+            className: isBuiltin ? undefined : "kt-resizable-textarea",
+            style: { resize: isBuiltin ? "none" : "vertical" },
+          }}
+          sx={{
+            mt: 1,
+            "& .MuiInputBase-root": {
+              overflow: isBuiltin ? "hidden" : "visible",
+            },
+            '& textarea:not([aria-hidden="true"])': {
+              resize: isBuiltin ? "none" : "vertical",
+            },
+          }}
+        />
+      </SettingsAdvanced>
 
       {!isBuiltin && (
         <Stack
@@ -222,15 +454,31 @@ function StyleEditor({
  */
 export default function StylesSetting() {
   const i18n = useI18n();
+  const location = useLocation();
   const { setting, updateSetting } = useSetting();
   const { addStyle, deleteStyle, updateStyle } = useStyleList();
   const { builtinStyles, customStyles, allTextStyles } = useAllTextStyles();
+  const recommendedBuiltins = useMemo(
+    () => builtinStyles.filter((item) => !FUN_STYLE_SET.has(item.styleSlug)),
+    [builtinStyles]
+  );
+  const funBuiltins = useMemo(
+    () => builtinStyles.filter((item) => FUN_STYLE_SET.has(item.styleSlug)),
+    [builtinStyles]
+  );
   const prefersDark = useSystemDarkPreference();
   const resolvedThemeMode = resolveM3ThemeMode(
     setting.darkMode || "auto",
     prefersDark
   );
-  const [selectedSlug, setSelectedSlug] = useState("");
+  const [selectedSlug, setSelectedSlug] = useState(
+    () => location.state?.selectStyleSlug || ""
+  );
+  useEffect(() => {
+    if (location.state?.selectStyleSlug) {
+      setSelectedSlug(location.state.selectStyleSlug);
+    }
+  }, [location.state?.selectStyleSlug]);
   const [previewBgOverride, setPreviewBgOverride] = useState(null);
   const previewBg = previewBgOverride || resolvedThemeMode;
   const [draftStyle, setDraftStyle] = useState(null);
@@ -361,7 +609,7 @@ export default function StylesSetting() {
           </Button>
         }
       >
-        <Box className="kt-preview-stage">
+        <Box className="kt-preview-stage kt-preview-stage--sticky">
           <Box className="kt-preview-stage__header">
             <h3 className="kt-preview-stage__title">
               {activeDraft.styleName || i18n("settings_style_library")}
@@ -424,9 +672,9 @@ export default function StylesSetting() {
               )}
 
               <li className="kt-master-rail__group">
-                {i18n("builtin_styles")}
+                {i18n("style_group_recommended")}
               </li>
-              {builtinStyles.map((item) => (
+              {recommendedBuiltins.map((item) => (
                 <StyleRailItem
                   key={item.styleSlug}
                   styleItem={item}
@@ -434,6 +682,22 @@ export default function StylesSetting() {
                   onSelect={() => setSelectedSlug(item.styleSlug)}
                 />
               ))}
+
+              {funBuiltins.length > 0 && (
+                <>
+                  <li className="kt-master-rail__group">
+                    {i18n("style_group_fun")}
+                  </li>
+                  {funBuiltins.map((item) => (
+                    <StyleRailItem
+                      key={item.styleSlug}
+                      styleItem={item}
+                      selected={item.styleSlug === selectedStyle?.styleSlug}
+                      onSelect={() => setSelectedSlug(item.styleSlug)}
+                    />
+                  ))}
+                </>
+              )}
             </List>
           </Box>
 

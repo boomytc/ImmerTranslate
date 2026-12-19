@@ -209,9 +209,6 @@ export default function FabAppearanceSetting({ fab, onChange }) {
           </Box>
         </Box>
       </Box>
-      <FormHelperText className="kt-fab-appearance-refresh">
-        {i18n("fab_preview_refresh_helper")}
-      </FormHelperText>
     </Box>
   );
 }

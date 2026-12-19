@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "./Header";
 import Navigator from "./Navigator";
+import CommandPalette from "./CommandPalette";
 import { useI18n } from "../../hooks/I18n";
 import { useMediaQueryMatch } from "../../hooks/MediaQuery";
 import { OPTIONS_STYLES } from "./styles";
@@ -17,6 +18,7 @@ export default function Layout() {
   const pathname = normalizeOptionsPath(location.pathname);
   const i18n = useI18n();
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const navigationTriggerRef = useRef(null);
   const returnFocusOnCloseRef = useRef(false);
@@ -147,40 +149,47 @@ export default function Layout() {
     };
   }, [compact, navigationOpen]);
 
-  const page = useMemo(() => {
+  useEffect(() => {
+    const handleGlobalKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const targetId = location.state?.highlightSetting;
+    if (!targetId) return undefined;
+    const timer = window.setTimeout(() => {
+      const target = document.querySelector(`[data-setting-id="${targetId}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.remove("kt-setting-highlight");
+      void target.offsetWidth;
+      target.classList.add("kt-setting-highlight");
+      window.setTimeout(() => {
+        target.classList.remove("kt-setting-highlight");
+      }, 1500);
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [location.key, location.state?.highlightSetting]);
+
+  const pageTitle = useMemo(() => {
     const pages = {
-      "/": [i18n("options_overview"), i18n("options_overview_description")],
-      "/styles": [
-        i18n("options_appearance"),
-        i18n("options_appearance_description"),
-      ],
-      "/rules": [
-        i18n("options_web_translation"),
-        i18n("options_web_description"),
-      ],
-      "/tranbox": [
-        i18n("selection_translate"),
-        i18n("options_selection_description"),
-      ],
-      "/mousehover": [
-        i18n("paragraph_translate"),
-        i18n("paragraph_settings_description"),
-      ],
-      "/input": [i18n("input_translate"), i18n("options_input_description")],
-      "/subtitle": [
-        i18n("subtitle_translate"),
-        i18n("options_subtitle_description"),
-      ],
-      "/apis": [
-        i18n("options_translation_services"),
-        i18n("options_services_description"),
-      ],
-      "/prompts": [
-        i18n("prompt_management"),
-        i18n("options_prompts_description"),
-      ],
-      "/sync": [i18n("options_data_sync"), i18n("options_sync_description")],
-      "/about": [i18n("about"), ""],
+      "/": i18n("options_overview"),
+      "/styles": i18n("options_appearance"),
+      "/rules": i18n("options_web_translation"),
+      "/tranbox": i18n("selection_translate"),
+      "/mousehover": i18n("paragraph_translate"),
+      "/input": i18n("input_translate"),
+      "/subtitle": i18n("subtitle_translate"),
+      "/apis": i18n("options_translation_services"),
+      "/prompts": i18n("prompt_management"),
+      "/sync": i18n("options_data_sync"),
+      "/about": i18n("about"),
     };
     return pages[pathname] || pages["/"];
   }, [i18n, pathname]);
@@ -198,7 +207,13 @@ export default function Layout() {
           }}
         />
         <div className="kt-options-layout">
-          {!compact && <Navigator open={false} compact={false} />}
+          {!compact && (
+            <Navigator
+              open={false}
+              compact={false}
+              onOpenCommandPalette={() => setPaletteOpen(true)}
+            />
+          )}
           <main className="kt-options-main">
             <div
               className={`kt-options-main__inner ${
@@ -206,8 +221,7 @@ export default function Layout() {
               }`.trim()}
             >
               <header className="kt-options-page-header">
-                <h1>{page[0]}</h1>
-                {page[1] && <p>{page[1]}</p>}
+                <h1>{pageTitle}</h1>
               </header>
               <div className="kt-options-page">
                 <Outlet />
@@ -231,9 +245,14 @@ export default function Layout() {
             open={navigationOpen}
             compact
             onClose={(restoreFocus = false) => closeNavigation(restoreFocus)}
+            onOpenCommandPalette={() => setPaletteOpen(true)}
           />
         </>
       )}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+      />
     </div>
   );
 }

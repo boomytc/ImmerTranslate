@@ -1,15 +1,39 @@
+const isMacPlatform = () =>
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || "");
+
 export function formatShortcutKey(key) {
-  const aliases = {
-    ControlLeft: "Left Ctrl",
-    ControlRight: "Right Ctrl",
-    AltLeft: "Left Alt",
-    AltRight: "Right Alt",
-    ShiftLeft: "Left Shift",
-    ShiftRight: "Right Shift",
-    MetaLeft: "Left Meta",
-    MetaRight: "Right Meta",
-    " ": "Space",
-  };
+  const mac = isMacPlatform();
+  const aliases = mac
+    ? {
+        ControlLeft: "⌃",
+        ControlRight: "⌃",
+        Control: "⌃",
+        Ctrl: "⌃",
+        AltLeft: "⌥",
+        AltRight: "⌥",
+        Alt: "⌥",
+        Option: "⌥",
+        ShiftLeft: "⇧",
+        ShiftRight: "⇧",
+        Shift: "⇧",
+        MetaLeft: "⌘",
+        MetaRight: "⌘",
+        Meta: "⌘",
+        Command: "⌘",
+        " ": "Space",
+      }
+    : {
+        ControlLeft: "Left Ctrl",
+        ControlRight: "Right Ctrl",
+        AltLeft: "Left Alt",
+        AltRight: "Right Alt",
+        ShiftLeft: "Left Shift",
+        ShiftRight: "Right Shift",
+        MetaLeft: "Left Meta",
+        MetaRight: "Right Meta",
+        " ": "Space",
+      };
 
   if (aliases[key]) return aliases[key];
   if (/^Key[A-Z]$/.test(key)) return key.slice(3);

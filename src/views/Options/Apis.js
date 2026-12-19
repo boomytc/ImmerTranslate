@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { useLocation } from "react-router-dom";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import CodeField from "./CodeField";
@@ -40,6 +41,10 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import RestoreIcon from "@mui/icons-material/Restore";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
+import ExpandInFlow from "../../components/ExpandInFlow";
+import { useRules } from "../../hooks/Rules";
 import {
   SettingsCard,
   SettingsDisclosure,
@@ -214,9 +219,9 @@ function ApiTestSplitButton({
   canTestConnection,
   connectionLoading,
   onTestConnection,
+  onTranslateResult,
 }) {
   const i18n = useI18n();
-  const alert = useAlert();
   const { setting: { prompts, subtitleSetting } = {} } = useSetting();
   const [loading, setLoading] = useState(false);
   const [menuAnchorEl, setMenuAnchorEl] = useState(null);
@@ -225,10 +230,11 @@ function ApiTestSplitButton({
 
   const handleApiTest = async () => {
     setMenuAnchorEl(null);
+    const startMs =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    const text = "The quick brown fox jumps over the lazy dog.";
     try {
       setLoading(true);
-      const text = "The quick brown fox jumps over the lazy dog.";
-
       const apiSetting = resolveApiPromptSettings(
         { ...api },
         prompts,
@@ -250,26 +256,36 @@ function ApiTestSplitButton({
       if (!trText) {
         throw new Error("empty result");
       }
-      alert.success(
-        <>
-          <div>{i18n("test_success")}</div>
-          <div>{text}</div>
-          <div>{trText}</div>
-        </>
+      const latencyMs = Math.round(
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+          startMs
       );
+      onTranslateResult?.({
+        kind: "translate",
+        ok: true,
+        latencyMs,
+        summary: i18n("test_success"),
+        sourceText: text,
+        translatedText: trText,
+      });
     } catch (err) {
-      let msg = err.message;
+      const latencyMs = Math.round(
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+          startMs
+      );
+      let msg = err?.message || String(err || "");
       try {
-        msg = JSON.stringify(JSON.parse(err.message), null, 2);
+        msg = JSON.stringify(JSON.parse(msg), null, 2);
       } catch (_err) {
         // skip
       }
-      alert.error(
-        <>
-          <div>{i18n("test_failed")}</div>
-          {msg === err.message ? <div>{msg}</div> : <pre>{msg}</pre>}
-        </>
-      );
+      onTranslateResult?.({
+        kind: "translate",
+        ok: false,
+        latencyMs,
+        summary: i18n("test_failed"),
+        rawError: msg,
+      });
     } finally {
       setLoading(false);
     }
@@ -448,9 +464,107 @@ function ApiHookFields({ reqHook, resHook, onChange, i18n }) {
   );
 }
 
+function ApiDiagnosticCard({ diagnostic, apiName, onSetDefault, onDismiss }) {
+  const i18n = useI18n();
+  const alert = useAlert();
+  const [showRaw, setShowRaw] = useState(false);
+
+  useEffect(() => {
+    setShowRaw(false);
+  }, [diagnostic]);
+
+  if (!diagnostic) return null;
+
+  const handleCopyError = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        diagnostic.rawError || diagnostic.summary || ""
+      );
+      alert.success(i18n("copy_success"));
+    } catch {
+      alert.error(i18n("copy_failed"));
+    }
+  };
+
+  return (
+    <Box
+      className={`kt-api-diagnostic ${
+        diagnostic.ok ? "kt-api-diagnostic--ok" : "kt-api-diagnostic--fail"
+      }`}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="kt-api-diagnostic__head">
+        <div className="kt-api-diagnostic__status">
+          <span>{diagnostic.summary}</span>
+          {Number.isFinite(diagnostic.latencyMs) && (
+            <span className="kt-api-diagnostic__latency">
+              {`${diagnostic.latencyMs} ms`}
+            </span>
+          )}
+        </div>
+        <Stack direction="row" alignItems="center" spacing={0.5}>
+          {diagnostic.ok && onSetDefault && (
+            <Button
+              size="small"
+              variant="text"
+              onClick={onSetDefault}
+              title={`${i18n("set_as_default_service")}: ${apiName}`}
+            >
+              {i18n("set_as_default_service")}
+            </Button>
+          )}
+          {!diagnostic.ok && diagnostic.rawError && (
+            <>
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => setShowRaw((prev) => !prev)}
+              >
+                {i18n("raw_error_details")}
+              </Button>
+              <Button
+                size="small"
+                variant="text"
+                startIcon={<ContentCopyRoundedIcon fontSize="small" />}
+                onClick={handleCopyError}
+              >
+                {i18n("copy_error")}
+              </Button>
+            </>
+          )}
+          <IconButton
+            size="small"
+            aria-label={i18n("close_label")}
+            onClick={onDismiss}
+          >
+            <CloseRoundedIcon fontSize="small" />
+          </IconButton>
+        </Stack>
+      </div>
+      {diagnostic.ok && diagnostic.translatedText && (
+        <div className="kt-api-diagnostic__sample">
+          <span className="kt-api-diagnostic__src">
+            {diagnostic.sourceText}
+          </span>
+          <span className="kt-api-diagnostic__tr">
+            {diagnostic.translatedText}
+          </span>
+        </div>
+      )}
+      {!diagnostic.ok && diagnostic.rawError && (
+        <ExpandInFlow open={showRaw}>
+          <pre className="kt-api-diagnostic__raw">{diagnostic.rawError}</pre>
+        </ExpandInFlow>
+      )}
+    </Box>
+  );
+}
+
 function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
   const { api, update, reset } = useApiItem(apiSlug);
   const { prompts } = usePromptList();
+  const rules = useRules();
   const i18n = useI18n();
   const alert = useAlert();
   const [formData, setFormData] = useState(() => api || {});
@@ -462,7 +576,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
   const modelThinkingCapabilitiesRef = useRef({});
   const [modelListStatus, setModelListStatus] = useState("idle");
   const [modelListError, setModelListError] = useState("");
-  const [connectionResult, setConnectionResult] = useState(null);
+  const [diagnostic, setDiagnostic] = useState(null);
   const [connectionLoading, setConnectionLoading] = useState(false);
   const requestedModelListKeyRef = useRef("");
   const modelListRequestIdRef = useRef(0);
@@ -834,18 +948,19 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     apiRequiresKey(activeFormData) && apiType !== OPT_TRANS_CUSTOMIZE;
   const isKeyEmpty = !key || !String(key).trim();
   const canTestConnection = showKeyField || isBuiltin;
-  const connectionFeedback = describeConnectionResult(connectionResult, i18n);
   const connectionRequestRef = useRef(0);
 
   useEffect(() => {
     connectionRequestRef.current += 1;
-    setConnectionResult(null);
+    setDiagnostic(null);
     setConnectionLoading(false);
   }, [apiSlug, apiType, key, url]);
 
   const handleTestConnection = async () => {
     const requestId = ++connectionRequestRef.current;
-    setConnectionResult(null);
+    const startMs =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    setDiagnostic(null);
     setConnectionLoading(true);
     try {
       const result = await testApiConnection({
@@ -855,12 +970,45 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
         key,
       });
       if (connectionRequestRef.current === requestId) {
-        setConnectionResult(result);
+        const latencyMs = Math.round(
+          (typeof performance !== "undefined"
+            ? performance.now()
+            : Date.now()) - startMs
+        );
+        const described = describeConnectionResult(result, i18n);
+        setDiagnostic(
+          described
+            ? {
+                kind: "connection",
+                ok: described.ok,
+                latencyMs,
+                summary: described.text,
+                rawError: !described.ok
+                  ? JSON.stringify(result, null, 2)
+                  : undefined,
+              }
+            : null
+        );
       }
     } finally {
       if (connectionRequestRef.current === requestId) {
         setConnectionLoading(false);
       }
+    }
+  };
+
+  const handleSetAsDefault = async () => {
+    try {
+      await rules.put("*", { apiSlug });
+      alert.success(
+        i18n("set_as_default_success").replace(
+          "{name}",
+          getApiDisplayName(activeFormData)
+        )
+      );
+    } catch (err) {
+      kissLog("set default api", err);
+      alert.error(i18n("error_got_some_wrong"));
     }
   };
 
@@ -944,6 +1092,11 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     }
     return parts.join(" ");
   }, [apiType, i18n]);
+
+  const presetModelSet = useMemo(
+    () => new Set(getPresetModels(apiType)),
+    [apiType]
+  );
 
   const allModelOptions = useMemo(() => {
     const baseOptions = getPresetModels(apiType);
@@ -1165,6 +1318,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           flexWrap="wrap"
         >
           <FormControlLabel
+            labelPlacement="start"
             control={
               <Switch
                 size="small"
@@ -1183,8 +1337,10 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
               />
             }
             label={i18n("service_enabled")}
+            sx={{ m: 0, gap: 1 }}
           />
           <FormControlLabel
+            labelPlacement="start"
             control={
               <Switch
                 size="small"
@@ -1200,6 +1356,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
               />
             }
             label={i18n("is_pinned")}
+            sx={{ m: 0, gap: 1 }}
           />
         </Stack>
       </Stack>
@@ -1367,6 +1524,11 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                 size="small"
                 fullWidth
                 options={allModelOptions}
+                groupBy={(option) =>
+                  presetModelSet.has(option)
+                    ? i18n("model_group_preset")
+                    : i18n("model_group_fetched")
+                }
                 name="model"
                 label={i18n("api_model")}
                 value={model}
@@ -1408,6 +1570,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                     min={0.0}
                     max={2.0}
                     isFloat={true}
+                    endAdornment="0–2"
                     inputProps={{
                       step: 0.1,
                     }}
@@ -1443,7 +1606,14 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       )}
 
       {API_SPE_TYPES.batch.has(apiType) && !API_SPE_TYPES.ai.has(apiType) && (
-        <SettingsCard>
+        <Box
+          component="ul"
+          className="kt-settings-advanced__rows"
+          sx={{
+            borderTop: "1px solid var(--kt-linev)",
+            borderBottom: "1px solid var(--kt-linev)",
+          }}
+        >
           <SettingsRow label={i18n("use_batch_fetch")}>
             <SettingsSwitch
               checked={Boolean(useBatchFetch)}
@@ -1455,7 +1625,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
               }
             />
           </SettingsRow>
-        </SettingsCard>
+        </Box>
       )}
 
       {hasRuntimeOptions && (
@@ -1905,7 +2075,9 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       )}
 
       <Stack
-        className="kt-api-detail__footer"
+        className={`kt-api-detail__footer ${
+          isModified ? "kt-api-detail__footer--sticky" : ""
+        }`.trim()}
         direction="row"
         alignItems="center"
         justifyContent="space-between"
@@ -1932,6 +2104,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
             canTestConnection={canTestConnection}
             connectionLoading={connectionLoading}
             onTestConnection={handleTestConnection}
+            onTranslateResult={setDiagnostic}
           />
           {isModified && (
             <Button
@@ -1982,19 +2155,12 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           </MenuItem>
         </Menu>
       </Stack>
-      {canTestConnection && connectionFeedback && (
-        <Box
-          className={`kt-test-connection ${
-            connectionFeedback.ok
-              ? "kt-test-connection--ok"
-              : "kt-test-connection--fail"
-          }`}
-          role="status"
-          aria-live="polite"
-        >
-          {connectionFeedback.text}
-        </Box>
-      )}
+      <ApiDiagnosticCard
+        diagnostic={diagnostic}
+        apiName={getApiDisplayName(activeFormData)}
+        onSetDefault={!isDisabled ? handleSetAsDefault : undefined}
+        onDismiss={() => setDiagnostic(null)}
+      />
     </Stack>
   );
 }
@@ -2085,24 +2251,40 @@ function ApiListItem({
         onKeyDown={handleCardKeyDown}
         sx={{ gap: API_LIST_CONTROL_GAP }}
       >
-        {bulkMode && (
-          <Box
-            className="kt-api-list__check"
-            aria-hidden="true"
-            sx={{
-              ...apiListControlSx,
-              display: "inline-flex",
-              alignSelf: "center",
-              color: checked ? "primary.main" : "text.secondary",
-            }}
-          >
-            {checked ? (
-              <CheckBoxRoundedIcon fontSize="small" />
-            ) : (
-              <CheckBoxOutlineBlankRoundedIcon fontSize="small" />
-            )}
-          </Box>
-        )}
+        <Box
+          className={`kt-api-list__check kt-api-list__check-hover ${
+            bulkMode || checked ? "kt-api-list__check-hover--visible" : ""
+          }`.trim()}
+          role="checkbox"
+          aria-checked={checked}
+          aria-label={displayName}
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation();
+            onCheck(e, api.apiSlug);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              onCheck(e, api.apiSlug);
+            }
+          }}
+          sx={{
+            ...apiListControlSx,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            alignSelf: "center",
+            color: checked ? "primary.main" : "text.secondary",
+          }}
+        >
+          {checked ? (
+            <CheckBoxRoundedIcon fontSize="small" />
+          ) : (
+            <CheckBoxOutlineBlankRoundedIcon fontSize="small" />
+          )}
+        </Box>
         <Tooltip title={i18n("drag_to_reorder")}>
           <Box
             draggable
@@ -2166,6 +2348,7 @@ function ApiListItem({
 
 export default function Apis() {
   const i18n = useI18n();
+  const location = useLocation();
   const {
     transApis,
     addApi,
@@ -2183,7 +2366,15 @@ export default function Apis() {
 
   const [detailKey, setDetailKey] = useState(0);
   const [detailDirty, setDetailDirty] = useState(false);
-  const [selectedApiSlug, setSelectedApiSlug] = useState("");
+  const [selectedApiSlug, setSelectedApiSlug] = useState(
+    () => location.state?.selectApiSlug || ""
+  );
+  const [addSearch, setAddSearch] = useState("");
+  useEffect(() => {
+    if (location.state?.selectApiSlug) {
+      setSelectedApiSlug(location.state.selectApiSlug);
+    }
+  }, [location.state?.selectApiSlug]);
   const [listFilter, setListFilter] = useState("all");
   const [bulkMode, setBulkMode] = useState(false);
   const [checkedApiSlugs, setCheckedApiSlugs] = useState([]);
@@ -2197,9 +2388,18 @@ export default function Apis() {
       OPT_ALL_TRANS_TYPES.map((type) => ({
         type,
         label: getApiDisplayName({ apiType: type, apiSlug: type }),
+        category: getApiCategoryLabel(type, i18n),
       })),
-    []
+    [i18n]
   );
+
+  const filteredApiTypes = useMemo(() => {
+    const q = addSearch.trim().toLowerCase();
+    if (!q) return apiTypes;
+    return apiTypes.filter((item) =>
+      `${item.label} ${item.type} ${item.category}`.toLowerCase().includes(q)
+    );
+  }, [addSearch, apiTypes]);
 
   const apiItems = useMemo(
     () => transApis.map((api) => ({ api })),
@@ -2300,6 +2500,7 @@ export default function Apis() {
 
   const handleClose = () => {
     setAnchorEl(null);
+    setAddSearch("");
   };
 
   const handleSortMenuClose = () => {
@@ -2588,7 +2789,7 @@ export default function Apis() {
         )}
 
         <Box>
-          {bulkMode ? (
+          {bulkMode || hasCheckedApis ? (
             <Box className="kt-bulk-bar">
               <Box className="kt-toolbar-row__group">
                 <Button
@@ -2727,9 +2928,36 @@ export default function Apis() {
             onClose={handleClose}
             MenuListProps={{
               "aria-labelledby": "add-api-button",
+              sx: { pt: 0 },
+            }}
+            PaperProps={{
+              sx: { maxHeight: 420, width: 320 },
             }}
           >
-            {apiTypes.map((apiOption) => (
+            <Box
+              sx={{
+                position: "sticky",
+                top: 0,
+                zIndex: 1,
+                p: 1,
+                bgcolor: "var(--kt-sf0)",
+                borderBottom: "1px solid var(--kt-linev)",
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              <TextField
+                size="small"
+                fullWidth
+                autoFocus
+                placeholder={i18n("search_services_placeholder")}
+                value={addSearch}
+                onChange={(e) => setAddSearch(e.target.value)}
+                inputProps={{
+                  "aria-label": i18n("search_services_placeholder"),
+                }}
+              />
+            </Box>
+            {filteredApiTypes.map((apiOption) => (
               <MenuItem
                 key={apiOption.type}
                 onClick={() => handleMenuItemClick(apiOption.type)}
