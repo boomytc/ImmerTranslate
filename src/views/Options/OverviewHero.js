@@ -81,7 +81,13 @@ export default function OverviewHero() {
           </div>
         </dl>
       )}
-      <div className="kt-overview-strip__action">
+      <div
+        className="kt-overview-strip__action"
+        style={{ display: "inline-flex", alignItems: "center", gap: 12 }}
+      >
+        <RouterLink className="kt-overview-strip__link" to="/welcome">
+          {i18n("replay_welcome_guide")}
+        </RouterLink>
         {noUsableService ? (
           <Button
             component={RouterLink}

@@ -1074,7 +1074,7 @@ async function getUiLanguage() {
  * 监听扩展安装/升级事件 (onInstalled)。
  * 此时触发数据库默认初始化、右键菜单生成与 CSP 网络过滤器注册。
  */
-browser.runtime.onInstalled.addListener(async () => {
+browser.runtime.onInstalled.addListener(async (details) => {
   const uiLang = await getUiLanguage();
   await tryInitDefaultData(uiLang);
 
@@ -1084,6 +1084,16 @@ browser.runtime.onInstalled.addListener(async () => {
     addContextMenus(contextMenuType),
     updateCspRules({ csplist, orilist }),
   ]);
+
+  if (details?.reason === "install") {
+    try {
+      await browser.tabs.create({
+        url: browser.runtime.getURL("options.html#/welcome"),
+      });
+    } catch (err) {
+      kissLog("open welcome page", err);
+    }
+  }
 });
 
 /**

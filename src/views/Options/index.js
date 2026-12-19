@@ -30,6 +30,7 @@ import Tranbox from "./Tranbox";
 import MouseHoverSetting from "./MouseHover";
 import SubtitleSetting from "./Subtitle";
 import StylesSetting from "./StylesSetting";
+import Welcome from "./Welcome";
 import InteractionLock from "./InteractionLock";
 import {
   createOptionsStartup,
@@ -230,6 +231,7 @@ export default function Options() {
             <AlertProvider>
               <ConfirmProvider>
                 <Routes>
+                  <Route path="/welcome" element={<Welcome />} />
                   <Route path="/" element={<Layout />}>
                     <Route index element={<Setting />} />
                     <Route path="rules" element={<Rules />} />

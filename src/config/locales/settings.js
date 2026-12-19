@@ -731,4 +731,12 @@ export const SETTINGS_I18N = {
     zh: `在此按下任意组合键查看键帽效果`,
     en: `Press any key combination to preview`,
   },
+  welcome_word_definition: {
+    zh: `意外发现珍奇事物的运气；机缘巧合。`,
+    en: `The occurrence of finding valuable or agreeable things not sought for.`,
+  },
+  welcome_sentence_translation: {
+    zh: `纯粹靠机缘巧合发现一篇好论文，往往会激发研究中最意想不到的突破。`,
+    en: `纯粹靠机缘巧合发现一篇好论文，往往会激发研究中最意想不到的突破。`,
+  },
 };
