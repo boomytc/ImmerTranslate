@@ -3,12 +3,12 @@ import TranBox from "./TranBox";
 import useTranBoxState from "../../hooks/useTranBoxState";
 import useSelectionController from "../../hooks/useSelectionController";
 import useTranboxShortcuts from "../../hooks/useTranboxShortcuts";
-import { useFab } from "../../hooks/Fab";
 import { useI18n } from "../../hooks/I18n";
 import ThemeProvider from "../../hooks/M3Theme";
 import { SettingProvider } from "../../hooks/Setting";
 import { SELECTION_STYLES } from "./styles";
-import { normalizeFabAppearance } from "../../config/fab";
+
+const COMPACT_TRANBTN_SIZE = 30;
 
 function SelectionContent({
   tranboxSetting,
@@ -19,8 +19,6 @@ function SelectionContent({
   parseLatex = false,
 }) {
   const i18n = useI18n();
-  const { fab } = useFab();
-  const { size: fabSize } = normalizeFabAppearance(fab);
 
   // 1. Manage the panel's size, position, simple mode, and click-away behavior.
   const {
@@ -58,7 +56,7 @@ function SelectionContent({
     boxSize,
     setBoxPosition,
     hideClickAway,
-    fabSize,
+    fabSize: COMPACT_TRANBTN_SIZE,
   });
 
   // 3. Register global panel shortcuts, including Escape to close.
@@ -104,7 +102,7 @@ function SelectionContent({
           position={position}
           btnEvent={btnEvent}
           label={i18n("tranbtn_label")}
-          size={fabSize}
+          size={COMPACT_TRANBTN_SIZE}
           onTrigger={(e) => {
             e.stopPropagation();
             handleOpenTranbox();

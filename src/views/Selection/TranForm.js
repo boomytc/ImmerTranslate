@@ -4,7 +4,11 @@ import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
+import Checkbox from "@mui/material/Checkbox";
+import Button from "@mui/material/Button";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import Box from "@mui/material/Box";
+import ExpandInFlow from "../../components/ExpandInFlow";
 import IconButton from "@mui/material/IconButton";
 import DoneRoundedIcon from "@mui/icons-material/DoneRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
@@ -267,11 +271,17 @@ export default function TranForm({
 
   const isWord = useMemo(() => isValidWord(text), [text]);
   const isAutoSource = !fromLang || fromLang === "auto";
+  const canSwapLanguages = Boolean(
+    !isAutoSource || (deLang && deLang !== realToLang)
+  );
+  const [wordTransExpanded, setWordTransExpanded] = useState(false);
 
   const handleSwapLanguages = () => {
-    if (isAutoSource) return;
-    setFromLang(toLang);
-    setToLang(fromLang);
+    if (!canSwapLanguages) return;
+    const effectiveFrom = isAutoSource ? deLang : fromLang;
+    if (!effectiveFrom) return;
+    setFromLang(realToLang);
+    setToLang(effectiveFrom);
   };
 
   const activeApiSlugs = useMemo(
@@ -477,8 +487,13 @@ export default function TranForm({
               }}
             >
               {optApis.map(({ key, name }) => (
-                <MenuItem key={key} value={key}>
-                  {name}
+                <MenuItem key={key} value={key} sx={{ gap: 0.75, py: 0.5 }}>
+                  <Checkbox
+                    size="small"
+                    checked={activeApiSlugs.includes(key)}
+                    sx={{ p: 0 }}
+                  />
+                  <span>{name}</span>
                 </MenuItem>
               ))}
             </Select>
@@ -529,7 +544,7 @@ export default function TranForm({
             <IconButton
               size="small"
               className="kt-translation-toolbar__swap"
-              disabled={isAutoSource}
+              disabled={!canSwapLanguages}
               title={i18n("swap_languages")}
               aria-label={i18n("swap_languages")}
               onClick={handleSwapLanguages}
@@ -671,97 +686,165 @@ export default function TranForm({
         </>
       )}
 
-      {/* Translation and definition panels. */}
-      {/* 1. Render a TranCont result for each selected translation service. */}
-      {translationResults}
-
-      {/* 2. Show the default and AI dictionaries according to availability. */}
-      {(defaultDictAvailable || aiDictAvailable) && (
-        <Box className="kt-translation-dict">
-          {aiDictAvailable ? (
-            <>
-              {defaultDictAvailable ? (
-                <Tabs
-                  className="kt-translation-dict__tabs"
-                  value={dictTab}
-                  onChange={(_, value) => {
-                    hasUserChangedDictTabRef.current = true;
-                    setDictTab(value);
-                  }}
-                  variant="scrollable"
-                  aria-label={i18n("dictionary")}
-                  sx={{ minHeight: 36, mb: 1 }}
-                >
-                  <Tab
-                    id={defaultDictionaryTabId}
-                    aria-controls={defaultDictionaryPanelId}
-                    value="default"
-                    label={i18n("default_dict")}
-                    sx={{ minHeight: 30, py: 0.5 }}
-                  />
-                  <Tab
-                    id={aiDictionaryTabId}
-                    aria-controls={aiDictionaryPanelId}
-                    value="ai"
-                    label={i18n("ai_dict")}
-                    sx={{ minHeight: 30, py: 0.5 }}
-                  />
-                </Tabs>
-              ) : (
-                <div className="kt-translation-dict__heading">
-                  {i18n("ai_dict")}
-                </div>
-              )}
-              {defaultDictAvailable && dictTab === "default" && (
-                <Box
-                  id={defaultDictionaryPanelId}
-                  role="tabpanel"
-                  aria-labelledby={defaultDictionaryTabId}
-                >
-                  {isWord && OPT_DICT_MAP.has(enDict) && (
-                    <DictCont text={text} enDict={enDict} />
-                  )}
-                  {isSingleChineseChar(text) && <Zdic text={text} />}
-                </Box>
-              )}
-              {(!defaultDictAvailable || dictTab === "ai") && (
-                <Box
-                  id={aiDictionaryPanelId}
-                  role={defaultDictAvailable ? "tabpanel" : undefined}
-                  aria-labelledby={
-                    defaultDictAvailable ? aiDictionaryTabId : undefined
-                  }
-                >
-                  <AiDictCont
-                    text={text}
-                    fromLang={fromLang}
-                    speechLang={fromLang === "auto" ? deLang : fromLang}
-                    toLang={realToLang}
-                    apiSetting={aiDictApiSetting}
-                    context={
-                      // Pass context only when it contains the current text, so manual input cannot reuse stale selection context.
-                      selectionContext && selectionContext.includes(text)
-                        ? selectionContext
-                        : ""
+      {/* 查单词且词典可用时，词典卡升格首屏首位，整句译文折叠按需展开 */}
+      {(() => {
+        const emptyNoService =
+          activeApiSlugs.length === 0 &&
+          !defaultDictAvailable &&
+          !aiDictAvailable;
+        const dictFirst =
+          Boolean(text?.trim()) && (defaultDictAvailable || aiDictAvailable);
+        const dictNode = (defaultDictAvailable || aiDictAvailable) && (
+          <Box className="kt-translation-dict">
+            {aiDictAvailable ? (
+              <>
+                {defaultDictAvailable ? (
+                  <Tabs
+                    className="kt-translation-dict__tabs"
+                    value={dictTab}
+                    onChange={(_, value) => {
+                      hasUserChangedDictTabRef.current = true;
+                      setDictTab(value);
+                    }}
+                    variant="scrollable"
+                    aria-label={i18n("dictionary")}
+                    sx={{ minHeight: 36, mb: 1 }}
+                  >
+                    <Tab
+                      id={defaultDictionaryTabId}
+                      aria-controls={defaultDictionaryPanelId}
+                      value="default"
+                      label={i18n("default_dict")}
+                      sx={{ minHeight: 30, py: 0.5 }}
+                    />
+                    <Tab
+                      id={aiDictionaryTabId}
+                      aria-controls={aiDictionaryPanelId}
+                      value="ai"
+                      label={i18n("ai_dict")}
+                      sx={{ minHeight: 30, py: 0.5 }}
+                    />
+                  </Tabs>
+                ) : (
+                  <div className="kt-translation-dict__heading">
+                    {i18n("ai_dict")}
+                  </div>
+                )}
+                {defaultDictAvailable && dictTab === "default" && (
+                  <Box
+                    id={defaultDictionaryPanelId}
+                    role="tabpanel"
+                    aria-labelledby={defaultDictionaryTabId}
+                  >
+                    {isWord && OPT_DICT_MAP.has(enDict) && (
+                      <DictCont text={text} enDict={enDict} />
+                    )}
+                    {isSingleChineseChar(text) && <Zdic text={text} />}
+                  </Box>
+                )}
+                {(!defaultDictAvailable || dictTab === "ai") && (
+                  <Box
+                    id={aiDictionaryPanelId}
+                    role={defaultDictAvailable ? "tabpanel" : undefined}
+                    aria-labelledby={
+                      defaultDictAvailable ? aiDictionaryTabId : undefined
                     }
-                  />
+                  >
+                    <AiDictCont
+                      text={text}
+                      fromLang={fromLang}
+                      speechLang={fromLang === "auto" ? deLang : fromLang}
+                      toLang={realToLang}
+                      apiSetting={aiDictApiSetting}
+                      context={
+                        selectionContext && selectionContext.includes(text)
+                          ? selectionContext
+                          : ""
+                      }
+                    />
+                  </Box>
+                )}
+              </>
+            ) : (
+              <>
+                {isWord && OPT_DICT_MAP.has(enDict) && (
+                  <DictCont text={text} enDict={enDict} />
+                )}
+                {isSingleChineseChar(text) && <Zdic text={text} />}
+              </>
+            )}
+          </Box>
+        );
+
+        if (emptyNoService) {
+          return (
+            <Box
+              sx={{
+                py: 2,
+                textAlign: "center",
+                color: "var(--kt-onv)",
+                fontSize: "var(--kt-text-sm, 13px)",
+              }}
+            >
+              {i18n("no_service_selected")}
+            </Box>
+          );
+        }
+
+        if (dictFirst) {
+          return (
+            <>
+              {dictNode}
+              {activeApiSlugs.length > 0 && (
+                <Box>
+                  <Button
+                    size="small"
+                    variant="text"
+                    aria-expanded={wordTransExpanded}
+                    onClick={() => setWordTransExpanded((prev) => !prev)}
+                    endIcon={
+                      <ExpandMoreRoundedIcon
+                        sx={{
+                          fontSize: 16,
+                          transform: wordTransExpanded
+                            ? "rotate(180deg)"
+                            : "none",
+                          transition: "transform 150ms ease-out",
+                        }}
+                      />
+                    }
+                    sx={{ px: 0.5, minHeight: 28, fontSize: 13 }}
+                  >
+                    {i18n("sentence_translation")}
+                  </Button>
+                  <ExpandInFlow open={wordTransExpanded}>
+                    {translationResults}
+                  </ExpandInFlow>
                 </Box>
               )}
             </>
-          ) : (
-            <>
-              {isWord && OPT_DICT_MAP.has(enDict) && (
-                <DictCont text={text} enDict={enDict} />
-              )}
-              {isSingleChineseChar(text) && <Zdic text={text} />}
-            </>
-          )}
-        </Box>
-      )}
+          );
+        }
 
-      {/* 3. Show enabled input suggestions for valid English words. */}
+        return (
+          <>
+            {translationResults}
+            {dictNode}
+          </>
+        );
+      })()}
+
+      {/* 3. Show enabled input suggestions for valid English words (clickable to look up). */}
       {isWord && OPT_SUG_MAP.has(enSug) && (
-        <SugCont text={text} enSug={enSug} />
+        <SugCont
+          text={text}
+          enSug={enSug}
+          onSelectWord={(word) => {
+            setEditText(word);
+            setText(word);
+            setRequestRevision((n) => n + 1);
+          }}
+        />
       )}
     </Stack>
   );

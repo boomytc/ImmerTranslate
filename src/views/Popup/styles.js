@@ -399,8 +399,8 @@ export const POPUP_STYLES = String.raw`
 }
 .kt-popup-language-select .MuiSelect-icon {
   right: 6px;
-  top: auto;
-  bottom: 4px;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--kt-onv);
 }
 
@@ -824,9 +824,9 @@ export const POPUP_STYLES = String.raw`
   border-radius: var(--kt-radius-sm, 6px);
   transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
-label.kt-popup-toggle-row { cursor: pointer; }
+.kt-popup-toggle-row { cursor: pointer; }
 @media (hover: hover) {
-  label.kt-popup-toggle-row:hover { background: var(--kt-sf1); }
+  .kt-popup-toggle-row:hover { background: var(--kt-sf1); }
 }
 .kt-popup-toggle-row__label-wrap {
   min-width: 0;
@@ -1033,6 +1033,59 @@ label.kt-popup-toggle-row { cursor: pointer; }
   }
 }
 
+.kt-popup-display-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.kt-popup-display-modes {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--kt-radius-control, 10px);
+  background: var(--kt-sf2);
+  gap: 2px;
+}
+.kt-popup-display-mode {
+  border: 0;
+  border-radius: 7px;
+  padding: 0 9px;
+  height: 30px;
+  background: transparent;
+  color: var(--kt-onv);
+  font: inherit;
+  font-size: var(--kt-text-sm, 13px);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out),
+    color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+.kt-popup-display-mode[aria-pressed="true"] {
+  background: var(--kt-sf0);
+  color: var(--kt-on);
+  font-weight: 600;
+  box-shadow: var(--kt-shadow-card, 0 1px 2px rgba(20, 24, 31, 0.08));
+}
+.kt-popup-site__restore-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--kt-text-sm, 13px);
+  color: var(--kt-onv);
+}
+.kt-popup-site__restore-btn {
+  border: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--kt-pric);
+  color: var(--kt-onpric);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
 .kt-popup-footer {
   display: flex;
   align-items: center;

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
@@ -460,6 +461,95 @@ export default function M3Select({
     ? renderValue(selectedOption)
     : selectedOption?.label || placeholder;
 
+  const portalTarget =
+    typeof document !== "undefined"
+      ? rootRef.current?.closest?.(".kt-m3-root") || document.body
+      : null;
+
+  const menuNode = open ? (
+    <div
+      ref={menuRef}
+      className="kt-m3-select__menu"
+      data-placement={placement}
+      style={menuStyle}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <style>{M3_SELECT_CSS}</style>
+      {searchable && (
+        <div className="kt-m3-select__search">
+          <SearchRoundedIcon fontSize="small" aria-hidden="true" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={query}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActiveIndex(0);
+            }}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
+      )}
+
+      <ul
+        id={listboxId}
+        role="listbox"
+        className="kt-m3-select__list"
+        tabIndex={-1}
+      >
+        {filtered.length === 0 ? (
+          <li className="kt-m3-select__empty" role="presentation">
+            {emptyText}
+          </li>
+        ) : (
+          grouped.map((section, sectionIndex) => (
+            <li
+              key={section.label || `group-${sectionIndex}`}
+              role="presentation"
+            >
+              {section.label && (
+                <div className="kt-m3-select__group">{section.label}</div>
+              )}
+              {section.items.map(({ option, flatIndex }) => {
+                const selected = option.value === value;
+                const active = flatIndex === activeIndex;
+                return (
+                  <div
+                    key={String(option.value)}
+                    ref={(el) => {
+                      optionRefs.current[flatIndex] = el;
+                    }}
+                    role="option"
+                    aria-selected={selected}
+                    aria-disabled={option.disabled}
+                    data-active={active ? "true" : "false"}
+                    className="kt-m3-select__option"
+                    onMouseEnter={() => {
+                      if (!option.disabled) setActiveIndex(flatIndex);
+                    }}
+                    onClick={() => commitOption(option)}
+                  >
+                    <span className="kt-m3-select__option-copy">
+                      {option.label}
+                    </span>
+                    {selected && (
+                      <CheckRoundedIcon
+                        className="kt-m3-select__option-check"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
+  ) : null;
+
   return (
     <div
       ref={rootRef}
@@ -499,88 +589,9 @@ export default function M3Select({
         />
       </button>
 
-      {open && (
-        <div
-          ref={menuRef}
-          className="kt-m3-select__menu"
-          data-placement={placement}
-          style={menuStyle}
-          onWheel={(event) => event.stopPropagation()}
-        >
-          {searchable && (
-            <div className="kt-m3-select__search">
-              <SearchRoundedIcon fontSize="small" aria-hidden="true" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={query}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setActiveIndex(0);
-                }}
-                onKeyDown={handleKeyDown}
-              />
-            </div>
-          )}
-
-          <ul
-            id={listboxId}
-            role="listbox"
-            className="kt-m3-select__list"
-            tabIndex={-1}
-          >
-            {filtered.length === 0 ? (
-              <li className="kt-m3-select__empty" role="presentation">
-                {emptyText}
-              </li>
-            ) : (
-              grouped.map((section, sectionIndex) => (
-                <li
-                  key={section.label || `group-${sectionIndex}`}
-                  role="presentation"
-                >
-                  {section.label && (
-                    <div className="kt-m3-select__group">{section.label}</div>
-                  )}
-                  {section.items.map(({ option, flatIndex }) => {
-                    const selected = option.value === value;
-                    const active = flatIndex === activeIndex;
-                    return (
-                      <div
-                        key={String(option.value)}
-                        ref={(el) => {
-                          optionRefs.current[flatIndex] = el;
-                        }}
-                        role="option"
-                        aria-selected={selected}
-                        aria-disabled={option.disabled}
-                        data-active={active ? "true" : "false"}
-                        className="kt-m3-select__option"
-                        onMouseEnter={() => {
-                          if (!option.disabled) setActiveIndex(flatIndex);
-                        }}
-                        onClick={() => commitOption(option)}
-                      >
-                        <span className="kt-m3-select__option-copy">
-                          {option.label}
-                        </span>
-                        {selected && (
-                          <CheckRoundedIcon
-                            className="kt-m3-select__option-check"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      )}
+      {menuNode && portalTarget
+        ? createPortal(menuNode, portalTarget)
+        : menuNode}
     </div>
   );
 }

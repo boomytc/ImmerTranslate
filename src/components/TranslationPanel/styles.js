@@ -296,17 +296,25 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 
 @container kt-translation-content (width < 460px) {
   .kt-translation-toolbar {
-    flex-wrap: wrap;
-    row-gap: 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
   .kt-translation-toolbar__service {
-    flex: 1 1 calc(100% - 44px);
+    flex: 0 1 112px;
+    min-width: 82px;
   }
   .kt-translation-toolbar__divider {
     display: none;
   }
   .kt-translation-toolbar__langs {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .kt-translation-toolbar__select.MuiInputBase-root {
+    height: 32px;
+  }
+  .kt-translation-toolbar__select .MuiSelect-select.MuiInputBase-input {
+    padding: 5px 22px 5px 8px;
   }
 }
 
@@ -327,16 +335,21 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   color: var(--kt-pri);
 }
 
-/* Editorial selectable reading block for translation output. */
+/* Editorial selectable reading block — shared surface, hairline separation. */
 .kt-translation-result {
   position: relative;
   display: flow-root;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--kt-linev);
-  border-radius: var(--kt-radius-surface, 12px);
-  background: var(--kt-sf1);
+  padding: 10px 2px;
+  border: 0;
+  border-top: 1px solid var(--kt-linev);
+  border-radius: 0;
+  background: transparent;
   color: var(--kt-on);
+}
+.kt-translation-result:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
 }
 .kt-translation-result--error {
   padding: 0;

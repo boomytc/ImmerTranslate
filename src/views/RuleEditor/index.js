@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Alert,
   Autocomplete,
@@ -33,22 +33,19 @@ import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
 import M3Theme from "../../hooks/M3Theme";
 import { SettingProvider } from "../../hooks/Setting";
 import { useI18n } from "../../hooks/I18n";
-import {
-  STOKEY_RULE_EDITOR_POSITION,
-  STOKEY_RULE_INSPECTOR_POSITION,
-} from "../../config";
+import { STOKEY_RULE_EDITOR_POSITION } from "../../config";
 import { describeElement } from "../../libs/ruleEditorDom";
 import {
   EMPTY_SELECTOR,
   SELECTOR_FIELDS,
   splitSelectorList,
 } from "../../libs/selectorList";
-import { limitNumber } from "../../libs/utils";
 import FloatingPanel from "./FloatingPanel";
 import EditorSelect, { EDITOR_MENU_PAPER_SX } from "./EditorSelect";
 import { getEditorPortalContainer } from "./portal";
 import usePanelPosition from "./usePanelPosition";
 import usePanelViewport from "./usePanelViewport";
+import ExpandInFlow from "../../components/ExpandInFlow";
 
 const selectorLabels = {
   selector: "target_selector",
@@ -253,40 +250,26 @@ function Notice({ session, state, t }) {
 function Editor({ session }) {
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const patternField = useRef(null);
+  const selectorInputRef = useRef(null);
   const [notificationHost, setNotificationHost] = useState(null);
   const i18n = useI18n();
   const t = (key) => i18n(`rule_editor_${key}`, key);
   const viewport = usePanelViewport();
   const mainPosition = usePanelPosition(STOKEY_RULE_EDITOR_POSITION);
-  const inspectorPosition = usePanelPosition(STOKEY_RULE_INSPECTOR_POSITION);
   const position = mainPosition.position || {
     x: viewport.x + viewport.w - MAIN_WIDTH - 12,
     y: viewport.y + 24,
-  };
-  const mainWidth = Math.min(MAIN_WIDTH, viewport.w - 24);
-  const inspectorWidth = Math.min(380, viewport.w - 24);
-  const mainX = limitNumber(
-    position.x,
-    viewport.x + 12,
-    viewport.x + viewport.w - mainWidth - 12
-  );
-  const besideX =
-    mainX - viewport.x >= inspectorWidth + 24
-      ? mainX - inspectorWidth - 12
-      : mainX + mainWidth + 12;
-  const adjacent = {
-    x: limitNumber(
-      besideX,
-      viewport.x + 12,
-      viewport.x + viewport.w - inspectorWidth - 12
-    ),
-    y: position.y + (viewport.w < mainWidth + inspectorWidth + 36 ? 64 : 0),
   };
   const rule = state.context?.effective;
   const busy = state.loading || state.saving;
   const inspectorVisible =
     state.inspectorOpen && !state.picking && !state.translated;
-  if (mainPosition.isLoading || inspectorPosition.isLoading) return null;
+  useEffect(() => {
+    if (inspectorVisible && !state.selected) {
+      selectorInputRef.current?.focus();
+    }
+  }, [inspectorVisible, state.selected]);
+  if (mainPosition.isLoading) return null;
   return (
     <>
       <FloatingPanel
@@ -780,6 +763,93 @@ function Editor({ session }) {
                     </Box>
                   )}
                 </Box>
+                <ExpandInFlow open={inspectorVisible}>
+                  <Stack
+                    component="section"
+                    aria-label={t(
+                      state.editing
+                        ? "editSelector"
+                        : state.selected
+                          ? "candidates"
+                          : "manualAdd"
+                    )}
+                    spacing={1.25}
+                    sx={{
+                      pt: 1.25,
+                      borderTop: "1px solid var(--kt-linev)",
+                    }}
+                  >
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      justifyContent="space-between"
+                    >
+                      <Typography
+                        variant="subtitle2"
+                        component="h3"
+                        sx={{ fontWeight: 600 }}
+                      >
+                        {t(
+                          state.editing
+                            ? "editSelector"
+                            : state.selected
+                              ? "candidates"
+                              : "manualAdd"
+                        )}
+                      </Typography>
+                      <IconButton
+                        size="small"
+                        title={t("closeInspector")}
+                        aria-label={t("closeInspector")}
+                        disabled={state.saving}
+                        onClick={() => session.closeInspector()}
+                      >
+                        <CloseRoundedIcon fontSize="small" />
+                      </IconButton>
+                    </Stack>
+                    {state.selected && (
+                      <Box
+                        sx={{
+                          maxHeight: 220,
+                          overflowY: "auto",
+                          overscrollBehavior: "contain",
+                          scrollbarWidth: "auto",
+                          scrollbarColor:
+                            "var(--kt-scrollbar-thumb) transparent",
+                        }}
+                      >
+                        <CandidateList {...{ session, state, t }} />
+                      </Box>
+                    )}
+                    <TextField
+                      inputRef={selectorInputRef}
+                      label={t("input")}
+                      variant="filled"
+                      multiline
+                      minRows={2}
+                      maxRows={4}
+                      size="small"
+                      disabled={busy}
+                      value={state.input}
+                      error={!!state.validation}
+                      helperText={
+                        state.validation ? t(state.validation) : undefined
+                      }
+                      onChange={(event) => session.setInput(event.target.value)}
+                      inputProps={{ spellCheck: false, style: codeStyle }}
+                    />
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      disabled={
+                        busy || !state.input.trim() || !!state.validation
+                      }
+                      onClick={() => session.commitInput()}
+                    >
+                      {t(state.editing ? "update" : "add")}
+                    </Button>
+                  </Stack>
+                </ExpandInFlow>
                 <Divider />
                 <Stack direction="row" justifyContent="space-between" gap={1}>
                   <Button
@@ -794,7 +864,7 @@ function Editor({ session }) {
                     size="small"
                     color="error"
                     disabled={busy}
-                    title={t("inheritHelp")}
+                    title={t("clearHelp")}
                     onClick={() =>
                       session.updateDraft({ [state.field]: EMPTY_SELECTOR })
                     }
@@ -807,84 +877,6 @@ function Editor({ session }) {
           )}
         </Stack>
       </FloatingPanel>
-      {inspectorVisible && (
-        <FloatingPanel
-          title={t(
-            state.editing
-              ? "editSelector"
-              : state.selected
-                ? "candidates"
-                : "manualAdd"
-          )}
-          moveLabel={t("moveInspector")}
-          position={inspectorPosition.position || adjacent}
-          onMove={inspectorPosition.onMove}
-          onMoveEnd={inspectorPosition.onMoveEnd}
-          width={380}
-          viewport={viewport}
-          bodySx={state.selected ? undefined : { display: "none" }}
-          actions={
-            <IconButton
-              size="small"
-              title={t("closeInspector")}
-              aria-label={t("closeInspector")}
-              disabled={state.saving}
-              onClick={() => session.closeInspector()}
-            >
-              <CloseRoundedIcon fontSize="small" />
-            </IconButton>
-          }
-          footer={
-            <Stack spacing={1.25}>
-              <TextField
-                label={t("input")}
-                variant="filled"
-                autoFocus={!state.selected}
-                multiline
-                minRows={2}
-                maxRows={4}
-                size="small"
-                disabled={busy}
-                value={state.input}
-                error={!!state.validation}
-                helperText={state.validation ? t(state.validation) : undefined}
-                onChange={(event) => session.setInput(event.target.value)}
-                inputProps={{ spellCheck: false, style: codeStyle }}
-              />
-              <Button
-                fullWidth
-                variant="contained"
-                disabled={busy || !state.input.trim() || !!state.validation}
-                onClick={() => session.commitInput()}
-              >
-                {t(state.editing ? "update" : "add")}
-              </Button>
-            </Stack>
-          }
-        >
-          {state.selected && (
-            <Stack spacing={1.5}>
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-              >
-                <Typography variant="body2" color="text.secondary">
-                  {i18n(selectorLabels[state.field])}
-                </Typography>
-                <Button
-                  size="small"
-                  disabled={busy}
-                  onClick={() => session.pick()}
-                >
-                  {t("pick")}
-                </Button>
-              </Stack>
-              <CandidateList {...{ session, state, t }} />
-            </Stack>
-          )}
-        </FloatingPanel>
-      )}
       <Box ref={setNotificationHost} />
       <Dialog
         open={!!state.confirmAction}
@@ -909,12 +901,15 @@ function Editor({ session }) {
         </DialogContent>
         <DialogActions sx={{ flexWrap: "wrap", gap: 1, px: 3, pb: 3 }}>
           <Button
+            variant="outlined"
             disabled={state.saving}
             onClick={() => session.emit({ confirmAction: "" })}
           >
             {t("continueEditing")}
           </Button>
           <Button
+            variant="text"
+            color="error"
             disabled={state.saving}
             onClick={() => session.confirmAction(false)}
           >

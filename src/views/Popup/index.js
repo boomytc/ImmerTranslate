@@ -6,10 +6,10 @@ import {
   useRef,
   useState,
 } from "react";
-import AutorenewRoundedIcon from "@mui/icons-material/AutorenewRounded";
 import Button from "@mui/material/Button";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
+import PanelShimmer from "../Selection/PanelShimmer";
 import { sendBgMsg } from "../../libs/msg";
 import { useI18n } from "../../hooks/I18n";
 import Header from "./Header";
@@ -273,10 +273,18 @@ function Trantab({ isSeparate = false }) {
     const loading = (
       <div
         className="kt-popup-loading"
-        role="status"
-        aria-label={i18n("popup_loading")}
+        style={{
+          padding: "16px",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "stretch",
+          justifyContent: "flex-start",
+        }}
       >
-        <AutorenewRoundedIcon />
+        <PanelShimmer
+          label={i18n("popup_loading")}
+          lines={["lg", "md", "sm"]}
+        />
       </div>
     );
     if (!isSeparate) return loading;
@@ -474,15 +482,33 @@ export default function Popup() {
             pageSwitch={pageSwitch}
             setting={setting}
             setRule={setRule}
-            handleOpenSetting={handleOpenSetting}
           />
         ) : isLoading ? (
           <div
             className="kt-popup-loading"
             role="status"
             aria-label={i18n("popup_loading")}
+            style={{
+              padding: "16px",
+              minHeight: 240,
+              display: "flex",
+              flexDirection: "column",
+              gap: 14,
+              alignItems: "stretch",
+              justifyContent: "flex-start",
+            }}
           >
-            <AutorenewRoundedIcon />
+            <div
+              style={{
+                height: 52,
+                borderRadius: 12,
+                background: "var(--kt-sf2)",
+              }}
+            />
+            <PanelShimmer
+              label={i18n("popup_loading")}
+              lines={["lg", "md", "sm"]}
+            />
           </div>
         ) : (
           <div className="kt-popup-empty">

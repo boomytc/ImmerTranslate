@@ -7,7 +7,16 @@ import { DEFAULT_FAB, normalizeFabAppearance } from "../config/fab";
 
 // Keep the content button and its settings preview visually identical.
 const FloatingButton = forwardRef(function FloatingButton(
-  { size, opensMenu = true, open = false, className = "", style, ...props },
+  {
+    size,
+    opensMenu = true,
+    open = false,
+    translated = false,
+    translating = false,
+    className = "",
+    style,
+    ...props
+  },
   ref
 ) {
   const { size: buttonSize } = normalizeFabAppearance({ size });
@@ -16,10 +25,14 @@ const FloatingButton = forwardRef(function FloatingButton(
     <Fab
       {...props}
       ref={ref}
-      className={`kt-content-fab ${className}`.trim()}
+      data-translated={translated ? "true" : "false"}
+      data-translating={translating ? "true" : "false"}
+      className={`kt-content-fab ${translating ? "kt-border-beam" : ""} ${
+        translated ? "kt-content-fab--translated" : ""
+      } ${className}`.trim()}
       style={{
         "--kt-fab-size": `${buttonSize}px`,
-        "--kt-fab-icon-size": `${Math.max(16, (buttonSize * 24) / DEFAULT_FAB.size)}px`,
+        "--kt-fab-icon-size": `${Math.max(16, (buttonSize * 22) / DEFAULT_FAB.size)}px`,
         "--kt-fab-radius": `${buttonSize / 2}px`,
         ...style,
       }}

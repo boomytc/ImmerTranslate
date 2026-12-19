@@ -1,7 +1,8 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { apiDict } from "../../apis";
 import { useI18n } from "../../hooks/I18n";
@@ -47,16 +48,29 @@ export default function AiDictCont({
   const [markdown, setMarkdown] = useState("");
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const activeKeyRef = useRef(null);
   const apiSettingKey = JSON.stringify(apiSetting || {});
   const errorText = failure
     ? i18n(selectionTranslateFailureKey(failure, apiSetting))
     : "";
+
+  const handleStop = () => {
+    const key = activeKeyRef.current;
+    const pending = key ? pendingRequests.get(key) : null;
+    if (pending) {
+      pending.controller.abort();
+      pendingRequests.delete(key);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
     if (!text?.trim() || !apiSetting?.apiSlug) {
       setMarkdown("");
       setLoading(false);
       setFailure(null);
+      activeKeyRef.current = null;
       return;
     }
 
@@ -68,6 +82,7 @@ export default function AiDictCont({
       apiSettingKey,
       context,
     });
+    activeKeyRef.current = requestKey;
 
     const handleStreamChunk = ({ markdown: chunkMarkdown }) => {
       if (active && chunkMarkdown) {
@@ -140,14 +155,38 @@ export default function AiDictCont({
         pendingRequests.delete(requestKey);
       }
     };
-  }, [text, fromLang, toLang, apiSettingKey, context]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, fromLang, toLang, apiSettingKey, context, retryCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (errorText) {
-    return <Alert severity="error">{errorText}</Alert>;
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => setRetryCount((n) => n + 1)}
+          >
+            {i18n("retry_label")}
+          </Button>
+        }
+      >
+        {errorText}
+      </Alert>
+    );
   }
 
   if (loading && !markdown) {
-    return <PanelShimmer label={i18n("popup_translating")} />;
+    return (
+      <Box>
+        <PanelShimmer label={i18n("popup_translating")} />
+        <Box sx={{ mt: 0.75, display: "flex", justifyContent: "flex-end" }}>
+          <Button size="small" variant="text" onClick={handleStop}>
+            {i18n("stop_generating")}
+          </Button>
+        </Box>
+      </Box>
+    );
   }
 
   if (!markdown) {
@@ -157,10 +196,9 @@ export default function AiDictCont({
   return (
     <Box
       sx={{
-        display: "grid",
-        gridTemplateColumns: "minmax(0, 1fr) auto",
-        columnGap: 1,
-        alignItems: "start",
+        display: "flex",
+        flexDirection: "column",
+        gap: 0.5,
         fontSize: "var(--kt-text-body, 14px)",
         lineHeight: 1.6,
         "& h1, & h2, & h3, & h4, & h5, & h6": {
@@ -191,40 +229,50 @@ export default function AiDictCont({
         },
       }}
     >
+      {/* 固定顶部操作栏，避免流式结束时文案消失导致 Markdown 宽度突变约 140px */}
       <Box
         sx={{
-          gridColumn: 2,
-          gridRow: 1,
           display: "flex",
           alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
+          minHeight: 28,
         }}
       >
-        {loading && (
-          <span
-            className="kt-translation-result__streaming"
-            role="status"
-            style={{ marginInlineEnd: 4 }}
-          >
-            <span className="kt-ai-pulse-dot" aria-hidden="true" />
-            {i18n("ai_streaming_status")}
-          </span>
-        )}
-        <BrowserTtsBtn
-          text={text}
-          lang={speechLang || fromLang || "en-US"}
-          title={i18n("read_aloud")}
-        />
-        <CopyBtn
-          text={markdown}
-          title={i18n("copy")}
-          copiedLabel={i18n("copy_success", "Copied")}
-        />
+        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+          {loading && (
+            <span className="kt-translation-result__streaming" role="status">
+              <span className="kt-ai-pulse-dot" aria-hidden="true" />
+              {i18n("ai_streaming_status")}
+            </span>
+          )}
+        </Box>
+        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+          {loading && (
+            <Button
+              size="small"
+              variant="text"
+              onClick={handleStop}
+              sx={{ minWidth: "auto", px: 0.75, minHeight: 26, fontSize: 12 }}
+            >
+              {i18n("stop_generating")}
+            </Button>
+          )}
+          <BrowserTtsBtn
+            text={text}
+            lang={speechLang || fromLang || "en-US"}
+            title={i18n("read_aloud")}
+          />
+          <CopyBtn
+            text={markdown}
+            title={i18n("copy")}
+            copiedLabel={i18n("copy_success", "Copied")}
+          />
+        </Box>
       </Box>
       <Typography
         component="div"
         sx={{
-          gridColumn: 1,
-          gridRow: 1,
           minWidth: 0,
           fontSize: "var(--kt-text-body, 14px)",
           lineHeight: 1.6,

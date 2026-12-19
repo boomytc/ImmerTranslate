@@ -74,10 +74,10 @@ import { tryClearCaches } from "../../libs/cache";
 import { kissLog } from "../../libs/log";
 import { getDomainOptions, truncateMiddle } from "../../libs/url";
 import { confirmPageAction, undoTranboxTransOpen } from "./confirmPageAction";
-import {
-  getCompactStylePreviewCode,
-  useAllTextStyles,
-} from "../../hooks/CustomStyles";
+import { useAllTextStyles } from "../../hooks/CustomStyles";
+import { OPT_STYLE_FUN } from "../../config/styles";
+import ExpandInFlow from "../../components/ExpandInFlow";
+import M3Select from "../../components/M3Select";
 import { useOverviewShortcuts } from "../../hooks/Commands";
 import {
   isInBlacklist,
@@ -91,7 +91,6 @@ import { getApiDisplayName } from "../../hooks/Api";
 import { configuredByokApis, isMissingRequiredApiKey } from "../../libs/apiKey";
 import { COLLAPSED_SERVICE_LIMIT, getVisibleServices } from "./services";
 import CompactLanguageSelect from "./CompactLanguageSelect";
-import PopupStylePreview from "./PopupStylePreview";
 import { queryPopupData } from "./loadData";
 import { useConfirmedPopupUpdate } from "./useConfirmedPopupUpdate";
 import { isPageSwitch, PAGE_SWITCH } from "../../libs/pageSwitch";
@@ -123,28 +122,12 @@ function popupSavedRule(rule, pattern) {
   return saved;
 }
 
-function resolvePopupTextStyles(allTextStyles, activeStyleSlug, expanded) {
-  if (expanded) return allTextStyles;
-
-  const activeStyle = allTextStyles.find(
-    (style) => style.styleSlug === activeStyleSlug
-  );
-  const seen = new Set();
-  return [activeStyle, ...allTextStyles]
-    .filter(Boolean)
-    .filter((style) => {
-      if (seen.has(style.styleSlug)) return false;
-      seen.add(style.styleSlug);
-      return true;
-    })
-    .slice(0, 5);
-}
+const POPUP_FUN_STYLE_SET = new Set(OPT_STYLE_FUN);
 
 export default function PopupCont({
   rule,
   setting,
   setRule,
-  handleOpenSetting,
   targetTab,
   documentInfo,
   isVisible = true,
@@ -173,7 +156,6 @@ export default function PopupCont({
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showAllServices, setShowAllServices] = useState(false);
-  const [showAllStyles, setShowAllStyles] = useState(false);
   const [translationBusy, setTranslationBusy] = useState(false);
   const [translationTogglePending, setTranslationTogglePending] =
     useState(false);
@@ -201,14 +183,17 @@ export default function PopupCont({
     capabilities?.pageTranslation !== false && !pageBlocked;
   const canEditRule = isTopFrame && capabilities?.ruleEditor !== false;
   const { allTextStyles } = useAllTextStyles();
-  const visiblePopupTextStyles = useMemo(
-    () => resolvePopupTextStyles(allTextStyles, rule?.textStyle, showAllStyles),
-    [allTextStyles, rule?.textStyle, showAllStyles]
+  const groupedStyleOptions = useMemo(
+    () =>
+      allTextStyles.map((style) => ({
+        value: style.styleSlug,
+        label: style.styleName || style.styleSlug,
+        group: POPUP_FUN_STYLE_SET.has(style.styleSlug)
+          ? i18n("style_group_fun")
+          : i18n("style_group_recommended"),
+      })),
+    [allTextStyles, i18n]
   );
-  const hiddenStyleCount = allTextStyles.length - visiblePopupTextStyles.length;
-  const styleDisclosureLabel = showAllStyles
-    ? `${i18n("popup_collapse")}: ${i18n("popup_all_styles")}`
-    : `${i18n("popup_all_styles")} (${hiddenStyleCount})`;
 
   const showMessage = useCallback((message, severity = "success") => {
     setSnackbar({
@@ -509,7 +494,12 @@ export default function PopupCont({
         busyTimerRef.current = null;
       }
       setPageSwitch(enabled ? PAGE_SWITCH.ON : PAGE_SWITCH.OFF);
-      setTranslationBusy(true);
+      // 仅在真实请求超过 150ms 仍未完成时展示轻态忙碌指示，不再使用 900ms 假进度条
+      busyTimerRef.current = window.setTimeout(() => {
+        if (activeRef.current && translationTogglePendingRef.current) {
+          setTranslationBusy(true);
+        }
+      }, 150);
       try {
         const response = await dispatchPageAction(MSG_TRANS_TOGGLE, {
           enabled,
@@ -527,23 +517,18 @@ export default function PopupCont({
           }
         }
         setPageSwitch(confirmed);
-
-        // The card already shows successful state changes. Reserve snackbars
-        // for failures so they do not obscure the other translation controls.
-        busyTimerRef.current = window.setTimeout(
-          () => {
-            setTranslationBusy(false);
-          },
-          confirmed === PAGE_SWITCH.ON ? 900 : 0
-        );
       } catch (error) {
         if (!activeRef.current) return;
         kissLog("toggle translation", error);
         setPageSwitch(previousPageSwitch);
-        setTranslationBusy(false);
         showMessage(i18n("rule_toggle_failed"), "error");
       } finally {
+        if (busyTimerRef.current) {
+          window.clearTimeout(busyTimerRef.current);
+          busyTimerRef.current = null;
+        }
         if (activeRef.current) {
+          setTranslationBusy(false);
           translationTogglePendingRef.current = false;
           setTranslationTogglePending(false);
         }
@@ -1049,15 +1034,10 @@ export default function PopupCont({
   const heroDisabled = !canTranslatePage || pageSwitch === PAGE_SWITCH.PAUSED;
   const heroActive = translationEnabled && !missingApiKey;
   const heroBusy = translationBusy && !missingApiKey;
-  const pageShortcutLabel = shortcutMap.page.join("+");
   const serviceRoute = [activeServiceName, targetShortName]
     .filter(Boolean)
-    .join(" → ");
-  const enabledSummary = [
-    i18n("popup_enabled"),
-    serviceRoute,
-    pageShortcutLabel,
-  ]
+    .join(" · ");
+  const enabledSummary = [i18n("popup_enabled"), serviceRoute]
     .filter(Boolean)
     .join(" · ");
   const isAutoSource =
@@ -1073,28 +1053,36 @@ export default function PopupCont({
     : `${i18n("popup_more_services")} (${hiddenServiceCount})`;
 
   const advancedRows = [
-    ["transOnly", i18n("show_only_translations"), transOnly === "true"],
     ["hasRichText", i18n("richtext_alt"), hasRichText === "true"],
     ["scanAll", i18n("scan_all_nodes"), scanAll === "true"],
     ["isPlainText", i18n("plain_text_translate"), isPlainText],
     ["autoScan", i18n("autoscan_alt"), autoScan === "true"],
   ];
 
-  const renderPopupStyleChip = (style) => (
-    <button
-      type="button"
-      className="kt-popup-style-chip"
-      aria-pressed={style.styleSlug === textStyle}
-      key={style.styleSlug}
-      onClick={() => putRuleValue("textStyle", style.styleSlug)}
-    >
-      <PopupStylePreview
-        styleSlug={style.styleSlug}
-        previewCode={getCompactStylePreviewCode(style)}
-        label={i18n("style_preview_translation")}
-      />
-      <small>{style.styleName}</small>
-    </button>
+  const handleRestoreBlockedFeature = useCallback(
+    async (featureKey) => {
+      try {
+        await updateSetting((prev) => {
+          const target = prev?.[featureKey] || {};
+          const nextList = matchingBlacklistEntries(
+            target.blacklist || "",
+            currentHref
+          ).reduce(
+            (list, entry) => removeBlacklistEntry(list, entry),
+            target.blacklist || ""
+          );
+          return {
+            ...prev,
+            [featureKey]: { ...target, blacklist: nextList },
+          };
+        });
+        showMessage(i18n("save_success"));
+      } catch (error) {
+        kissLog("restore blocked feature", error);
+        showMessage(i18n("error_got_some_wrong"), "error");
+      }
+    },
+    [currentHref, i18n, showMessage, updateSetting]
   );
 
   return (
@@ -1192,6 +1180,40 @@ export default function PopupCont({
       )}
 
       {canTranslatePage && (
+        <div className="kt-popup-display-row">
+          <div
+            className="kt-popup-display-modes"
+            role="group"
+            aria-label={i18n("fab_translation_mode")}
+          >
+            <button
+              type="button"
+              className="kt-popup-display-mode"
+              aria-pressed={transOnly !== "true"}
+              onClick={() => putRuleValue("transOnly", "false")}
+            >
+              {i18n("fab_bilingual")}
+            </button>
+            <button
+              type="button"
+              className="kt-popup-display-mode"
+              aria-pressed={transOnly === "true"}
+              onClick={() => putRuleValue("transOnly", "true")}
+            >
+              {i18n("show_only_translations")}
+            </button>
+          </div>
+          <M3Select
+            compact
+            value={textStyle}
+            ariaLabel={i18n("text_style")}
+            options={groupedStyleOptions}
+            onChange={(nextStyle) => putRuleValue("textStyle", nextStyle)}
+          />
+        </div>
+      )}
+
+      {canTranslatePage && (
         <div className="kt-popup-services-block">
           <div className="kt-popup-section-label">
             {i18n("translate_service")}
@@ -1243,34 +1265,28 @@ export default function PopupCont({
             </div>
           )}
           {supportsModel && (
-            <label className="kt-popup-model-row" htmlFor={modelSelectId}>
-              <span className="kt-popup-model-label">{i18n("fab_model")}</span>
-              <span className="kt-popup-model-select-wrap">
-                <select
-                  id={modelSelectId}
-                  className="kt-popup-model-select"
-                  aria-label={i18n("fab_model")}
-                  title={selectedModel}
-                  value={
-                    modelOptions.includes(selectedModel) ? selectedModel : ""
-                  }
-                  onChange={(event) => handleSelectModel(event.target.value)}
-                >
-                  {!selectedModel && (
-                    <option value="">{i18n("fab_model")}</option>
-                  )}
-                  {modelOptions.map((model) => (
-                    <option key={model} value={model} title={model}>
-                      {model}
-                    </option>
-                  ))}
-                </select>
-                <ExpandMoreRoundedIcon
-                  className="kt-popup-model-chevron"
-                  aria-hidden="true"
-                />
+            <div className="kt-popup-model-row">
+              <span className="kt-popup-model-label" id={modelSelectId}>
+                {i18n("fab_model")}
               </span>
-            </label>
+              <M3Select
+                compact
+                ariaLabelledBy={modelSelectId}
+                ariaLabel={i18n("fab_model")}
+                placeholder={i18n("fab_model")}
+                searchable={modelOptions.length > 8}
+                searchPlaceholder={i18n("search_placeholder")}
+                emptyText={i18n("no_options_found")}
+                value={
+                  modelOptions.includes(selectedModel) ? selectedModel : ""
+                }
+                options={modelOptions.map((model) => ({
+                  value: model,
+                  label: model,
+                }))}
+                onChange={(nextModel) => handleSelectModel(nextModel)}
+              />
+            </div>
           )}
         </div>
       )}
@@ -1283,25 +1299,19 @@ export default function PopupCont({
           {domainOptions.length > 0 && (
             <>
               <div className="kt-popup-site__top">
-                <span className="kt-popup-site__select-wrap">
-                  <select
-                    className="kt-popup-site__select"
+                <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+                  <M3Select
+                    compact
+                    ariaLabel={i18n("domain")}
                     value={selectedDomain}
-                    aria-label={i18n("domain")}
-                    title={selectedDomain}
-                    onChange={(event) => setSelectedDomain(event.target.value)}
-                  >
-                    {domainOptions.map((domain) => (
-                      <option key={domain} value={domain} title={domain}>
-                        {truncateMiddle(domain)}
-                      </option>
-                    ))}
-                  </select>
-                  <ExpandMoreRoundedIcon
-                    className="kt-popup-site__chevron"
-                    aria-hidden="true"
+                    options={domainOptions.map((domain) => ({
+                      value: domain,
+                      label: truncateMiddle(domain),
+                      keywords: domain,
+                    }))}
+                    onChange={(nextDomain) => setSelectedDomain(nextDomain)}
                   />
-                </span>
+                </div>
                 {pageBlocked && (
                   <span className="kt-popup-site__status kt-popup-site__status--blocked">
                     {i18n("popup_domain_blocked")}
@@ -1314,8 +1324,8 @@ export default function PopupCont({
                 }`}
               >
                 <Button
-                  variant="contained"
-                  color="secondary"
+                  variant="outlined"
+                  color="primary"
                   onClick={handleSaveRule}
                   disabled={!canTranslatePage}
                 >
@@ -1323,8 +1333,8 @@ export default function PopupCont({
                 </Button>
                 {!pageBlocked && (
                   <Button
-                    variant="outlined"
-                    color="primary"
+                    variant="text"
+                    color="error"
                     onClick={handleAddToBlacklist}
                   >
                     {i18n("add_to_blacklist")}
@@ -1339,8 +1349,9 @@ export default function PopupCont({
                 <li key={`${entry}-${index}`}>
                   <span className="kt-popup-blacklist__entry">{entry}</span>
                   <Button
-                    variant="contained"
+                    variant="outlined"
                     color="error"
+                    size="small"
                     onClick={() => void handleRemoveBlacklistEntry(entry)}
                   >
                     {i18n("remove_from_blacklist")}
@@ -1349,122 +1360,64 @@ export default function PopupCont({
               ))}
             </ul>
           )}
-        </div>
-      )}
-
-      {canTranslatePage && domainOptions.length > 0 && (
-        <div className="kt-popup-site-policy">
-          <div className="kt-popup-section-label">
-            {i18n("site_trans_policy")}
-          </div>
-          {sitePolicyError && (
-            <p className="kt-popup-site-policy__error" role="alert">
-              {sitePolicyError}
-            </p>
+          {canTranslatePage && domainOptions.length > 0 && (
+            <>
+              {sitePolicyError && (
+                <p className="kt-popup-site-policy__error" role="alert">
+                  {sitePolicyError}
+                </p>
+              )}
+              <div
+                className="kt-popup-policy-modes"
+                role="group"
+                aria-label={i18n("site_trans_policy")}
+                aria-busy={rulesLoading}
+              >
+                {SITE_TRANS_OPEN_OPTIONS.map(({ value, labelKey }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`kt-popup-policy-mode ${
+                      !rulesLoading && siteTransOpen === value
+                        ? "kt-popup-policy-mode--active"
+                        : ""
+                    }`}
+                    aria-pressed={!rulesLoading && siteTransOpen === value}
+                    disabled={rulesLoading}
+                    onClick={() => void handleSelectSitePolicy(value)}
+                  >
+                    {i18n(labelKey)}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
-          <div
-            className="kt-popup-policy-modes"
-            role="group"
-            aria-label={i18n("site_trans_policy")}
-            aria-busy={rulesLoading}
-          >
-            {SITE_TRANS_OPEN_OPTIONS.map(({ value, labelKey }) => (
-              <button
-                key={value}
-                type="button"
-                className={`kt-popup-policy-mode ${
-                  !rulesLoading && siteTransOpen === value
-                    ? "kt-popup-policy-mode--active"
-                    : ""
-                }`}
-                aria-pressed={!rulesLoading && siteTransOpen === value}
-                disabled={rulesLoading}
-                onClick={() => void handleSelectSitePolicy(value)}
-              >
-                {i18n(labelKey)}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="kt-popup-quick-toggles">
-        <div className="kt-popup-quick-toggles__head">
-          <div className="kt-popup-section-label">{i18n("quick_toggles")}</div>
-        </div>
-        <div className="kt-popup-quick-toggles__list">
-          <div className="kt-popup-toggle-row">
-            <span className="kt-popup-toggle-row__label-wrap">
-              <label
-                htmlFor="kt-popup-fab-global-switch"
-                className="kt-popup-toggle-row__label"
-              >
-                {i18n("fab_global_switch")}
-              </label>
-              {canTranslatePage && domainOptions.length > 0 && (
+          {(selectionBlockedOnSite || inputBlockedOnSite) && (
+            <div className="kt-popup-site__restore-row">
+              {selectionBlockedOnSite && (
                 <button
                   type="button"
-                  className="kt-popup-toggle-row__inline-action"
-                  disabled={fabLoading || !fabPageReady}
-                  onClick={() => void handleToggleSiteFab()}
+                  className="kt-popup-site__restore-btn"
+                  onClick={() =>
+                    void handleRestoreBlockedFeature("tranboxSetting")
+                  }
                 >
-                  {i18n(
-                    isCurrentSiteFabVisible
-                      ? "hide_fab_on_site"
-                      : "show_fab_on_site"
-                  )}
+                  {`${i18n("selection_translate")} · ${i18n("remove_from_blacklist")}`}
                 </button>
               )}
-            </span>
-            <Switch
-              id="kt-popup-fab-global-switch"
-              size="small"
-              checked={!fabLoading && !fabData?.isHide}
-              disabled={fabLoading || !fabPageReady}
-              onChange={(_event, checked) =>
-                void handleToggleGlobalFab(checked)
-              }
-              inputProps={{ "aria-label": i18n("fab_global_switch") }}
-            />
-          </div>
-          <label className="kt-popup-toggle-row" htmlFor={selectionSwitchId}>
-            <span className="kt-popup-toggle-row__label">
-              {i18n("selection_translate")}
-              {selectionBlockedOnSite ? (
-                <span className="kt-popup-toggle-row__meta">
-                  {` · ${i18n("selection_translate_site_blocked")}`}
-                </span>
-              ) : null}
-            </span>
-            <Switch
-              id={selectionSwitchId}
-              size="small"
-              checked={selectionTranslateOpen}
-              onChange={(_event, checked) =>
-                void handleToggleSelectionTranslate(checked)
-              }
-              inputProps={{ "aria-label": i18n("selection_translate") }}
-            />
-          </label>
-          <label className="kt-popup-toggle-row" htmlFor={inputDotSwitchId}>
-            <span className="kt-popup-toggle-row__label">
-              {i18n("input_dot_switch")}
-              {inputBlockedOnSite ? (
-                <span className="kt-popup-toggle-row__meta">
-                  {` · ${i18n("selection_translate_site_blocked")}`}
-                </span>
-              ) : null}
-            </span>
-            <Switch
-              id={inputDotSwitchId}
-              size="small"
-              checked={inputDotVisible}
-              onChange={(_event, checked) => void handleToggleInputDot(checked)}
-              inputProps={{ "aria-label": i18n("input_dot_switch") }}
-            />
-          </label>
+              {inputBlockedOnSite && (
+                <button
+                  type="button"
+                  className="kt-popup-site__restore-btn"
+                  onClick={() => void handleRestoreBlockedFeature("inputRule")}
+                >
+                  {`${i18n("input_translate")} · ${i18n("remove_from_blacklist")}`}
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       <div className="kt-popup-disclosure-row">
         <button
@@ -1479,88 +1432,131 @@ export default function PopupCont({
         </button>
       </div>
 
-      <div
-        id={advancedPanelId}
-        className="kt-popup-advanced"
-        hidden={!showAdvanced}
-      >
-        {showAdvanced && (
-          <>
-            {canTranslatePage && (
-              <>
-                <div>
-                  <div className="kt-popup-section-label">
-                    {i18n("text_style")}
-                  </div>
-                  <div className="kt-popup-style-chips">
-                    {visiblePopupTextStyles.map(renderPopupStyleChip)}
-                    {allTextStyles.length > 5 && (
-                      <button
-                        type="button"
-                        className="kt-popup-style-chip kt-popup-style-more"
-                        aria-label={styleDisclosureLabel}
-                        aria-expanded={showAllStyles}
-                        title={styleDisclosureLabel}
-                        onClick={() => setShowAllStyles((current) => !current)}
-                      >
-                        {showAllStyles
-                          ? i18n("popup_collapse")
-                          : `+${hiddenStyleCount}`}
-                        <ExpandMoreRoundedIcon aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="kt-popup-advanced-grid">
-                  {advancedRows.map(([name, label, checked]) => {
-                    const rowId = `${advancedPanelId}-${name}`;
-                    return (
-                      <label
-                        className="kt-popup-advanced-row"
-                        htmlFor={rowId}
-                        key={name}
-                      >
-                        <span>{label}</span>
-                        <Switch
-                          id={rowId}
-                          size="small"
-                          checked={checked}
-                          onChange={(event) =>
-                            putRuleValue(
-                              name,
-                              event.target.checked ? "true" : "false"
-                            )
-                          }
-                          inputProps={{ "aria-label": label }}
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-            <div className="kt-popup-advanced-tools">
-              {canEditRule && (
-                <Button
-                  variant="text"
-                  startIcon={<EditRoundedIcon />}
-                  onClick={handleOpenRuleEditor}
-                >
-                  {i18n("rule_editor_open")}
-                </Button>
-              )}
+      <ExpandInFlow id={advancedPanelId} open={showAdvanced}>
+        <div className="kt-popup-advanced">
+          <div className="kt-popup-quick-toggles">
+            <div className="kt-popup-quick-toggles__head">
+              <div className="kt-popup-section-label">
+                {i18n("quick_toggles")}
+              </div>
+            </div>
+            <div className="kt-popup-quick-toggles__list">
+              <div className="kt-popup-toggle-row">
+                <span className="kt-popup-toggle-row__label-wrap">
+                  <label
+                    htmlFor="kt-popup-fab-global-switch"
+                    className="kt-popup-toggle-row__label"
+                  >
+                    {i18n("fab_global_switch")}
+                  </label>
+                  {canTranslatePage && domainOptions.length > 0 && (
+                    <button
+                      type="button"
+                      className="kt-popup-toggle-row__inline-action"
+                      disabled={fabLoading || !fabPageReady}
+                      onClick={() => void handleToggleSiteFab()}
+                    >
+                      {i18n(
+                        isCurrentSiteFabVisible
+                          ? "hide_fab_on_site"
+                          : "show_fab_on_site"
+                      )}
+                    </button>
+                  )}
+                </span>
+                <Switch
+                  id="kt-popup-fab-global-switch"
+                  size="small"
+                  checked={!fabLoading && !fabData?.isHide}
+                  disabled={fabLoading || !fabPageReady}
+                  onChange={(_event, checked) =>
+                    void handleToggleGlobalFab(checked)
+                  }
+                  inputProps={{ "aria-label": i18n("fab_global_switch") }}
+                />
+              </div>
+              <label
+                className="kt-popup-toggle-row"
+                htmlFor={selectionSwitchId}
+              >
+                <span className="kt-popup-toggle-row__label">
+                  {i18n("selection_translate")}
+                </span>
+                <Switch
+                  id={selectionSwitchId}
+                  size="small"
+                  checked={selectionTranslateOpen}
+                  onChange={(_event, checked) =>
+                    void handleToggleSelectionTranslate(checked)
+                  }
+                  inputProps={{ "aria-label": i18n("selection_translate") }}
+                />
+              </label>
+              <label className="kt-popup-toggle-row" htmlFor={inputDotSwitchId}>
+                <span className="kt-popup-toggle-row__label">
+                  {i18n("input_dot_switch")}
+                </span>
+                <Switch
+                  id={inputDotSwitchId}
+                  size="small"
+                  checked={inputDotVisible}
+                  onChange={(_event, checked) =>
+                    void handleToggleInputDot(checked)
+                  }
+                  inputProps={{ "aria-label": i18n("input_dot_switch") }}
+                />
+              </label>
+            </div>
+          </div>
+          {canTranslatePage && (
+            <div className="kt-popup-advanced-grid">
+              {advancedRows.map(([name, label, checked]) => {
+                const rowId = `${advancedPanelId}-${name}`;
+                return (
+                  <label
+                    className="kt-popup-advanced-row"
+                    htmlFor={rowId}
+                    key={name}
+                  >
+                    <span>{label}</span>
+                    <Switch
+                      id={rowId}
+                      size="small"
+                      checked={checked}
+                      onChange={(event) =>
+                        putRuleValue(
+                          name,
+                          event.target.checked ? "true" : "false"
+                        )
+                      }
+                      inputProps={{ "aria-label": label }}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <div className="kt-popup-advanced-tools">
+            {canEditRule && (
               <Button
                 variant="text"
-                startIcon={<DeleteSweepRoundedIcon />}
-                onClick={handleClearCache}
-                aria-label={i18n("clear_cache")}
+                startIcon={<EditRoundedIcon />}
+                onClick={handleOpenRuleEditor}
               >
-                {i18n("clear_cache")}
+                {i18n("rule_editor_open")}
               </Button>
-            </div>
-          </>
-        )}
-      </div>
+            )}
+            <Button
+              variant="text"
+              startIcon={<DeleteSweepRoundedIcon />}
+              onClick={handleClearCache}
+              aria-label={i18n("clear_cache")}
+            >
+              {i18n("clear_cache")}
+            </Button>
+          </div>
+        </div>
+      </ExpandInFlow>
 
       <footer className="kt-popup-footer">
         {[
@@ -1591,10 +1587,6 @@ export default function PopupCont({
               ))}
             </span>
           ))}
-        <span className="kt-popup-footer__spacer" />
-        <Button variant="text" onClick={handleOpenSetting}>
-          {i18n("popup_all_settings")}
-        </Button>
       </footer>
 
       <Snackbar

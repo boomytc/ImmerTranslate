@@ -1,29 +1,29 @@
 import TranslateRoundedIcon from "@mui/icons-material/TranslateRounded";
-import { DEFAULT_FAB, normalizeFabAppearance } from "../../config/fab";
-import { TRANBTN_SIZE } from "../../hooks/useSelectionController";
+
+const DEFAULT_TRANBTN_SIZE = 30;
 
 /**
- * Floating trigger shown next to a page selection.
+ * 贴近选区展示的独立 30px 紧凑划词触发按钮（与页面悬浮球尺寸解耦）。
  *
  * @param {Object} props
  * @param {Function} props.onTrigger - Translation trigger callback.
  * @param {string} props.btnEvent - React event prop used for activation.
  * @param {Object} props.position - Final viewport coordinates as { x, y }.
  * @param {string} props.label - Accessible button label.
- * @param {number} props.size - Button size in pixels (aligned with FAB size).
+ * @param {number} [props.size=30] - Button size in pixels.
  */
 export default function TranBtn({
   onTrigger,
   btnEvent,
   position,
   label = "Translate selection",
-  size = TRANBTN_SIZE,
+  size = DEFAULT_TRANBTN_SIZE,
 }) {
   const buttonSize =
     typeof size === "number" && Number.isFinite(size)
-      ? normalizeFabAppearance({ size }).size
-      : TRANBTN_SIZE;
-  const iconSize = Math.max(16, (buttonSize * 24) / DEFAULT_FAB.size);
+      ? Math.max(24, Math.min(40, Math.round(size)))
+      : DEFAULT_TRANBTN_SIZE;
+  const iconSize = Math.round(buttonSize * 0.56);
 
   const dynamicTriggerProps =
     btnEvent === "onClick" ? {} : { [btnEvent]: onTrigger };

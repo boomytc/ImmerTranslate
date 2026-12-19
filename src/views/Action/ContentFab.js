@@ -1,4 +1,3 @@
-import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import TranslateRoundedIcon from "@mui/icons-material/TranslateRounded";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -10,7 +9,6 @@ import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import ThemeProvider from "../../hooks/M3Theme";
 import Draggable from "./Draggable";
 import { SettingProvider } from "../../hooks/Setting";
-import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
 import {
@@ -187,6 +185,38 @@ function ContentFabContent({
     if (restoreFocus) anchorRef.current?.focus();
   }, []);
 
+  const undoStartedAtRef = useRef(0);
+  const undoRemainingRef = useRef(4500);
+  const [undoPaused, setUndoPaused] = useState(false);
+
+  const finishUndoToast = useCallback(
+    (savedConfig) => {
+      pendingDomainRef.current = "";
+      savedConfirmedRef.current = false;
+      setUndoToast({ open: false, domain: "" });
+      releaseVisibilityHold();
+      void processActions?.({
+        action: MSG_FAB_TOGGLE,
+        args: savedConfig ? { fabConfig: savedConfig } : {},
+      });
+    },
+    [processActions, releaseVisibilityHold]
+  );
+
+  const scheduleUndoFinish = useCallback(
+    (savedConfig, delayMs) => {
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      undoStartedAtRef.current = Date.now();
+      undoRemainingRef.current = delayMs;
+      undoTimerRef.current = window.setTimeout(() => {
+        finishUndoToast(savedConfig);
+      }, delayMs);
+    },
+    [finishUndoToast]
+  );
+
+  const savedConfigRef = useRef(null);
+
   const handleHideOnSite = useCallback(async () => {
     closeMenu();
     setShowFab(false);
@@ -227,27 +257,17 @@ function ContentFabContent({
         return;
       }
     }
+    savedConfigRef.current = savedConfig;
+    setUndoPaused(false);
     setUndoToast({ open: true, domain });
-    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
-    undoTimerRef.current = window.setTimeout(() => {
-      pendingDomainRef.current = "";
-      savedConfirmedRef.current = false;
-      setUndoToast({ open: false, domain: "" });
-      // 撤销条还在时不能按新配置销毁悬浮球，否则提示会把计时器一起卸掉。
-      // 配置先进入管理器，到点后再按本页网址计算显隐。
-      releaseVisibilityHold();
-      void processActions?.({
-        action: MSG_FAB_TOGGLE,
-        args: savedConfig ? { fabConfig: savedConfig } : {},
-      });
-    }, 4500);
+    scheduleUndoFinish(savedConfig, 4500);
     if (savedConfig) {
       void processActions?.({
         action: MSG_FAB_TOGGLE,
         args: { fabConfig: savedConfig },
       });
     }
-  }, [closeMenu, processActions, releaseVisibilityHold]);
+  }, [closeMenu, processActions, releaseVisibilityHold, scheduleUndoFinish]);
 
   const handleUndoHide = useCallback(async () => {
     if (undoTimerRef.current) {
@@ -487,11 +507,6 @@ function ContentFabContent({
       action: () => runAction(MSG_TRANS_TOGGLE),
       pressed: pageRule?.transOpen === "true",
     },
-    {
-      label: i18n("open_setting"),
-      icon: SettingsRoundedIcon,
-      action: openSettings,
-    },
   ];
 
   return (
@@ -515,6 +530,7 @@ function ContentFabContent({
             size={fabSize}
             opensMenu={opensMenu}
             open={open}
+            translated={pageRule?.transOpen === "true"}
             aria-expanded={opensMenu ? open : undefined}
             aria-haspopup={opensMenu ? "menu" : undefined}
             aria-controls={
@@ -580,6 +596,7 @@ function ContentFabContent({
               processActions={processActions}
               onPageRule={setPageRule}
               onHideOnSite={handleHideOnSite}
+              onOpenSettings={openSettings}
             />
           </Paper>
         </Popper>
@@ -596,28 +613,65 @@ function ContentFabContent({
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           className="kt-fab-undo-snackbar"
         >
-          <Alert
-            severity={undoToast.error ? "error" : "info"}
-            variant="filled"
-            action={
-              undoToast.domain ? (
-                <Button
-                  color="inherit"
-                  size="small"
-                  onClick={handleUndoHide}
-                  className="kt-fab-undo-btn"
-                >
-                  {i18n("fab_undo")}
-                </Button>
-              ) : undefined
-            }
+          <div
+            className="kt-sonner-toast"
+            role={undoToast.error ? "alert" : "status"}
+            onMouseEnter={() => {
+              if (!undoToast.domain) return;
+              if (undoTimerRef.current) {
+                window.clearTimeout(undoTimerRef.current);
+                undoTimerRef.current = null;
+              }
+              undoRemainingRef.current = Math.max(
+                0,
+                undoRemainingRef.current -
+                  (Date.now() - undoStartedAtRef.current)
+              );
+              setUndoPaused(true);
+            }}
+            onMouseLeave={() => {
+              if (!undoToast.domain) return;
+              setUndoPaused(false);
+              scheduleUndoFinish(
+                savedConfigRef.current,
+                Math.max(600, undoRemainingRef.current)
+              );
+            }}
+            style={{
+              minWidth: 260,
+              borderColor: undoToast.error
+                ? "var(--kt-err)"
+                : "var(--kt-linev)",
+            }}
           >
-            {i18n(
-              undoToast.error
-                ? "error_got_some_wrong"
-                : "fab_hidden_on_site_toast"
+            <span style={{ flex: "1 1 auto" }}>
+              {i18n(
+                undoToast.error
+                  ? "error_got_some_wrong"
+                  : "fab_hidden_on_site_toast"
+              )}
+            </span>
+            {undoToast.domain && (
+              <Button
+                color="primary"
+                size="small"
+                onClick={handleUndoHide}
+                sx={{ flex: "none", minWidth: "auto", px: 1, fontWeight: 600 }}
+              >
+                {i18n("fab_undo")}
+              </Button>
             )}
-          </Alert>
+            {undoToast.domain && (
+              <span
+                className="kt-sonner-toast__track"
+                aria-hidden="true"
+                style={{
+                  animation: "kt-toast-countdown 4500ms linear forwards",
+                  animationPlayState: undoPaused ? "paused" : "running",
+                }}
+              />
+            )}
+          </div>
         </Snackbar>
       )}
     </>

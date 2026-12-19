@@ -298,18 +298,24 @@ export default function DraggableResizable({
         width={size.w}
         contentHeight={size.h}
         autoHeight={autoHeight}
+        onWheel={(event) => event.stopPropagation()}
         header={
           <Pointer
             className="KT-draggable-header"
             direction="Header"
-            style={{ cursor: "move" }}
+            style={{ cursor: "grab" }}
             {...opts}
           >
             {header}
           </Pointer>
         }
       >
-        {children}
+        <div
+          style={{ overscrollBehavior: "contain" }}
+          onWheel={(event) => event.stopPropagation()}
+        >
+          {children}
+        </div>
       </TranslationPanelSurface>
       {/* ---------------- Right and bottom resize handles ---------------- */}
       <Pointer

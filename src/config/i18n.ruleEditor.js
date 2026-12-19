@@ -10,7 +10,7 @@ const messages = {
   editSelector: ["编辑定位", "Edit selector"],
   manualAdd: ["手动添加", "Add manually"],
   element: ["当前元素 / 祖先元素", "Current element / ancestors"],
-  entries: ["定位条目", "Selectors"],
+  entries: ["匹配区域", "Matched areas"],
   pick: ["选取元素", "Pick element"],
   picking: [
     "点击网页元素锁定；右键取消选取",
@@ -45,11 +45,15 @@ const messages = {
   add: ["确认添加定位", "Add selector to draft"],
   update: ["确认定位修改", "Update selector in draft"],
   delete: ["删除定位条目", "Remove selector"],
-  inherit: ["恢复此组继承", "Restore group inheritance"],
+  inherit: ["恢复默认", "Reset to default"],
   clear: ["清空此组", "Clear group"],
   inheritHelp: [
-    "恢复继承使用内置网站规则／全局值；清空使用显式空范围。根容器清空时不扫描页面。",
-    "Inheritance uses built-in site/global values; clearing explicitly matches nothing. Empty scan roots disable page scanning.",
+    "使用内置网站规则或全局默认值。",
+    "Uses the built-in site rule or global default.",
+  ],
+  clearHelp: [
+    "显式清空此组（不匹配任何元素；根节点清空时停止扫描页面）。",
+    "Explicitly clears this group (matches nothing; clearing scan roots disables page scanning).",
   ],
   undo: ["撤销", "Undo"],
   redo: ["重做", "Redo"],
@@ -115,8 +119,8 @@ const messages = {
   exclude: ["排除此区域", "Exclude this area"],
   reload: ["重新读取规则", "Reload rules"],
   scanAll: [
-    "当前开启强制扫描或纯文本模式，排除规则可能不生效；请先在设置中关闭这些模式。",
-    "Scan-all or plain-text mode is enabled. Exclusions may not apply; disable these modes in settings first.",
+    "已开启强制扫描或纯文本模式，排除规则可能不生效。",
+    "Scan-all or plain-text mode is on; exclusions may not apply.",
   ],
 };
 

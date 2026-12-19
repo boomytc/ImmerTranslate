@@ -1,4 +1,7 @@
-import Typography from "@mui/material/Typography";
+import { useState } from "react";
+import Button from "@mui/material/Button";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import ExpandInFlow from "../../components/ExpandInFlow";
 import { AudioBtn, BaiduAudioBtn } from "./AudioBtn";
 import { OPT_DICT_BING, OPT_DICT_YOUDAO } from "../../config";
 import { apiMicrosoftDict, apiYoudaoDict } from "../../apis";
@@ -15,6 +18,44 @@ function renderHighlightedSentence(sentence, word) {
     ) : (
       <span key={index}>{part}</span>
     )
+  );
+}
+
+function BingBilingualSection({ ecs, i18n }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ marginTop: "10px" }}>
+      <Button
+        size="small"
+        variant="text"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        endIcon={
+          <ExpandMoreRoundedIcon
+            sx={{
+              fontSize: 16,
+              transform: open ? "rotate(180deg)" : "none",
+              transition: "transform 150ms ease-out",
+            }}
+          />
+        }
+        sx={{ px: 0.5, minHeight: 28, fontSize: "var(--kt-text-sm, 13px)" }}
+      >
+        {i18n("dict_bilingual")}
+      </Button>
+      <ExpandInFlow open={open}>
+        {ecs.map(({ pos, lis }) => (
+          <div key={pos} style={{ marginTop: "6px" }}>
+            <div className="kt-dict-pos">{pos}</div>
+            <ul className="kt-dict-list">
+              {lis.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </ExpandInFlow>
+    </div>
   );
 }
 
@@ -53,33 +94,32 @@ export const dictHandlers = {
         </ul>
 
         {data?.presents?.length > 0 && (
-          <Typography
-            component="div"
-            sx={{
-              mt: 1.25,
-              color: "var(--kt-onv)",
-              fontSize: "var(--kt-text-sm, 13px)",
-              lineHeight: 1.5,
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "6px",
+              marginTop: "10px",
             }}
           >
-            {data.presents.join(", ")}
-          </Typography>
-        )}
-
-        {data?.ecs?.length > 0 && (
-          <div style={{ marginTop: "12px" }}>
-            <div className="kt-dict-section-title">
-              {i18n("dict_bilingual")}
-            </div>
-            {data.ecs.map(({ pos, lis }) => (
-              <div key={pos} style={{ marginTop: "6px" }}>
-                <div className="kt-dict-pos">{pos}</div>
-                <ul className="kt-dict-list">
-                  {lis.map((item, idx) => (
-                    <li key={idx}>{item}</li>
-                  ))}
-                </ul>
-              </div>
+            <span className="kt-dict-meta-label">
+              {i18n("dict_word_forms")}
+            </span>
+            {data.presents.map((form) => (
+              <span
+                key={form}
+                style={{
+                  padding: "2px 7px",
+                  borderRadius: "6px",
+                  background: "var(--kt-sf2)",
+                  color: "var(--kt-onv)",
+                  fontSize: "12px",
+                  lineHeight: 1.4,
+                }}
+              >
+                {form}
+              </span>
             ))}
           </div>
         )}
@@ -95,6 +135,10 @@ export const dictHandlers = {
             ))}
           </div>
         )}
+
+        {data?.ecs?.length > 0 && (
+          <BingBilingualSection ecs={data.ecs} i18n={i18n} />
+        )}
       </div>
     ),
   },
@@ -107,28 +151,34 @@ export const dictHandlers = {
       data?.ec?.word?.trs?.map(
         ({ pos, tran }) => `${pos ? `[${pos}] ` : ""}${tran}`
       ) || [],
-    uiAudio: (data, i18n) => (
-      <div className="kt-dict-meta-grid">
-        <span className="kt-dict-meta-item">
-          <span className="kt-dict-meta-label">{i18n("dict_uk")}</span>
-          {data?.ec?.word?.ukphone && (
-            <span className="kt-dict-meta-value">
-              {`/${data.ec.word.ukphone}/`}
+    uiAudio: (data, i18n) => {
+      const ukPhone = data?.ec?.word?.ukphone;
+      const usPhone = data?.ec?.word?.usphone;
+      const word = data?.ec?.word?.["return-phrase"];
+      if (!ukPhone && !usPhone && !word) return null;
+      return (
+        <div className="kt-dict-meta-grid">
+          {(ukPhone || word) && (
+            <span className="kt-dict-meta-item">
+              <span className="kt-dict-meta-label">{i18n("dict_uk")}</span>
+              {ukPhone && (
+                <span className="kt-dict-meta-value">{`/${ukPhone}/`}</span>
+              )}
+              <BaiduAudioBtn text={word} lan="uk" />
             </span>
           )}
-          <BaiduAudioBtn text={data?.ec?.word?.["return-phrase"]} lan="uk" />
-        </span>
-        <span className="kt-dict-meta-item">
-          <span className="kt-dict-meta-label">{i18n("dict_us")}</span>
-          {data?.ec?.word?.usphone && (
-            <span className="kt-dict-meta-value">
-              {`/${data.ec.word.usphone}/`}
+          {(usPhone || word) && (
+            <span className="kt-dict-meta-item">
+              <span className="kt-dict-meta-label">{i18n("dict_us")}</span>
+              {usPhone && (
+                <span className="kt-dict-meta-value">{`/${usPhone}/`}</span>
+              )}
+              <BaiduAudioBtn text={word} lan="en" />
             </span>
           )}
-          <BaiduAudioBtn text={data?.ec?.word?.["return-phrase"]} lan="en" />
-        </span>
-      </div>
-    ),
+        </div>
+      );
+    },
     uiTrans: (data, i18n) => (
       <div>
         <ul className="kt-dict-list">

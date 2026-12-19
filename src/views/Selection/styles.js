@@ -9,21 +9,39 @@ export const SELECTION_STYLES = String.raw`
 .KT-draggable {
   overflow: visible;
   border-radius: var(--kt-radius-panel, 16px);
+  transform-origin: top left;
+}
+.KT-draggable-header {
+  overflow: visible;
+  cursor: grab;
+}
+.KT-draggable-header:active {
+  cursor: grabbing;
+}
+@keyframes kt-tranbtn-in {
+  from { opacity: 0; transform: scale(0.84); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes kt-tranbox-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .KT-draggable {
-    animation: kt-m3-rise var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+    animation: kt-tranbox-in var(--kt-dur, 150ms) var(--kt-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+  .KT-tranbtn {
+    animation: kt-tranbtn-in 120ms var(--kt-ease, cubic-bezier(0.22, 1, 0.36, 1));
   }
 }
-.KT-draggable-header { overflow: visible; }
 
-/* Unified floating trigger matching FloatingButton surface recipe. */
+/* Compact 30px floating selection trigger decoupled from page FAB size. */
 .KT-tranbtn {
   box-sizing: border-box;
-  width: var(--kt-tranbtn-size, var(--kt-fab-size, 56px));
-  height: var(--kt-tranbtn-size, var(--kt-fab-size, 56px));
-  min-width: var(--kt-tranbtn-size, var(--kt-fab-size, 56px));
-  min-height: var(--kt-tranbtn-size, var(--kt-fab-size, 56px));
+  width: var(--kt-tranbtn-size, 30px);
+  height: var(--kt-tranbtn-size, 30px);
+  min-width: var(--kt-tranbtn-size, 30px);
+  min-height: var(--kt-tranbtn-size, 30px);
   display: grid;
   place-items: center;
   padding: 0;

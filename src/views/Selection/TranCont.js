@@ -1,5 +1,6 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiTranslate } from "../../apis";
@@ -169,6 +170,13 @@ export default function TranCont({
   const [failure, setFailure] = useState(null);
   const [attemptRevision, setAttemptRevision] = useState(requestRevision);
   const requestPendingRef = useRef(false);
+  const abortControllerRef = useRef(null);
+  const handleStopStreaming = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    requestPendingRef.current = false;
+    setLoading(false);
+  };
 
   // Resolve the translation API settings for this instance's slug.
   const apiSetting = useMemo(
@@ -204,6 +212,7 @@ export default function TranCont({
     let active = true;
     requestPendingRef.current = true;
     const controller = new AbortController();
+    abortControllerRef.current = controller;
     const enableStreamRender = canRenderStream(apiSetting);
 
     /**
@@ -293,6 +302,9 @@ export default function TranCont({
       active = false;
       requestPendingRef.current = false;
       // Abort on unmount or dependency changes to stop streaming data for stale selections.
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       controller.abort();
     };
   }, [
@@ -368,7 +380,18 @@ export default function TranCont({
       }`}
     >
       {errorText ? (
-        <Alert severity="error">
+        <Alert
+          severity="error"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => setAttemptRevision((n) => n + 1)}
+            >
+              {i18n("retry_label")}
+            </Button>
+          }
+        >
           {showServiceLabel ? `${displayName} · ${errorText}` : errorText}
         </Alert>
       ) : (
@@ -405,13 +428,28 @@ export default function TranCont({
                   </span>
                 )
               )}
-              {hasActions && (
+              {(hasActions || isStreamingText) && (
                 <Stack
                   className="kt-translation-result__actions"
                   onPointerDown={onActionPointerDown}
                   direction="row"
+                  alignItems="center"
                 >
-                  {/* Copy the current translation, including partial text during streaming. */}
+                  {isStreamingText && (
+                    <Button
+                      size="small"
+                      variant="text"
+                      onClick={handleStopStreaming}
+                      sx={{
+                        minWidth: "auto",
+                        px: 0.75,
+                        minHeight: 26,
+                        fontSize: 12,
+                      }}
+                    >
+                      {i18n("stop_generating")}
+                    </Button>
+                  )}
                   {hasCopyBtn && (
                     <CopyBtn
                       text={trText}
@@ -419,11 +457,13 @@ export default function TranCont({
                       copiedLabel={i18n("copy_success", "Copied")}
                     />
                   )}
-                  <BrowserTtsBtn
-                    text={trText}
-                    lang={toLang}
-                    title={i18n("read_aloud")}
-                  />
+                  {hasTtsBtn && (
+                    <BrowserTtsBtn
+                      text={trText}
+                      lang={toLang}
+                      title={i18n("read_aloud")}
+                    />
+                  )}
                 </Stack>
               )}
             </div>
@@ -438,17 +478,10 @@ export default function TranCont({
             </div>
           ) : loading ? (
             <PanelShimmer label={i18n("popup_translating")} />
-          ) : (
-            <>
-              <p className="kt-translation-result__placeholder">
-                {i18n("translated_text")}
-              </p>
-              {!showServiceLabel && (
-                <p className="kt-translation-result__hint">
-                  {i18n("tranbox_empty_hint")}
-                </p>
-              )}
-            </>
+          ) : !text?.trim() ? null : (
+            <p className="kt-translation-result__placeholder">
+              {i18n("translated_text")}
+            </p>
           )}
         </>
       )}

@@ -14,6 +14,22 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   }
 }
 
+.kt-content-fab--translated {
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--kt-pri) 55%, transparent),
+    var(--kt-shadow-menu);
+}
+.kt-content-fab:active {
+  cursor: grabbing;
+  box-shadow: 0 12px 30px color-mix(in oklab, var(--kt-on) 22%, transparent);
+}
+@keyframes kt-fab-menu-in {
+  from { opacity: 0; transform: scale(0.95) translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+[data-popper-placement^="top"] .kt-content-fab-menu { transform-origin: bottom right; }
+[data-popper-placement^="bottom"] .kt-content-fab-menu { transform-origin: top right; }
+[data-popper-placement^="left"] .kt-content-fab-menu { transform-origin: right center; }
+[data-popper-placement^="right"] .kt-content-fab-menu { transform-origin: left center; }
 .kt-content-fab-menu {
   min-width: 296px;
   max-width: min(344px, calc(100vw - 24px));
@@ -35,6 +51,10 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   line-height: 1.45;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  animation: kt-fab-menu-in 140ms var(--kt-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-content-fab-menu { animation: none; }
 }
 
 .kt-content-fab-menu__list,
@@ -134,14 +154,11 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
 
 .kt-content-fab-menu__row {
   display: grid;
-  grid-template-columns: 122px minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 96px) minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   min-height: 32px;
   box-sizing: border-box;
-}
-.kt-content-fab-menu__row:lang(zh) {
-  grid-template-columns: 64px minmax(0, 1fr);
 }
 .kt-content-fab-menu__row--stacked {
   display: flex;
@@ -291,7 +308,19 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   }
 }
 
+.kt-fab-segmented--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.kt-content-fab-menu__error {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--kt-err);
+}
 .kt-content-fab-menu__footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   margin-top: 2px;
   padding-top: 8px;
   border-top: 1px solid var(--kt-linev);

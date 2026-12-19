@@ -3,6 +3,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
 import CopyBtn from "./CopyBtn";
 import PanelShimmer from "./PanelShimmer";
 import { useAsyncNow } from "../../hooks/Fetch";
@@ -18,7 +19,7 @@ import { useI18n } from "../../hooks/I18n";
  * @param {Function} props.setRealWord - Callback to record the resolved headword.
  * @param {Object} props.dict - Selected dictionary handler settings.
  */
-function DictBody({ text, setCopyText, setRealWord, dict, i18n }) {
+function DictBody({ text, setCopyText, setRealWord, dict, i18n, onRetry }) {
   // Start an immediate asynchronous dictionary lookup with useAsyncNow.
   const { loading, error, data } = useAsyncNow(dict.apiFn, text);
 
@@ -43,7 +44,18 @@ function DictBody({ text, setCopyText, setRealWord, dict, i18n }) {
   }
 
   if (error) {
-    return <Alert severity="error">{i18n("dict_lookup_failed")}</Alert>;
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" onClick={onRetry}>
+            {i18n("retry_label")}
+          </Button>
+        }
+      >
+        {i18n("dict_lookup_failed")}
+      </Alert>
+    );
   }
 
   if (!data) {
@@ -76,6 +88,7 @@ export default function DictCont({ text, enDict }) {
   const i18n = useI18n();
   const [copyText, setCopyText] = useState(text);
   const [realWord, setRealWord] = useState(text);
+  const [retryCount, setRetryCount] = useState(0);
   // Resolve the selected dictionary handler.
   const dict = dictHandlers[enDict];
 
@@ -119,12 +132,13 @@ export default function DictCont({ text, enDict }) {
       {/* Dictionary content. */}
       {dict && (
         <DictBody
-          key={`${enDict}:${text}`}
+          key={`${enDict}:${text}:${retryCount}`}
           text={text}
           setCopyText={setCopyText}
           setRealWord={setRealWord}
           dict={dict}
           i18n={i18n}
+          onRetry={() => setRetryCount((n) => n + 1)}
         />
       )}
     </Stack>

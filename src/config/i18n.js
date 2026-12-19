@@ -2304,6 +2304,38 @@ export const I18N = {
     zh: `返回`,
     en: `Back`,
   },
+  light: {
+    zh: `浅色`,
+    en: `Light`,
+  },
+  dark: {
+    zh: `深色`,
+    en: `Dark`,
+  },
+  auto: {
+    zh: `跟随系统`,
+    en: `Auto`,
+  },
+  retry_label: {
+    zh: `重试`,
+    en: `Retry`,
+  },
+  stop_generating: {
+    zh: `停止`,
+    en: `Stop`,
+  },
+  no_service_selected: {
+    zh: `请先选择至少一个翻译服务`,
+    en: `Select at least one translation service`,
+  },
+  dict_word_forms: {
+    zh: `词形变化`,
+    en: `Forms`,
+  },
+  sentence_translation: {
+    zh: `整句译文`,
+    en: `Translation`,
+  },
   retry_all: {
     zh: `全部重试`,
     en: `Retry all`,

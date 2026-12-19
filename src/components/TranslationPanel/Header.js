@@ -4,8 +4,7 @@ import UnfoldMoreRoundedIcon from "@mui/icons-material/UnfoldMoreRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import PushPinRoundedIcon from "@mui/icons-material/PushPinRounded";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
-import LockRoundedIcon from "@mui/icons-material/LockRounded";
-import LockOpenRoundedIcon from "@mui/icons-material/LockOpenRounded";
+import MyLocationRoundedIcon from "@mui/icons-material/MyLocationRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import LightModeRoundedIcon from "@mui/icons-material/LightModeRounded";
 import DarkModeRoundedIcon from "@mui/icons-material/DarkModeRounded";
@@ -163,8 +162,8 @@ export default function TranslationPanelHeader({
         </span>
       )}
 
-      {/* Left: logo and brand title. */}
-      {!compact && (
+      {/* Left: logo and brand title (omitted on compact/in-page draggable panels). */}
+      {!compact && !draggable && (
         <span className="kt-tranbox-header__brand">
           <Logo size={18} className="kt-tranbox-header__logo" />
           <span className="kt-tranbox-header__title">{i18n("app_name")}</span>
@@ -173,7 +172,7 @@ export default function TranslationPanelHeader({
 
       {/* Right: always-visible actions. */}
       <span className="kt-tranbox-header__actions">
-        {/* Lock the panel against outside clicks. */}
+        {/* Keep panel pinned open against outside clicks. */}
         {setHideClickAway && (
           <IconButton
             title={i18n("btn_tip_click_away")}
@@ -182,7 +181,7 @@ export default function TranslationPanelHeader({
             data-kt-tranbox-lock={String(!hideClickAway)}
             onClick={() => setHideClickAway((pre) => !pre)}
           >
-            {hideClickAway ? <LockOpenRoundedIcon /> : <LockRoundedIcon />}
+            {hideClickAway ? <PushPinOutlinedIcon /> : <PushPinRoundedIcon />}
           </IconButton>
         )}
 
@@ -278,11 +277,7 @@ export default function TranslationPanelHeader({
               aria-checked={followSelection}
               onClick={() => setFollowSelection((pre) => !pre)}
             >
-              {followSelection ? (
-                <PushPinOutlinedIcon />
-              ) : (
-                <PushPinRoundedIcon />
-              )}
+              <MyLocationRoundedIcon />
               {i18n("btn_tip_follow_selection")}
             </button>
           )}
@@ -301,7 +296,24 @@ export default function TranslationPanelHeader({
             ) : (
               <LightModeRoundedIcon />
             )}
-            {i18n("btn_tip_dark_mode")}
+            <span style={{ flex: "1 1 auto", textAlign: "left" }}>
+              {i18n("btn_tip_dark_mode")}
+            </span>
+            <span
+              style={{
+                fontSize: "12px",
+                color: "var(--kt-onv)",
+                marginInlineStart: "8px",
+              }}
+            >
+              {i18n(
+                darkMode === "dark"
+                  ? "dark"
+                  : darkMode === "light"
+                    ? "light"
+                    : "auto"
+              )}
+            </span>
           </button>
         </div>
       )}
