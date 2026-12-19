@@ -116,8 +116,8 @@ export class BilingualSubtitleManager {
       cancelAnimationFrame(this.#seekSyncRafId);
       this.#seekSyncRafId = null;
     }
-    // 移除字幕渲染容器
-    this.#captionWindowEl?.parentElement?.parentElement?.remove();
+    // 移除字幕渲染容器（外层 kiss-caption-container）
+    this.#paperEl?.parentElement?.remove();
     // 释放观察器
     this.#playerControlBarObserver?.disconnect();
     this.#playerControlBarObserver = null;
@@ -125,6 +125,13 @@ export class BilingualSubtitleManager {
     this.#playerResizeObserver = null;
     this.#syncPaperBottomAfterDrag = null;
     this.#syncPaperPosition = null;
+    this.#applyExternalPositionRatio = null;
+    this.#captionWindowEl = null;
+    this.#originLineEl = null;
+    this.#transLineEl = null;
+    this.#dragHandleEl = null;
+    this.#paperEl = null;
+    this.#isDragging = false;
     this.#formattedSubtitles = [];
   }
 
