@@ -118,7 +118,7 @@ export default function InputSetting() {
 
       <ExpandInFlow open={Boolean(transOpen)}>
         <Box>
-          <SettingsSection>
+          <SettingsSection className="kt-settings-section--continued">
             <SettingsCard>
               <SettingsRow
                 label={i18n("trigger_trans_shortcut")}

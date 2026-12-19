@@ -158,7 +158,7 @@ export default function Tranbox() {
 
       <ExpandInFlow open={Boolean(transOpen)}>
         <Box>
-          <SettingsSection>
+          <SettingsSection className="kt-settings-section--continued">
             <SettingsCard>
               <SettingsRow label={i18n("to_lang")}>
                 <SettingsSelect

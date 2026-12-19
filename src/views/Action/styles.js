@@ -80,7 +80,16 @@ export const ACTION_STYLES = String.raw`${FLOATING_BUTTON_STYLES}
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  outline: none;
   transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+.kt-content-fab-menu__item.MuiMenuItem-root:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.kt-content-fab-menu__item.MuiMenuItem-root:focus-visible {
+  outline: 2px solid var(--kt-pri);
+  outline-offset: -2px;
 }
 .kt-content-fab-menu__item--hero.MuiMenuItem-root,
 .kt-content-fab-menu__item.MuiMenuItem-root:first-child {

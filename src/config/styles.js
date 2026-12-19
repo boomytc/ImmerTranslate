@@ -59,6 +59,6 @@ export const DEFAULT_CUSTOM_STYLES = [
   {
     styleSlug: "custom",
     styleName: "Custom Style",
-    styleCode: `color: #0F5C9E;`, // 自定义样式的 CSS 原生规则字符串
+    styleCode: `color: #2B82D9;`, // 自定义样式的 CSS 原生规则字符串
   },
 ];

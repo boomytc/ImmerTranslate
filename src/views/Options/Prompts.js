@@ -420,58 +420,57 @@ function PromptFields({
         />
       )}
 
-      <Stack spacing={0.75}>
-        <Box className="kt-prompt-field-header">
-          <span className="kt-prompt-field-header__label">
-            {i18n("system_prompt")}
-          </span>
-          <PromptVariableMenu
-            idPrefix="system-prompt"
-            category={formData.category}
-            disabled={isPreset}
-            onInsert={(placeholder) =>
-              handleInsertPlaceholder(
-                "systemPrompt",
-                systemPromptRef,
-                placeholder
-              )
+      {!(isPreset && !formData.systemPrompt) && (
+        <Stack spacing={0.75}>
+          <Box className="kt-prompt-field-header">
+            <span className="kt-prompt-field-header__label">
+              {i18n("system_prompt")}
+            </span>
+            <PromptVariableMenu
+              idPrefix="system-prompt"
+              category={formData.category}
+              disabled={isPreset}
+              onInsert={(placeholder) =>
+                handleInsertPlaceholder(
+                  "systemPrompt",
+                  systemPromptRef,
+                  placeholder
+                )
+              }
+            />
+          </Box>
+          <CodeField
+            className={
+              isPreset ? "kt-prompt-readonly-field" : "kt-resizable-text-field"
             }
+            hiddenLabel
+            size="small"
+            name="systemPrompt"
+            value={formData.systemPrompt}
+            onChange={handleChange}
+            onSelect={(event) => captureSelection("systemPrompt", event)}
+            onKeyUp={(event) => captureSelection("systemPrompt", event)}
+            onBlur={(event) => captureSelection("systemPrompt", event)}
+            inputRef={systemPromptRef}
+            minRows={3}
+            maxRows={14}
+            disabled={isPreset}
+            inputProps={{
+              "aria-label": i18n("system_prompt"),
+              className: isPreset ? undefined : "kt-resizable-textarea",
+              style: { resize: isPreset ? "none" : "vertical" },
+            }}
+            sx={{
+              "& .MuiInputBase-root": {
+                overflow: isPreset ? "hidden" : "visible",
+              },
+              '& textarea:not([aria-hidden="true"])': {
+                resize: isPreset ? "none" : "vertical",
+              },
+            }}
           />
-        </Box>
-        <CodeField
-          className={
-            isPreset ? "kt-prompt-readonly-field" : "kt-resizable-text-field"
-          }
-          hiddenLabel
-          size="small"
-          name="systemPrompt"
-          value={formData.systemPrompt}
-          placeholder={
-            isPreset && !formData.systemPrompt ? i18n("not_set") : undefined
-          }
-          onChange={handleChange}
-          onSelect={(event) => captureSelection("systemPrompt", event)}
-          onKeyUp={(event) => captureSelection("systemPrompt", event)}
-          onBlur={(event) => captureSelection("systemPrompt", event)}
-          inputRef={systemPromptRef}
-          minRows={isPreset && !formData.systemPrompt ? 1 : 3}
-          maxRows={14}
-          disabled={isPreset}
-          inputProps={{
-            "aria-label": i18n("system_prompt"),
-            className: isPreset ? undefined : "kt-resizable-textarea",
-            style: { resize: isPreset ? "none" : "vertical" },
-          }}
-          sx={{
-            "& .MuiInputBase-root": {
-              overflow: isPreset ? "hidden" : "visible",
-            },
-            '& textarea:not([aria-hidden="true"])': {
-              resize: isPreset ? "none" : "vertical",
-            },
-          }}
-        />
-      </Stack>
+        </Stack>
+      )}
 
       {showUserPrompt && (
         <Stack spacing={0.75}>

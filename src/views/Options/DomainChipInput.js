@@ -18,9 +18,6 @@ const parseDomainList = (value = "") => {
   return result;
 };
 
-const isWildcardPattern = (pattern) =>
-  pattern.includes("*") || pattern.includes("/") || pattern.includes(":");
-
 /**
  * 域名与匹配规则芯片输入组件。
  * 对外保持逗号换行字符串格式完全兼容，避免破坏既有黑名单/规则匹配契约。
@@ -141,40 +138,24 @@ export default function DomainChipInput({
         className="kt-domain-chips__box"
         onClick={() => inputRef.current?.focus()}
       >
-        {tokens.map((token) => {
-          const wildcard = isWildcardPattern(token);
-          return (
-            <span key={token} className="kt-domain-chip">
-              <span
-                className={`kt-domain-chip__kind ${
-                  wildcard ? "kt-domain-chip__kind--wild" : ""
-                }`.trim()}
-                title={i18n(
-                  wildcard ? "domain_chip_wildcard" : "domain_chip_exact"
-                )}
+        {tokens.map((token) => (
+          <span key={token} className="kt-domain-chip">
+            <span className="kt-domain-chip__text">{token}</span>
+            {!disabled && (
+              <button
+                type="button"
+                className="kt-domain-chip__remove"
+                aria-label={i18n("domain_chip_remove").replace("{name}", token)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  removeToken(token);
+                }}
               >
-                {wildcard ? "*" : "·"}
-              </span>
-              <span className="kt-domain-chip__text">{token}</span>
-              {!disabled && (
-                <button
-                  type="button"
-                  className="kt-domain-chip__remove"
-                  aria-label={i18n("domain_chip_remove").replace(
-                    "{name}",
-                    token
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    removeToken(token);
-                  }}
-                >
-                  <CloseRoundedIcon />
-                </button>
-              )}
-            </span>
-          );
-        })}
+                <CloseRoundedIcon />
+              </button>
+            )}
+          </span>
+        ))}
         <input
           ref={inputRef}
           type="text"

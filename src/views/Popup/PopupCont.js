@@ -1318,6 +1318,38 @@ export default function PopupCont({
                   </span>
                 )}
               </div>
+              {canTranslatePage && (
+                <>
+                  {sitePolicyError && (
+                    <p className="kt-popup-site-policy__error" role="alert">
+                      {sitePolicyError}
+                    </p>
+                  )}
+                  <div
+                    className="kt-popup-policy-modes"
+                    role="group"
+                    aria-label={i18n("site_trans_policy")}
+                    aria-busy={rulesLoading}
+                  >
+                    {SITE_TRANS_OPEN_OPTIONS.map(({ value, labelKey }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`kt-popup-policy-mode ${
+                          !rulesLoading && siteTransOpen === value
+                            ? "kt-popup-policy-mode--active"
+                            : ""
+                        }`}
+                        aria-pressed={!rulesLoading && siteTransOpen === value}
+                        disabled={rulesLoading}
+                        onClick={() => void handleSelectSitePolicy(value)}
+                      >
+                        {i18n(labelKey)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <div
                 className={`kt-popup-site__actions${
                   pageBlocked ? " kt-popup-site__actions--single" : ""
@@ -1359,38 +1391,6 @@ export default function PopupCont({
                 </li>
               ))}
             </ul>
-          )}
-          {canTranslatePage && domainOptions.length > 0 && (
-            <>
-              {sitePolicyError && (
-                <p className="kt-popup-site-policy__error" role="alert">
-                  {sitePolicyError}
-                </p>
-              )}
-              <div
-                className="kt-popup-policy-modes"
-                role="group"
-                aria-label={i18n("site_trans_policy")}
-                aria-busy={rulesLoading}
-              >
-                {SITE_TRANS_OPEN_OPTIONS.map(({ value, labelKey }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`kt-popup-policy-mode ${
-                      !rulesLoading && siteTransOpen === value
-                        ? "kt-popup-policy-mode--active"
-                        : ""
-                    }`}
-                    aria-pressed={!rulesLoading && siteTransOpen === value}
-                    disabled={rulesLoading}
-                    onClick={() => void handleSelectSitePolicy(value)}
-                  >
-                    {i18n(labelKey)}
-                  </button>
-                ))}
-              </div>
-            </>
           )}
           {(selectionBlockedOnSite || inputBlockedOnSite) && (
             <div className="kt-popup-site__restore-row">

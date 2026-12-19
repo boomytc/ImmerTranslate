@@ -743,6 +743,7 @@ export const POPUP_STYLES = String.raw`
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
+  margin-top: 8px;
   padding: 3px;
   border-radius: var(--kt-radius-control, 10px);
   background: var(--kt-seg-track, var(--kt-sf2));
@@ -819,8 +820,8 @@ export const POPUP_STYLES = String.raw`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-inline: -6px;
-  padding: 4px 6px;
+  margin-inline: 0;
+  padding: 4px 2px;
   border-radius: var(--kt-radius-sm, 6px);
   transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }

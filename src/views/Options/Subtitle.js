@@ -882,7 +882,10 @@ export default function SubtitleSetting() {
                         {windowLineHeight.toFixed(1)}
                       </output>
                     </Box>
-                    <Box className="kt-subtitle-slider-row">
+                    <Box
+                      className="kt-subtitle-slider-row"
+                      sx={{ justifyContent: "space-between" }}
+                    >
                       <span className="kt-subtitle-slider-row__label">
                         {i18n("text_shadow")}
                       </span>

@@ -349,7 +349,7 @@ export default function MouseHoverSetting() {
 
       <ExpandInFlow open={Boolean(useMouseHover)}>
         <Box>
-          <SettingsSection>
+          <SettingsSection className="kt-settings-section--continued">
             <SettingsCard>
               <SettingsRow
                 label={i18n("trigger_trans_shortcut")}
@@ -420,7 +420,7 @@ export default function MouseHoverSetting() {
           </SettingsSection>
 
           <ExpandInFlow open={Boolean(mouseHoverKeyHold || mouseHoverKey2Hold)}>
-            <SettingsSection title={i18n("mousehover_hold_key")}>
+            <SettingsSection className="kt-settings-section--continued">
               <SettingsCard>
                 <SettingsRow
                   label={i18n("mousehover_hold_delay")}

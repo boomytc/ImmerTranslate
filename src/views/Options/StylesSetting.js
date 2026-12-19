@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Slider from "@mui/material/Slider";
+import Switch from "@mui/material/Switch";
 import CodeField from "./CodeField";
 import Button from "@mui/material/Button";
 import List from "@mui/material/List";
@@ -122,6 +123,7 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
           <input
             type="color"
             className="kt-color-swatch"
+            style={{ opacity: bgRgba.a > 0 ? 1 : 0.35 }}
             aria-label={i18n("style_builder_bg_tint")}
             value={colorToHex(`rgb(${bgRgba.r}, ${bgRgba.g}, ${bgRgba.b})`)}
             onChange={(event) => {
@@ -164,11 +166,12 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
           {i18n("style_builder_left_border")}
         </span>
         <div className="kt-style-builder__controls">
-          <Button
+          <Switch
             size="small"
-            variant={hasLeftBorder ? "contained" : "outlined"}
-            onClick={() => {
-              if (hasLeftBorder) {
+            checked={hasLeftBorder}
+            inputProps={{ "aria-label": i18n("style_builder_left_border") }}
+            onChange={(_event, checked) => {
+              if (!checked) {
                 updateProps({ "border-left": "", "padding-left": "" });
               } else {
                 updateProps({
@@ -177,9 +180,7 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
                 });
               }
             }}
-          >
-            {hasLeftBorder ? i18n("rule_tri_on") : i18n("rule_tri_off")}
-          </Button>
+          />
           {hasLeftBorder && (
             <input
               type="color"
@@ -386,7 +387,11 @@ function StyleEditor({
           }
         />
       )}
-      <SettingsAdvanced label={i18n("advanced_css")} open={isBuiltin}>
+      <SettingsAdvanced
+        key={selectedStyle?.styleSlug || "custom"}
+        label={i18n("advanced_css")}
+        open={isBuiltin}
+      >
         <CodeField
           fullWidth
           validateMode={isBuiltin ? undefined : "css"}

@@ -43,6 +43,13 @@ function isEditableTarget(node) {
 
   if (node.disabled || node.readOnly) return false;
 
+  // 忽略扩展自身界面（如划词翻译框输入框、设置页）避免浮标叠压工具按钮
+  const root = node.getRootNode?.();
+  const hostId = root?.host?.id || "";
+  if (hostId.startsWith(APP_LCNAME) || node.closest?.(".kt-m3-root")) {
+    return false;
+  }
+
   // 1. 标准输入框
   const nodeName = node.nodeName?.toUpperCase();
   if (nodeName === "INPUT") return TEXT_INPUT_TYPES.has(node.type);
@@ -888,8 +895,10 @@ export class InputTranslator {
     const rect = this.#activeInput.getBoundingClientRect();
     const btnSize = FLOAT_BTN_SIZE;
     const padding = 5;
+    const isTextarea = this.#activeInput.nodeName?.toUpperCase() === "TEXTAREA";
+    const rightInset = isTextarea ? padding + 14 : padding;
     let top = rect.bottom - btnSize - padding;
-    let left = rect.right - btnSize - padding;
+    let left = rect.right - btnSize - rightInset;
 
     if (rect.height < 60) {
       const gap = 2;

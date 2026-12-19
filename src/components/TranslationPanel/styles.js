@@ -95,6 +95,7 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   flex: none;
   align-items: center;
   gap: 2px;
+  margin-inline-start: auto;
 }
 .kt-tranbox-header .MuiIconButton-root {
   width: 32px;

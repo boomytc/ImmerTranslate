@@ -440,14 +440,6 @@ export const I18N = {
     zh: `轻底色块`,
     en: `Subtle Tint`,
   },
-  style_group_recommended: {
-    zh: `阅读推荐`,
-    en: `Reading`,
-  },
-  style_group_fun: {
-    zh: `趣味样式`,
-    en: `Fun`,
-  },
   under_line: {
     zh: `下划直线`,
     en: `Underline`,
@@ -525,8 +517,8 @@ export const I18N = {
     en: `URL pattern`,
   },
   pattern_helper: {
-    zh: `按网址文本匹配，支持星号(*)通配符；多个网址用换行或英文逗号分隔。精确限定主机时请写完整网址，例如 https://example.com/*。`,
-    en: `Matches URL text and supports the asterisk (*) wildcard. Separate URLs with newlines or commas. To restrict a host, use a full URL such as https://example.com/*.`,
+    zh: `支持 * 通配符；精确限定主机请写完整网址，例如 https://example.com/*。`,
+    en: `Supports * wildcards. To restrict a host, use a full URL such as https://example.com/*.`,
   },
   rule_pattern_helper: {
     zh: `example.com 和 hostname:example.com 仅匹配该主机；*.example.com 包含该主机及其子域名；主机名可指定端口。多个网址用换行或英文逗号分隔，复杂网址支持星号(*)通配符。`,
@@ -1933,8 +1925,8 @@ export const I18N = {
     en: `Split long paragraph`,
   },
   split_length: {
-    zh: `切分长度 (0-1000)`,
-    en: `Split length (0-1000)`,
+    zh: `切分长度`,
+    en: `Split length`,
   },
   split_disable: {
     zh: `禁用`,

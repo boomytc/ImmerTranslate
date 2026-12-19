@@ -360,7 +360,16 @@ function ContentFabContent({
     // their composed paths to identify the menu and FAB across shadow roots.
     const handleClickAway = (event) => {
       const path = event.composedPath();
-      if (path.includes(menuRef.current) || path.includes(anchorRef.current)) {
+      const clickedSelectMenu = path.some(
+        (node) =>
+          node instanceof Element &&
+          node.classList?.contains("kt-m3-select__menu")
+      );
+      if (
+        path.includes(menuRef.current) ||
+        path.includes(anchorRef.current) ||
+        clickedSelectMenu
+      ) {
         return;
       }
       closeMenu();
@@ -478,7 +487,8 @@ function ContentFabContent({
         !nextTarget ||
         menuRef.current?.contains(nextTarget) ||
         anchorRef.current?.contains(nextTarget) ||
-        draggableHost?.contains(nextTarget)
+        draggableHost?.contains(nextTarget) ||
+        nextTarget.closest?.(".kt-m3-select__menu")
       ) {
         return;
       }

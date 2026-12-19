@@ -256,12 +256,12 @@ export const SETTINGS_I18N = {
     en: `Auto-detect`,
   },
   fab_hidden_sites_helper: {
-    zh: `悬浮球全局显示时生效：填入此处的网址将隐藏悬浮球。每行或逗号分隔，支持 *.example.com。`,
-    en: `Active while shown globally: hides the floating button on these sites. Separate by newline or comma; *.example.com matches subdomains.`,
+    zh: `全局显示悬浮球时生效，支持 *.example.com 匹配子域名。`,
+    en: `Active while shown globally; *.example.com matches subdomains.`,
   },
   fab_shown_sites_helper: {
-    zh: `仅关闭全局悬浮球时生效：填入此处的网址仍保持显示。每行或逗号分隔，支持 *.example.com。`,
-    en: `Active only while hidden globally: keeps the floating button visible on these sites. Separate by newline or comma.`,
+    zh: `仅关闭全局悬浮球时生效，支持 *.example.com 匹配子域名。`,
+    en: `Active only while hidden globally; *.example.com matches subdomains.`,
   },
   clear_cache_action_label: {
     zh: `手动清理缓存`,
@@ -722,14 +722,6 @@ export const SETTINGS_I18N = {
   welcome_byok_test_save: {
     zh: `测试并启用`,
     en: `Test & enable`,
-  },
-  welcome_shortcut_practice: {
-    zh: `快捷键练习`,
-    en: `Shortcut practice`,
-  },
-  welcome_shortcut_placeholder: {
-    zh: `在此按下任意组合键查看键帽效果`,
-    en: `Press any key combination to preview`,
   },
   welcome_word_definition: {
     zh: `意外发现珍奇事物的运气；机缘巧合。`,

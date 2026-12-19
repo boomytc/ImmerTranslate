@@ -85,7 +85,10 @@ export default function OverviewHero() {
         className="kt-overview-strip__action"
         style={{ display: "inline-flex", alignItems: "center", gap: 12 }}
       >
-        <RouterLink className="kt-overview-strip__link" to="/welcome">
+        <RouterLink
+          className="kt-overview-strip__link kt-overview-strip__link--muted"
+          to="/welcome"
+        >
           {i18n("replay_welcome_guide")}
         </RouterLink>
         {noUsableService ? (

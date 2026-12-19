@@ -43,6 +43,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import ExpandInFlow from "../../components/ExpandInFlow";
 import { useRules } from "../../hooks/Rules";
 import {
@@ -2169,6 +2170,7 @@ function ApiListItem({
   api,
   selected,
   bulkMode,
+  hasCheckedApis,
   checked,
   dragging,
   dragOver,
@@ -2251,40 +2253,6 @@ function ApiListItem({
         onKeyDown={handleCardKeyDown}
         sx={{ gap: API_LIST_CONTROL_GAP }}
       >
-        <Box
-          className={`kt-api-list__check kt-api-list__check-hover ${
-            bulkMode || checked ? "kt-api-list__check-hover--visible" : ""
-          }`.trim()}
-          role="checkbox"
-          aria-checked={checked}
-          aria-label={displayName}
-          tabIndex={0}
-          onClick={(e) => {
-            e.stopPropagation();
-            onCheck(e, api.apiSlug);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-              onCheck(e, api.apiSlug);
-            }
-          }}
-          sx={{
-            ...apiListControlSx,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            alignSelf: "center",
-            color: checked ? "primary.main" : "text.secondary",
-          }}
-        >
-          {checked ? (
-            <CheckBoxRoundedIcon fontSize="small" />
-          ) : (
-            <CheckBoxOutlineBlankRoundedIcon fontSize="small" />
-          )}
-        </Box>
         <Tooltip title={i18n("drag_to_reorder")}>
           <Box
             draggable
@@ -2306,14 +2274,63 @@ function ApiListItem({
             <DragIndicatorIcon fontSize="small" />
           </Box>
         </Tooltip>
-        <ApiProviderIcon
-          className="kt-api-provider-icon"
-          apiType={api.apiType}
-          size={34}
-          imageSize={20}
-          lightSurface
-          disabled={false}
-        />
+        <Box
+          className={`kt-api-list__avatar ${
+            bulkMode || hasCheckedApis || checked
+              ? "kt-api-list__avatar--checking"
+              : ""
+          }`.trim()}
+          sx={{ position: "relative", width: 34, height: 34, flex: "0 0 34px" }}
+        >
+          <ApiProviderIcon
+            className="kt-api-provider-icon kt-api-list__avatar-icon"
+            apiType={api.apiType}
+            size={34}
+            imageSize={20}
+            lightSurface
+            disabled={false}
+          />
+          <Box
+            className={`kt-api-list__check kt-api-list__check-hover ${
+              bulkMode || hasCheckedApis || checked
+                ? "kt-api-list__check-hover--visible"
+                : ""
+            }`.trim()}
+            role="checkbox"
+            aria-checked={checked}
+            aria-label={displayName}
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              onCheck(e, api.apiSlug);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                e.stopPropagation();
+                onCheck(e, api.apiSlug);
+              }
+            }}
+            sx={{
+              position: "absolute",
+              inset: 0,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: "50%",
+              bgcolor: "var(--kt-sf0)",
+              border: "1px solid var(--kt-linev)",
+              color: checked ? "primary.main" : "text.secondary",
+              cursor: "pointer",
+            }}
+          >
+            {checked ? (
+              <CheckBoxRoundedIcon fontSize="small" />
+            ) : (
+              <CheckBoxOutlineBlankRoundedIcon fontSize="small" />
+            )}
+          </Box>
+        </Box>
         <Box
           sx={{
             minWidth: 0,
@@ -2935,26 +2952,33 @@ export default function Apis() {
             }}
           >
             <Box
+              className="kt-cmdk-input-row"
               sx={{
                 position: "sticky",
                 top: 0,
                 zIndex: 1,
-                p: 1,
                 bgcolor: "var(--kt-sf0)",
-                borderBottom: "1px solid var(--kt-linev)",
+                py: 1,
+                px: 1.5,
               }}
-              onKeyDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  handleClose();
+                  return;
+                }
+                e.stopPropagation();
+              }}
             >
-              <TextField
-                size="small"
-                fullWidth
+              <SearchRoundedIcon aria-hidden="true" />
+              <input
+                type="search"
                 autoFocus
+                className="kt-cmdk-input"
                 placeholder={i18n("search_services_placeholder")}
                 value={addSearch}
                 onChange={(e) => setAddSearch(e.target.value)}
-                inputProps={{
-                  "aria-label": i18n("search_services_placeholder"),
-                }}
+                aria-label={i18n("search_services_placeholder")}
+                style={{ fontSize: "0.875rem" }}
               />
             </Box>
             {filteredApiTypes.map((apiOption) => (
@@ -3014,6 +3038,7 @@ export default function Apis() {
                     api={api}
                     selected={api.apiSlug === selectedApiSlug}
                     bulkMode={bulkMode}
+                    hasCheckedApis={hasCheckedApis}
                     checked={checkedApiSlugSet.has(api.apiSlug)}
                     dragging={api.apiSlug === draggingApiSlug}
                     dragOver={api.apiSlug === dragOverApiSlug}

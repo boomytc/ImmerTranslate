@@ -517,7 +517,7 @@ export default function SyncSetting() {
     syncKey && syncEncryptKey && (isGistSync || syncUrl)
   );
   const lastSyncTs = Object.values(syncMeta || {}).reduce((latest, entry) => {
-    const ts = Number(entry?.updateAt || 0);
+    const ts = Number(entry?.syncAt || 0);
     return ts > latest ? ts : latest;
   }, 0);
   const lastSyncLabel = lastSyncTs
@@ -536,14 +536,14 @@ export default function SyncSetting() {
 
   return (
     <Box data-setting-id="sync">
-      <section
-        className={`kt-overview-strip ${
-          isSyncConfigured ? "" : "kt-overview-strip--warn"
-        }`.trim()}
-        aria-live="polite"
-      >
+      <section className="kt-overview-strip" aria-live="polite">
         <div className="kt-overview-strip__status">
-          <span className="kt-overview-strip__dot" aria-hidden="true" />
+          <span
+            className={`kt-overview-strip__dot ${
+              isSyncConfigured ? "" : "kt-overview-strip__dot--idle"
+            }`.trim()}
+            aria-hidden="true"
+          />
           <span className="kt-overview-strip__title">
             {i18n(
               isSyncConfigured
@@ -751,6 +751,7 @@ export default function SyncSetting() {
             <Button
               size="small"
               variant="outlined"
+              disabled={(!isGistSync && !syncUrlValue) || !syncKeyValue}
               onClick={handleGenerateShareString}
               startIcon={<ContentCopyIcon />}
             >

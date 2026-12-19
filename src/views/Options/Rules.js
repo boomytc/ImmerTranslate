@@ -69,15 +69,18 @@ const ruleEditPatch = (storedRule, values) => {
   );
 };
 
-const BOOLEAN_RULE_FIELDS = [
+const PRIMARY_RULE_BOOLEAN_FIELDS = [
   { name: "autoScan", labelKey: "auto_scan_page" },
   { name: "hasRichText", labelKey: "has_rich_text" },
-  { name: "hasShadowroot", labelKey: "has_shadowroot" },
-  { name: "scanAll", labelKey: "scan_all_nodes" },
-  { name: "isPlainText", labelKey: "plain_text_translate" },
   { name: "transOnly", labelKey: "show_only_translations" },
   { name: "transOnlyRevert", labelKey: "transonly_revert" },
   { name: "transTitle", labelKey: "translate_page_title" },
+];
+
+const ADVANCED_RULE_BOOLEAN_FIELDS = [
+  { name: "hasShadowroot", labelKey: "has_shadowroot" },
+  { name: "scanAll", labelKey: "scan_all_nodes" },
+  { name: "isPlainText", labelKey: "plain_text_translate" },
   { name: "wrapOriginal", labelKey: "wrap_original" },
 ];
 
@@ -125,6 +128,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
     wrapOriginal = "false",
     originalTextStyle = "style_none",
     transOpen,
+    transOnlyRevert = "false",
     transOnlyRevertDelay = "0.5",
     autoScan = "true",
     transTag = DEFAULT_TRANS_TAG,
@@ -313,6 +317,47 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
     initialHasCustomSelectors || errors.selector
   );
 
+  const renderTriStateRows = (fields) => (
+    <div className="kt-rule-tri-grid">
+      {fields.map(({ name, labelKey }) => {
+        const current = formValues[name] ?? GLOBAL_KEY;
+        const isOverride = current !== GLOBAL_KEY;
+        return (
+          <div
+            key={name}
+            className={`kt-rule-tri-row ${
+              isOverride ? "kt-rule-tri-row--override" : ""
+            }`.trim()}
+          >
+            <span className="kt-rule-tri-row__label">{i18n(labelKey)}</span>
+            <div
+              className="kt-rule-tri-state"
+              role="radiogroup"
+              aria-label={i18n(labelKey)}
+            >
+              {[
+                [GLOBAL_KEY, "rule_tri_inherit", "inherit"],
+                ["false", "rule_tri_off", "false"],
+                ["true", "rule_tri_on", "true"],
+              ].map(([val, textKey, tri]) => (
+                <button
+                  key={val}
+                  type="button"
+                  role="radio"
+                  data-tri={tri}
+                  aria-checked={current === val}
+                  onClick={() => updateFormValue(name, val)}
+                >
+                  {i18n(textKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <form onSubmit={handleSubmit}>
       <Stack spacing={2.5}>
@@ -412,70 +457,8 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
             </MenuItem>
           </TextField>
 
-          {isGlobalRule && (
-            <ValidationInput
-              size="small"
-              fullWidth
-              isFloat
-              min={0}
-              name="transOnlyRevertDelay"
-              value={revertDelayValue}
-              label={i18n("transonly_revert_delay")}
-              onChange={(e) =>
-                updateFormValue("transOnlyRevertDelay", String(e.target.value))
-              }
-              inputProps={{ step: 0.1 }}
-            />
-          )}
-
           <TextField
-            select
-            size="small"
-            fullWidth
-            name="splitParagraph"
-            value={splitParagraph}
-            label={i18n("split_paragraph")}
-            onChange={handleChange}
-          >
-            {GlobalItem}
-            {OPT_SPLIT_PARAGRAPH_ALL.map((item) => (
-              <MenuItem key={item} value={item}>
-                {i18n(item)}
-              </MenuItem>
-            ))}
-          </TextField>
-          <ValidationInput
-            fullWidth
-            size="small"
-            label={i18n("split_length")}
-            type="number"
-            name="splitLength"
-            value={splitLength}
-            onChange={handleChange}
-            min={0}
-            max={1000}
-          />
-
-          <TextField
-            select
-            size="small"
-            fullWidth
-            name="transTag"
-            value={transTag}
-            label={i18n("translation_element_tag")}
-            onChange={handleChange}
-          >
-            {GlobalItem}
-            <MenuItem value={"span"}>{`<span>`}</MenuItem>
-            <MenuItem value={"font"}>{`<font>`}</MenuItem>
-          </TextField>
-
-          <TextField
-            className={
-              isGlobalRule && !effectiveWrapOriginal
-                ? "kt-form-grid__full"
-                : undefined
-            }
+            className="kt-form-grid__full"
             select
             size="small"
             fullWidth
@@ -496,33 +479,9 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               </MenuItem>
             ))}
           </TextField>
-
-          {effectiveWrapOriginal && (
-            <TextField
-              select
-              size="small"
-              fullWidth
-              name="originalTextStyle"
-              value={originalTextStyle}
-              label={i18n("original_text_style")}
-              onChange={handleChange}
-            >
-              {GlobalItem}
-              {!hasOriginalStyleOption && originalTextStyle && (
-                <MenuItem value={originalTextStyle} disabled>
-                  {`${originalTextStyle} (${i18n("unavailable_option")})`}
-                </MenuItem>
-              )}
-              {allTextStyles.map((item) => (
-                <MenuItem key={item.styleSlug} value={item.styleSlug}>
-                  {item.styleName}
-                </MenuItem>
-              ))}
-            </TextField>
-          )}
         </div>
 
-        {isGlobalRule && (
+        {isGlobalRule ? (
           <SettingsCard>
             <SettingsRow label={i18n("translate_alt")}>
               <SettingsSwitch
@@ -533,7 +492,7 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
                 }
               />
             </SettingsRow>
-            {BOOLEAN_RULE_FIELDS.map(({ name, labelKey }) => (
+            {PRIMARY_RULE_BOOLEAN_FIELDS.map(({ name, labelKey }) => (
               <SettingsRow key={name} label={i18n(labelKey)}>
                 <SettingsSwitch
                   checked={(formValues[name] ?? "false") === "true"}
@@ -545,51 +504,11 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
               </SettingsRow>
             ))}
           </SettingsCard>
-        )}
-
-        {!isGlobalRule && (
-          <div className="kt-rule-tri-grid">
-            {[
-              { name: "transOpen", labelKey: "translate_alt" },
-              ...BOOLEAN_RULE_FIELDS,
-            ].map(({ name, labelKey }) => {
-              const current = formValues[name] ?? GLOBAL_KEY;
-              const isOverride = current !== GLOBAL_KEY;
-              return (
-                <div
-                  key={name}
-                  className={`kt-rule-tri-row ${
-                    isOverride ? "kt-rule-tri-row--override" : ""
-                  }`.trim()}
-                >
-                  <span className="kt-rule-tri-row__label">
-                    {i18n(labelKey)}
-                  </span>
-                  <div
-                    className="kt-rule-tri-state"
-                    role="radiogroup"
-                    aria-label={i18n(labelKey)}
-                  >
-                    {[
-                      [GLOBAL_KEY, "rule_tri_inherit"],
-                      ["false", "rule_tri_off"],
-                      ["true", "rule_tri_on"],
-                    ].map(([val, textKey]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        role="radio"
-                        aria-checked={current === val}
-                        onClick={() => updateFormValue(name, val)}
-                      >
-                        {i18n(textKey)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        ) : (
+          renderTriStateRows([
+            { name: "transOpen", labelKey: "translate_alt" },
+            ...PRIMARY_RULE_BOOLEAN_FIELDS,
+          ])
         )}
 
         <SettingsAdvanced
@@ -597,6 +516,114 @@ function RuleFields({ rule, rules, setShow, setKeyword }) {
           open={autoExpandSelectors}
         >
           <Stack spacing={2} sx={{ pt: 1 }}>
+            <div className="kt-form-grid">
+              {transOnlyRevert !== "false" && (
+                <ValidationInput
+                  size="small"
+                  fullWidth
+                  isFloat
+                  min={0}
+                  name="transOnlyRevertDelay"
+                  value={revertDelayValue}
+                  label={i18n("transonly_revert_delay")}
+                  onChange={(e) =>
+                    updateFormValue(
+                      "transOnlyRevertDelay",
+                      String(e.target.value)
+                    )
+                  }
+                  inputProps={{ step: 0.1 }}
+                />
+              )}
+
+              <TextField
+                select
+                size="small"
+                fullWidth
+                name="splitParagraph"
+                value={splitParagraph}
+                label={i18n("split_paragraph")}
+                onChange={handleChange}
+              >
+                {GlobalItem}
+                {OPT_SPLIT_PARAGRAPH_ALL.map((item) => (
+                  <MenuItem key={item} value={item}>
+                    {i18n(item)}
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              {splitParagraph !== OPT_SPLIT_PARAGRAPH_DISABLE && (
+                <ValidationInput
+                  fullWidth
+                  size="small"
+                  label={i18n("split_length")}
+                  type="number"
+                  name="splitLength"
+                  value={splitLength}
+                  onChange={handleChange}
+                  min={0}
+                  max={1000}
+                  endAdornment="ch"
+                />
+              )}
+
+              <TextField
+                select
+                size="small"
+                fullWidth
+                name="transTag"
+                value={transTag}
+                label={i18n("translation_element_tag")}
+                onChange={handleChange}
+              >
+                {GlobalItem}
+                <MenuItem value={"span"}>{`<span>`}</MenuItem>
+                <MenuItem value={"font"}>{`<font>`}</MenuItem>
+              </TextField>
+
+              {effectiveWrapOriginal && (
+                <TextField
+                  select
+                  size="small"
+                  fullWidth
+                  name="originalTextStyle"
+                  value={originalTextStyle}
+                  label={i18n("original_text_style")}
+                  onChange={handleChange}
+                >
+                  {GlobalItem}
+                  {!hasOriginalStyleOption && originalTextStyle && (
+                    <MenuItem value={originalTextStyle} disabled>
+                      {`${originalTextStyle} (${i18n("unavailable_option")})`}
+                    </MenuItem>
+                  )}
+                  {allTextStyles.map((item) => (
+                    <MenuItem key={item.styleSlug} value={item.styleSlug}>
+                      {item.styleName}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
+            </div>
+
+            {isGlobalRule ? (
+              <SettingsCard>
+                {ADVANCED_RULE_BOOLEAN_FIELDS.map(({ name, labelKey }) => (
+                  <SettingsRow key={name} label={i18n(labelKey)}>
+                    <SettingsSwitch
+                      checked={(formValues[name] ?? "false") === "true"}
+                      label={i18n(labelKey)}
+                      onChange={(checked) =>
+                        updateFormValue(name, checked ? "true" : "false")
+                      }
+                    />
+                  </SettingsRow>
+                ))}
+              </SettingsCard>
+            ) : (
+              renderTriStateRows(ADVANCED_RULE_BOOLEAN_FIELDS)
+            )}
             <CodeField
               size="small"
               label={i18n("root_selector")}

@@ -25,9 +25,15 @@ import { formatLanguageOptionName } from "../../libs/language";
 
 const SettingsRowContext = createContext(null);
 
-export function SettingsSection({ title, action, children, className = "" }) {
+export function SettingsSection({
+  title,
+  action,
+  children,
+  className = "",
+  ...rest
+}) {
   return (
-    <section className={`kt-settings-section ${className}`.trim()}>
+    <section className={`kt-settings-section ${className}`.trim()} {...rest}>
       {(title || action) && (
         <div className="kt-settings-section__header">
           {title && <h2>{title}</h2>}

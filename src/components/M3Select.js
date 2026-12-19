@@ -30,7 +30,7 @@ const M3_SELECT_CSS = String.raw`
   height: 36px;
   padding: 0 10px;
   border-radius: var(--kt-radius-control, 10px);
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   background: var(--kt-sf0);
   color: var(--kt-on);
   font: inherit;
@@ -91,13 +91,13 @@ const M3_SELECT_CSS = String.raw`
 
 .kt-m3-select__menu {
   position: fixed;
-  z-index: 2147483640;
+  z-index: 2147483647;
   display: flex;
   flex-direction: column;
   min-width: 140px;
   padding: 4px;
   border-radius: var(--kt-radius-surface, 12px);
-  border: 1px solid var(--kt-linev);
+  border: 1px solid var(--kt-line);
   background: var(--kt-sf0);
   color: var(--kt-on);
   box-shadow: 0 12px 28px color-mix(in oklab, var(--kt-on) 14%, transparent);

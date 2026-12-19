@@ -94,29 +94,30 @@ function ExtCommands() {
   if (!commands || commands.length === 0) return null;
 
   return (
-    <Box data-setting-id="shortcuts">
-      <SettingsSection title={i18n("options_shortcuts")}>
-        <SettingsCard>
-          {commands.map((cmd) => {
-            const editLabel = `${i18n("edit")} ${cmd.description}`;
-            const keys = cmd.shortcut ? cmd.shortcut.split("+") : [];
-            return (
-              <SettingsRow key={cmd.name} label={cmd.description}>
-                <ShortcutKeys keys={keys} />
-                <IconButton
-                  size="small"
-                  onClick={openExtensionsShortcutsPage}
-                  aria-label={editLabel}
-                  title={editLabel}
-                >
-                  <EditIcon fontSize="small" />
-                </IconButton>
-              </SettingsRow>
-            );
-          })}
-        </SettingsCard>
-      </SettingsSection>
-    </Box>
+    <SettingsSection
+      title={i18n("options_shortcuts")}
+      data-setting-id="shortcuts"
+    >
+      <SettingsCard>
+        {commands.map((cmd) => {
+          const editLabel = `${i18n("edit")} ${cmd.description}`;
+          const keys = cmd.shortcut ? cmd.shortcut.split("+") : [];
+          return (
+            <SettingsRow key={cmd.name} label={cmd.description}>
+              <ShortcutKeys keys={keys} />
+              <IconButton
+                size="small"
+                onClick={openExtensionsShortcutsPage}
+                aria-label={editLabel}
+                title={editLabel}
+              >
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </SettingsRow>
+          );
+        })}
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 
@@ -297,243 +298,240 @@ export default function Settings() {
       <OverviewHero />
       <Box>
         {/* 通用设置 */}
-        <Box data-setting-id="general">
-          <SettingsSection title={i18n("general")}>
-            <SettingsCard>
-              <SettingsRow label={i18n("popup_default_view")}>
-                <SettingsSegmented
-                  value={normalizedPopupDefaultView}
-                  label={i18n("popup_default_view")}
-                  onChange={(value) => updateField("popupDefaultView", value)}
-                  items={[
-                    {
-                      value: OPT_POPUP_DEFAULT_VIEW_PAGE,
-                      label: i18n("popup_default_view_page"),
-                    },
-                    {
-                      value: OPT_POPUP_DEFAULT_VIEW_TEXT,
-                      label: i18n("popup_default_view_text"),
-                    },
-                  ]}
-                />
-              </SettingsRow>
-              {isAutoTranslateClipboardSupported && (
-                <AutoTranslateClipboardSetting
-                  value={autoTranslateClipboard}
-                  onChange={(value) =>
-                    updateSetting({ autoTranslateClipboard: value })
-                  }
-                />
-              )}
-              <SettingsRow label={i18n("context_menus")}>
-                <SettingsSelect
-                  value={contextMenuType}
-                  label={i18n("context_menus")}
-                  onChange={(value) => updateField("contextMenuType", value)}
-                  options={[
-                    { value: 0, label: i18n("hide_context_menus") },
-                    { value: 1, label: i18n("simple_context_menus") },
-                    { value: 2, label: i18n("secondary_context_menus") },
-                  ]}
-                />
-              </SettingsRow>
-              <SettingsRow label={i18n("detected_lang")}>
-                <SettingsSelect
-                  value={langDetector}
-                  label={i18n("detected_lang")}
-                  onChange={(value) => updateField("langDetector", value)}
-                  options={[
-                    { value: "-", label: i18n("disable") },
-                    ...OPT_LANGDETECTOR_ALL.map((item) => ({
-                      value: item,
-                      label: item,
-                    })),
-                  ]}
-                />
-              </SettingsRow>
-              <SettingsRow
+        <SettingsSection title={i18n("general")} data-setting-id="general">
+          <SettingsCard>
+            <SettingsRow label={i18n("popup_default_view")}>
+              <SettingsSegmented
+                value={normalizedPopupDefaultView}
+                label={i18n("popup_default_view")}
+                onChange={(value) => updateField("popupDefaultView", value)}
+                items={[
+                  {
+                    value: OPT_POPUP_DEFAULT_VIEW_PAGE,
+                    label: i18n("popup_default_view_page"),
+                  },
+                  {
+                    value: OPT_POPUP_DEFAULT_VIEW_TEXT,
+                    label: i18n("popup_default_view_text"),
+                  },
+                ]}
+              />
+            </SettingsRow>
+            {isAutoTranslateClipboardSupported && (
+              <AutoTranslateClipboardSetting
+                value={autoTranslateClipboard}
+                onChange={(value) =>
+                  updateSetting({ autoTranslateClipboard: value })
+                }
+              />
+            )}
+            <SettingsRow label={i18n("context_menus")}>
+              <SettingsSelect
+                value={contextMenuType}
+                label={i18n("context_menus")}
+                onChange={(value) => updateField("contextMenuType", value)}
+                options={[
+                  { value: 0, label: i18n("hide_context_menus") },
+                  { value: 1, label: i18n("simple_context_menus") },
+                  { value: 2, label: i18n("secondary_context_menus") },
+                ]}
+              />
+            </SettingsRow>
+            <SettingsRow label={i18n("detected_lang")}>
+              <SettingsSelect
+                value={langDetector}
+                label={i18n("detected_lang")}
+                onChange={(value) => updateField("langDetector", value)}
+                options={[
+                  { value: "-", label: i18n("disable") },
+                  ...OPT_LANGDETECTOR_ALL.map((item) => ({
+                    value: item,
+                    label: item,
+                  })),
+                ]}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label={i18n("translate_variants")}
+              description={i18n("translate_variants_helper")}
+            >
+              <SettingsSwitch
+                checked={Boolean(translateVariants)}
                 label={i18n("translate_variants")}
-                description={i18n("translate_variants_helper")}
-              >
-                <SettingsSwitch
-                  checked={Boolean(translateVariants)}
-                  label={i18n("translate_variants")}
-                  onChange={(checked) =>
-                    updateField("translateVariants", checked)
-                  }
-                />
-              </SettingsRow>
-              <SettingsRow
+                onChange={(checked) =>
+                  updateField("translateVariants", checked)
+                }
+              />
+            </SettingsRow>
+            <SettingsRow
+              label={i18n("parse_latex")}
+              description={i18n("parse_latex_helper")}
+            >
+              <SettingsSwitch
+                checked={Boolean(parseLatex)}
                 label={i18n("parse_latex")}
-                description={i18n("parse_latex_helper")}
-              >
-                <SettingsSwitch
-                  checked={Boolean(parseLatex)}
-                  label={i18n("parse_latex")}
-                  onChange={(checked) => updateField("parseLatex", checked)}
-                />
-              </SettingsRow>
-              <SettingsRow
+                onChange={(checked) => updateField("parseLatex", checked)}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label={i18n("skip_langs")}
+              description={i18n("skip_langs_helper")}
+            >
+              <SettingsSelect
+                multiple
+                value={skipLangs}
                 label={i18n("skip_langs")}
-                description={i18n("skip_langs_helper")}
-              >
-                <SettingsSelect
-                  multiple
-                  value={skipLangs}
-                  label={i18n("skip_langs")}
-                  onChange={(value) => updateField("skipLangs", value)}
-                  options={OPT_LANGS_TO}
-                />
-              </SettingsRow>
-            </SettingsCard>
-          </SettingsSection>
-        </Box>
+                onChange={(value) => updateField("skipLangs", value)}
+                options={OPT_LANGS_TO}
+              />
+            </SettingsRow>
+          </SettingsCard>
+        </SettingsSection>
 
         {/* 悬浮球 */}
-        <Box data-setting-id="fab">
-          <SettingsSection title={i18n("settings_group_fab")}>
-            <SettingsCard>
-              <SettingsRow label={i18n("hide_fab_button")}>
-                <SettingsSwitch
-                  checked={!isHide}
-                  label={i18n("hide_fab_button")}
-                  onChange={(checked) => updateFab({ isHide: !checked })}
-                />
-              </SettingsRow>
-              <SettingsRow label={i18n("fab_click_action")}>
-                <SettingsSegmented
-                  value={fabClickAction}
-                  label={i18n("fab_click_action")}
-                  onChange={(value) => updateFab({ fabClickAction: value })}
-                  items={[
-                    { value: 0, label: i18n("fab_click_menu") },
-                    { value: 1, label: i18n("fab_click_translate") },
-                  ]}
-                />
-              </SettingsRow>
-              <SettingsRow
-                label={i18n("fab_half_hide")}
-                description={i18n("fab_half_hide_helper")}
-              >
-                <SettingsSwitch
-                  checked={Boolean(halfHide)}
-                  label={i18n("fab_half_hide")}
-                  onChange={(checked) => updateFab({ halfHide: checked })}
-                />
-              </SettingsRow>
-            </SettingsCard>
-            <FabAppearanceSetting fab={fab} onChange={updateFab} />
-            <Box sx={{ mt: 2 }}>
-              <DomainChipInput
-                value={isHide ? shownSites : hiddenSites}
-                label={i18n(isHide ? "fab_shown_sites" : "fab_hidden_sites")}
-                helperText={i18n(
-                  isHide ? "fab_shown_sites_helper" : "fab_hidden_sites_helper"
-                )}
-                onChange={(nextValue) =>
-                  updateFab(
-                    isHide
-                      ? { shownSites: nextValue }
-                      : { hiddenSites: nextValue }
-                  )
-                }
+        <SettingsSection
+          title={i18n("settings_group_fab")}
+          data-setting-id="fab"
+        >
+          <SettingsCard>
+            <SettingsRow label={i18n("hide_fab_button")}>
+              <SettingsSwitch
+                checked={!isHide}
+                label={i18n("hide_fab_button")}
+                onChange={(checked) => updateFab({ isHide: !checked })}
               />
-            </Box>
-          </SettingsSection>
-        </Box>
+            </SettingsRow>
+            <SettingsRow label={i18n("fab_click_action")}>
+              <SettingsSegmented
+                value={fabClickAction}
+                label={i18n("fab_click_action")}
+                onChange={(value) => updateFab({ fabClickAction: value })}
+                items={[
+                  { value: 0, label: i18n("fab_click_menu") },
+                  { value: 1, label: i18n("fab_click_translate") },
+                ]}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label={i18n("fab_half_hide")}
+              description={i18n("fab_half_hide_helper")}
+            >
+              <SettingsSwitch
+                checked={Boolean(halfHide)}
+                label={i18n("fab_half_hide")}
+                onChange={(checked) => updateFab({ halfHide: checked })}
+              />
+            </SettingsRow>
+          </SettingsCard>
+          <FabAppearanceSetting fab={fab} onChange={updateFab} />
+          <Box sx={{ mt: 2 }}>
+            <DomainChipInput
+              value={isHide ? shownSites : hiddenSites}
+              label={i18n(isHide ? "fab_shown_sites" : "fab_hidden_sites")}
+              helperText={i18n(
+                isHide ? "fab_shown_sites_helper" : "fab_hidden_sites_helper"
+              )}
+              onChange={(nextValue) =>
+                updateFab(
+                  isHide
+                    ? { shownSites: nextValue }
+                    : { hiddenSites: nextValue }
+                )
+              }
+            />
+          </Box>
+        </SettingsSection>
 
         {/* 黑名单与缓存 */}
-        <Box data-setting-id="blacklist">
-          <SettingsSection title={i18n("settings_group_blacklist_cache")}>
-            <SettingsCard>
-              <SettingsRow label={i18n("if_clear_cache")}>
-                <SettingsSegmented
-                  value={Boolean(clearCache)}
-                  label={i18n("if_clear_cache")}
-                  onChange={(value) => updateField("clearCache", value)}
-                  items={[
-                    { value: false, label: i18n("clear_cache_never") },
-                    { value: true, label: i18n("clear_cache_restart") },
-                  ]}
-                />
-              </SettingsRow>
-              <SettingsRow
-                label={i18n("clear_cache_action_label")}
-                description={i18n("clear_cache_action_helper")}
-              >
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={handleClearCache}
-                >
-                  {i18n("clear_all_cache_now")}
-                </Button>
-              </SettingsRow>
-            </SettingsCard>
-            <Box sx={{ mt: 2 }}>
-              <DomainChipInput
-                label={i18n("translate_blacklist")}
-                helperText={i18n("pattern_helper")}
-                value={blacklist}
-                onChange={(nextValue) =>
-                  updateSetting({ blacklist: nextValue })
-                }
+        <SettingsSection
+          title={i18n("settings_group_blacklist_cache")}
+          data-setting-id="blacklist"
+        >
+          <SettingsCard>
+            <SettingsRow label={i18n("if_clear_cache")}>
+              <SettingsSegmented
+                value={Boolean(clearCache)}
+                label={i18n("if_clear_cache")}
+                onChange={(value) => updateField("clearCache", value)}
+                items={[
+                  { value: false, label: i18n("clear_cache_never") },
+                  { value: true, label: i18n("clear_cache_restart") },
+                ]}
               />
-            </Box>
-            <SettingsAdvanced label={i18n("settings_detailed_controls")}>
-              <Stack spacing={2} sx={{ pt: 1 }}>
-                <DomainChipInput
-                  label={i18n("disabled_orilist")}
-                  helperText={i18n("pattern_helper")}
-                  value={orilist}
-                  onChange={(nextValue) => updateField("orilist", nextValue)}
-                />
-                <DomainChipInput
-                  label={i18n("disabled_csplist")}
-                  helperText={`${i18n("pattern_helper")} ${i18n("disabled_csplist_helper")}`}
-                  value={csplist}
-                  onChange={(nextValue) => updateField("csplist", nextValue)}
-                />
-                <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
-                  <SettingsRow label={i18n("log_level")}>
-                    <SettingsSelect
-                      value={logLevel}
-                      label={i18n("log_level")}
-                      onChange={(value) => updateField("logLevel", value)}
-                      options={Object.values(LogLevel).map(
-                        ({ value, name }) => ({
-                          value,
-                          label: name,
-                        })
-                      )}
-                    />
-                  </SettingsRow>
-                </Box>
-              </Stack>
-            </SettingsAdvanced>
-          </SettingsSection>
-        </Box>
+            </SettingsRow>
+            <SettingsRow
+              label={i18n("clear_cache_action_label")}
+              description={i18n("clear_cache_action_helper")}
+            >
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={handleClearCache}
+              >
+                {i18n("clear_all_cache_now")}
+              </Button>
+            </SettingsRow>
+          </SettingsCard>
+          <Box sx={{ mt: 2 }}>
+            <DomainChipInput
+              label={i18n("translate_blacklist")}
+              helperText={i18n("pattern_helper")}
+              value={blacklist}
+              onChange={(nextValue) => updateSetting({ blacklist: nextValue })}
+            />
+          </Box>
+          <SettingsAdvanced label={i18n("settings_detailed_controls")}>
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              <DomainChipInput
+                label={i18n("disabled_orilist")}
+                helperText={i18n("pattern_helper")}
+                value={orilist}
+                onChange={(nextValue) => updateField("orilist", nextValue)}
+              />
+              <DomainChipInput
+                label={i18n("disabled_csplist")}
+                helperText={`${i18n("pattern_helper")} ${i18n("disabled_csplist_helper")}`}
+                value={csplist}
+                onChange={(nextValue) => updateField("csplist", nextValue)}
+              />
+              <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
+                <SettingsRow label={i18n("log_level")}>
+                  <SettingsSelect
+                    value={logLevel}
+                    label={i18n("log_level")}
+                    onChange={(value) => updateField("logLevel", value)}
+                    options={Object.values(LogLevel).map(({ value, name }) => ({
+                      value,
+                      label: name,
+                    }))}
+                  />
+                </SettingsRow>
+              </Box>
+            </Stack>
+          </SettingsAdvanced>
+        </SettingsSection>
 
         {/* 备份与恢复 */}
-        <Box data-setting-id="backup">
-          <SettingsSection title={i18n("backup_and_restore")}>
-            <SettingsCard>
-              <SettingsRow label={`${i18n("import")} / ${i18n("export")}`}>
-                <UploadButton
-                  variant="outlined"
-                  text={i18n("import")}
-                  handleImport={handleImport}
-                />
-                <DownloadButton
-                  variant="outlined"
-                  handleData={() => JSON.stringify(setting, null, 2)}
-                  text={i18n("export")}
-                  fileName={`${APP_LCNAME}-setting_${Date.now()}.json`}
-                />
-              </SettingsRow>
-            </SettingsCard>
-          </SettingsSection>
-        </Box>
+        <SettingsSection
+          title={i18n("backup_and_restore")}
+          data-setting-id="backup"
+        >
+          <SettingsCard>
+            <SettingsRow label={`${i18n("import")} / ${i18n("export")}`}>
+              <UploadButton
+                variant="outlined"
+                text={i18n("import")}
+                handleImport={handleImport}
+              />
+              <DownloadButton
+                variant="outlined"
+                handleData={() => JSON.stringify(setting, null, 2)}
+                text={i18n("export")}
+                fileName={`${APP_LCNAME}-setting_${Date.now()}.json`}
+              />
+            </SettingsRow>
+          </SettingsCard>
+        </SettingsSection>
 
         <ExtCommands />
       </Box>

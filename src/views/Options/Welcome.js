@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import EditIcon from "@mui/icons-material/Edit";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
@@ -14,6 +16,7 @@ import { useI18n } from "../../hooks/I18n";
 import { useSetting } from "../../hooks/Setting";
 import { useRules } from "../../hooks/Rules";
 import { useAllTextStyles } from "../../hooks/CustomStyles";
+import { useOverviewShortcuts } from "../../hooks/Commands";
 import {
   DEFAULT_API_LIST,
   GLOBAL_KEY,
@@ -28,9 +31,14 @@ import {
 } from "../../config/styles";
 import { testApiConnection } from "../../libs/testConnection";
 import { configuredByokApis } from "../../libs/apiKey";
-import { shortcutListener } from "../../libs/shortcut";
-import { formatShortcutKey } from "../../libs/shortcutLabel";
 import { kissLog } from "../../libs/log";
+import { openExtensionsShortcutsPage } from "./Setting";
+import {
+  SettingsCard,
+  SettingsRow,
+  SettingsSegmented,
+  ShortcutKeys,
+} from "./SettingsCard";
 
 const RECOMMENDED_SLUGS = [
   OPT_STYLE_NONE,
@@ -64,8 +72,7 @@ export default function Welcome() {
   const [apiKey, setApiKey] = useState("");
   const [testing, setTesting] = useState(false);
   const [testFeedback, setTestFeedback] = useState(null);
-  const [practicing, setPracticing] = useState(false);
-  const [practiceKeys, setPracticeKeys] = useState([]);
+  const shortcutMap = useOverviewShortcuts(setting);
 
   const globalRule = useMemo(
     () => (rules.list || []).find((item) => item.pattern === GLOBAL_KEY),
@@ -76,36 +83,27 @@ export default function Welcome() {
     () =>
       RECOMMENDED_SLUGS.map((slug) =>
         allTextStyles.find((item) => item.styleSlug === slug)
-      ).filter(Boolean),
+      )
+        .filter(Boolean)
+        .map((item) => ({
+          ...item,
+          sampleClass: item.styleCode
+            ? css`
+                ${item.styleCode}
+              `
+            : "",
+        })),
     [allTextStyles]
   );
   const selectedStyleItem = recommendedStyles.find(
     (item) => item.styleSlug === currentStyleSlug
   );
-  const previewClass = useMemo(
-    () =>
-      selectedStyleItem?.styleCode
-        ? css`
-            ${selectedStyleItem.styleCode}
-          `
-        : undefined,
-    [selectedStyleItem?.styleCode]
-  );
+  const previewClass = selectedStyleItem?.sampleClass || undefined;
 
   const usableApis = useMemo(
     () => configuredByokApis(setting?.transApis || []),
     [setting?.transApis]
   );
-
-  useEffect(() => {
-    if (!practicing) return undefined;
-    const stop = shortcutListener((pressed, event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      setPracticeKeys([...pressed]);
-    });
-    return () => stop();
-  }, [practicing]);
 
   const handleSelectStyle = async (slug) => {
     setSweepKey((prev) => prev + 1);
@@ -244,7 +242,14 @@ export default function Welcome() {
                     aria-pressed={item.styleSlug === currentStyleSlug}
                     onClick={() => void handleSelectStyle(item.styleSlug)}
                   >
-                    {item.styleName}
+                    <span className="kt-welcome-style-btn__name">
+                      {item.styleName}
+                    </span>
+                    <span className="kt-welcome-style-btn__sample">
+                      <span className={item.sampleClass}>
+                        {i18n("style_preview_translation")}
+                      </span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -295,23 +300,16 @@ export default function Welcome() {
                         /ˌser.ənˈdɪp.ə.ti/
                       </span>
                     </Stack>
-                    <Stack direction="row" alignItems="center" gap={0.5}>
-                      <Button
-                        size="small"
-                        variant={lookupMode === "word" ? "contained" : "text"}
-                        onClick={() => setLookupMode("word")}
-                      >
-                        {i18n("dictionary")}
-                      </Button>
-                      <Button
-                        size="small"
-                        variant={
-                          lookupMode === "sentence" ? "contained" : "text"
-                        }
-                        onClick={() => setLookupMode("sentence")}
-                      >
-                        {i18n("translate")}
-                      </Button>
+                    <Stack direction="row" alignItems="center" gap={0.75}>
+                      <SettingsSegmented
+                        value={lookupMode}
+                        label={i18n("welcome_step_2_title")}
+                        onChange={setLookupMode}
+                        items={[
+                          { value: "word", label: i18n("dictionary") },
+                          { value: "sentence", label: i18n("translate") },
+                        ]}
+                      />
                       <CopyBtn
                         text={SAMPLE_WORD}
                         title={i18n("copy")}
@@ -404,6 +402,7 @@ export default function Welcome() {
                     loading={testing}
                     disabled={!apiKey.trim() || testing}
                     onClick={handleTestAndEnable}
+                    sx={{ minHeight: 40, px: 2 }}
                   >
                     {i18n("welcome_byok_test_save")}
                   </LoadingButton>
@@ -425,42 +424,53 @@ export default function Welcome() {
               </Stack>
               <Stack spacing={1}>
                 <strong style={{ fontSize: "0.9rem" }}>
-                  {i18n("welcome_shortcut_practice")}
+                  {i18n("options_shortcuts")}
                 </strong>
-                <div
-                  role="button"
-                  tabIndex={0}
-                  className={`kt-shortcut-cap-box ${
-                    practicing ? "kt-shortcut-cap-box--recording" : ""
-                  }`.trim()}
-                  onFocus={() => setPracticing(true)}
-                  onBlur={() => setPracticing(false)}
-                >
-                  {practiceKeys.length > 0 ? (
-                    <span className="kt-settings-keys">
-                      {practiceKeys.map((k) => (
-                        <kbd key={k}>{formatShortcutKey(k)}</kbd>
-                      ))}
-                    </span>
-                  ) : (
-                    <span className="kt-shortcut-cap-box__placeholder">
-                      {i18n("welcome_shortcut_placeholder")}
-                    </span>
-                  )}
-                </div>
+                <SettingsCard>
+                  {[
+                    {
+                      key: "page",
+                      label: i18n("toggle_translate_shortcut"),
+                      keys: shortcutMap.page,
+                    },
+                    {
+                      key: "selection",
+                      label: i18n("trigger_tranbox_shortcut"),
+                      keys: shortcutMap.selection,
+                    },
+                  ].map((item) => {
+                    const editLabel = `${i18n("edit")} ${item.label}`;
+                    return (
+                      <SettingsRow key={item.key} label={item.label}>
+                        <ShortcutKeys keys={item.keys} />
+                        <IconButton
+                          size="small"
+                          onClick={openExtensionsShortcutsPage}
+                          aria-label={editLabel}
+                          title={editLabel}
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </SettingsRow>
+                    );
+                  })}
+                </SettingsCard>
               </Stack>
             </>
           )}
 
           <div className="kt-welcome-footer">
-            <Button
-              size="small"
-              variant="text"
-              disabled={step === 0}
-              onClick={() => setStep((prev) => Math.max(0, prev - 1))}
-            >
-              {i18n("welcome_back")}
-            </Button>
+            {step > 0 ? (
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => setStep((prev) => Math.max(0, prev - 1))}
+              >
+                {i18n("welcome_back")}
+              </Button>
+            ) : (
+              <span />
+            )}
             {step < 2 ? (
               <Button
                 size="small"
