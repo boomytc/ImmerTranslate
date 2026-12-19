@@ -429,8 +429,28 @@ export const I18N = {
     en: `Custom posts {text, from, to} only without model or chat messages. Use OpenAI for OpenAI-compatible services, Claude with a custom URL for Anthropic Messages, and Custom hooks for other protocols.`,
   },
   style_none: {
-    zh: `无`,
+    zh: `纯净继承`,
     en: `None`,
+  },
+  soft_tint: {
+    zh: `柔和弱化`,
+    en: `Soft Tint`,
+  },
+  left_border: {
+    zh: `轻左细线`,
+    en: `Left Accent Line`,
+  },
+  subtle_card: {
+    zh: `轻底色块`,
+    en: `Subtle Tint`,
+  },
+  style_group_recommended: {
+    zh: `阅读推荐`,
+    en: `Reading`,
+  },
+  style_group_fun: {
+    zh: `趣味样式`,
+    en: `Fun`,
   },
   under_line: {
     zh: `下划直线`,
@@ -2279,6 +2299,18 @@ export const I18N = {
   close_label: {
     zh: `关闭`,
     en: `Close`,
+  },
+  retry_all: {
+    zh: `全部重试`,
+    en: `Retry all`,
+  },
+  copied_status: {
+    zh: `已复制`,
+    en: `Copied`,
+  },
+  page_error_summary: {
+    zh: `{service} · {reason} · {count} 段未译`,
+    en: `{service} · {reason} · {count} failed`,
   },
 };
 

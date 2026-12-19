@@ -418,6 +418,10 @@ export class Translator {
   #plainTextPreStates = new Map(); // 正在流式预处理的 pre -> 分批状态，用于中断回填
   #activeErrorPanelCleanups = new Set(); // 活动错误浮层的清理回调集合
   #wrapperErrorCleanups = new WeakMap(); // wrapper -> 对应错误浮层的清理回调
+  #pageErrorStats = new Map(); // failureKey -> { count, message, retries: Array<Function> }
+  #pageErrorBannerHost = null; // 页级批量错误聚合通知条 Shadow DOM 宿主
+  #pageErrorBannerDismissedKeys = new Set();
+  #hoverBubbleHideTimer = null; // 安全走廊：移出译文后短暂宽限以便滑入气泡复制
   #savedRuleStyles = new WeakMap(); // 节点 -> 注入规则样式前的原始 style.cssText 与引用计数
   #styledElements = new Set(); // 当前持有注入规则样式的节点集合
   #boundDomReadyHandler = null; // DOMContentLoaded 监听引用，stop 时解绑
@@ -574,7 +578,11 @@ export class Translator {
 
       const rect = anchor.getBoundingClientRect();
       if (rect.width || rect.height) {
-        return { element: anchor, top: rect.top };
+        return {
+          element: anchor,
+          top: rect.top,
+          scrollContainer: this.#findScrollContainer(anchor),
+        };
       }
     }
 
@@ -597,9 +605,41 @@ export class Translator {
     return wrapper.previousElementSibling || wrapper.parentElement;
   }
 
+  // 向上查找最近的纵向可滚动祖先容器，兼容 Notion/Slack/Gmail 等内嵌滚动区域
+  #findScrollContainer(element) {
+    let node = element?.parentElement || null;
+    while (
+      node &&
+      node !== document.body &&
+      node !== document.documentElement
+    ) {
+      const overflowY = window.getComputedStyle(node).overflowY;
+      const canScroll =
+        (overflowY === "auto" ||
+          overflowY === "scroll" ||
+          overflowY === "overlay") &&
+        node.scrollHeight > node.clientHeight;
+      if (canScroll) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
   // 恢复滚动视口的锚点位置，通过计算锚点元素的位移差进行补偿滚动
   #restoreViewportAnchor(anchor) {
     if (!anchor?.element?.isConnected) return;
+
+    const currentTop = anchor.element.getBoundingClientRect().top;
+    const offset = currentTop - anchor.top;
+    if (Math.abs(offset) <= 0.5) return;
+
+    const scrollContainer = anchor.scrollContainer?.isConnected
+      ? anchor.scrollContainer
+      : this.#findScrollContainer(anchor.element);
+    if (scrollContainer) {
+      scrollContainer.scrollTop += offset;
+      return;
+    }
 
     const scrollingElement =
       document.scrollingElement || document.documentElement;
@@ -612,12 +652,7 @@ export class Translator {
       overflowY !== "clip";
     if (!canScrollDocument) return;
 
-    const currentTop = anchor.element.getBoundingClientRect().top;
-    const offset = currentTop - anchor.top;
-    // 如果位移差超过 0.5 像素，则平滑滚动以补偿该差值
-    if (Math.abs(offset) > 0.5) {
-      window.scrollBy(0, offset);
-    }
+    window.scrollBy(0, offset);
   }
 
   // 包装执行 DOM 修改的回调函数，并在前后自动完成视口滚动稳定保护
@@ -1301,9 +1336,25 @@ export class Translator {
     const cssText = `${textStyles}\n${PAGE_TRANSLATION_CHROME_CSS}`;
     ensurePageTranslationChromeStyle();
 
+    const oldSheet = this.#textSheet;
     const textSheet = new CSSStyleSheet();
     textSheet.replaceSync(cssText);
     this.#textSheet = textSheet;
+    if (document?.adoptedStyleSheets) {
+      const filtered = document.adoptedStyleSheets.filter(
+        (sheet) => sheet !== oldSheet && sheet !== textSheet
+      );
+      document.adoptedStyleSheets = [...filtered, textSheet];
+    } else {
+      const styleId = `${APP_LCNAME}-text-styles`;
+      let styleEl = document.getElementById(styleId);
+      if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = styleId;
+        (document.head || document.documentElement)?.appendChild(styleEl);
+      }
+      styleEl.textContent = cssText;
+    }
   }
 
   #injectSheet(shadowRoot) {
@@ -2376,12 +2427,12 @@ export class Translator {
     );
   }
 
-  // 原文气泡只依赖气泡模式和“隐藏原文”，不要求额外开启行内悬浮恢复选项。
+  // 仅译文开启悬停回看原文或悬停气泡模式时，统一使用无布局抖动的原文悬浮气泡。
   #shouldUseOriginalHoverBubble() {
+    if (this.#rule.transOnly !== "true") return false;
     return (
-      this.#mouseHoverEnabled &&
-      this.#isMouseHoverBubbleMode() &&
-      this.#rule.transOnly === "true"
+      this.#rule.transOnlyRevert === "true" ||
+      (this.#mouseHoverEnabled && this.#isMouseHoverBubbleMode())
     );
   }
 
@@ -3030,152 +3081,341 @@ export class Translator {
         // Ignore cleanup errors on detached nodes.
       }
     });
+    this.#clearPageErrorBanner();
   }
 
-  // 创建带错误信息浮层的重试按钮。浮层可复制错误，并给出打开设置（接口页）的入口。
+  #clearPageErrorBanner() {
+    this.#pageErrorStats.clear();
+    this.#pageErrorBannerDismissedKeys.clear();
+    if (this.#pageErrorBannerHost) {
+      this.#pageErrorBannerHost.remove();
+      this.#pageErrorBannerHost = null;
+    }
+  }
+
+  #recordPageError(failureKey, message, retryFn) {
+    if (!failureKey) return false;
+    const entry = this.#pageErrorStats.get(failureKey) || {
+      count: 0,
+      message,
+      retries: [],
+    };
+    entry.count += 1;
+    entry.message = message;
+    entry.retries.push(retryFn);
+    this.#pageErrorStats.set(failureKey, entry);
+
+    if (
+      entry.count >= 2 &&
+      !this.#pageErrorBannerDismissedKeys.has(failureKey)
+    ) {
+      this.#renderPageErrorBanner(failureKey, entry);
+      return true;
+    }
+    return false;
+  }
+
+  #renderPageErrorBanner(failureKey, entry) {
+    const i18n = newI18n(this.#setting.uiLang || "zh");
+    const isDark = this.#isDarkMode();
+    const colors = isDark
+      ? {
+          bg: "#171B22",
+          border: "#531B18",
+          fg: "#EDF1F7",
+          muted: "#9AA6B8",
+          err: "#F8A39D",
+          pri: "#72BEF8",
+          hover: "rgba(237, 241, 247, 0.08)",
+          shadow: "0 10px 28px rgba(0, 0, 0, 0.45)",
+        }
+      : {
+          bg: "#FFFFFF",
+          border: "#FECDCA",
+          fg: "#14181F",
+          muted: "#525B69",
+          err: "#B42318",
+          pri: "#0F5C9E",
+          hover: "rgba(20, 24, 31, 0.06)",
+          shadow: "0 10px 28px rgba(20, 24, 31, 0.14)",
+        };
+
+    const serviceName =
+      this.#apiSetting?.apiName || this.#apiSetting?.apiSlug || "";
+    const summaryText = i18n("page_error_summary")
+      .replace("{service}", serviceName)
+      .replace("{reason}", entry.message)
+      .replace("{count}", String(entry.count));
+
+    if (!this.#pageErrorBannerHost?.isConnected) {
+      const host = document.createElement("div");
+      host.className = "notranslate";
+      host.setAttribute("translate", "no");
+      Object.assign(host.style, {
+        all: "initial",
+        position: "fixed",
+        right: "16px",
+        bottom: "16px",
+        zIndex: "2147483646",
+        pointerEvents: "none",
+      });
+      host.attachShadow({ mode: "open" });
+      (document.documentElement || document.body).appendChild(host);
+      this.#pageErrorBannerHost = host;
+    }
+
+    const shadow = this.#pageErrorBannerHost.shadowRoot;
+    const style = document.createElement("style");
+    style.textContent = `
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        max-width: min(440px, calc(100vw - 32px));
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid ${colors.border};
+        background: ${colors.bg};
+        color: ${colors.fg};
+        box-shadow: ${colors.shadow};
+        font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
+        pointer-events: auto;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: ${colors.err};
+        flex: none;
+      }
+      .msg {
+        flex: 1 1 160px;
+        min-width: 0;
+        word-break: break-word;
+      }
+      .actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      button {
+        border: 1px solid transparent;
+        border-radius: 7px;
+        padding: 4px 8px;
+        font: 500 12px/1.3 inherit;
+        background: transparent;
+        color: ${colors.pri};
+        cursor: pointer;
+      }
+      button:hover {
+        background: ${colors.hover};
+      }
+      button.close {
+        color: ${colors.muted};
+        padding: 2px 6px;
+        font-size: 15px;
+      }
+    `;
+
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.setAttribute("role", "status");
+
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.setAttribute("aria-hidden", "true");
+
+    const msg = document.createElement("span");
+    msg.className = "msg";
+    msg.textContent = summaryText;
+
+    const actions = document.createElement("span");
+    actions.className = "actions";
+
+    const settingsBtn = document.createElement("button");
+    settingsBtn.type = "button";
+    settingsBtn.textContent = i18n("open_setting", "Settings");
+    settingsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openOptionsApisPage();
+    });
+
+    const retryAllBtn = document.createElement("button");
+    retryAllBtn.type = "button";
+    retryAllBtn.textContent = i18n("retry_all", "Retry all");
+    retryAllBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tasks = entry.retries.slice();
+      this.#pageErrorStats.delete(failureKey);
+      if (this.#pageErrorBannerHost) {
+        this.#pageErrorBannerHost.remove();
+        this.#pageErrorBannerHost = null;
+      }
+      tasks.forEach((fn) => fn());
+    });
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "close";
+    closeBtn.setAttribute("aria-label", i18n("close_label", "Close"));
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.#pageErrorBannerDismissedKeys.add(failureKey);
+      if (this.#pageErrorBannerHost) {
+        this.#pageErrorBannerHost.remove();
+        this.#pageErrorBannerHost = null;
+      }
+    });
+
+    actions.append(settingsBtn, retryAllBtn, closeBtn);
+    bar.append(dot, msg, actions);
+    shadow.replaceChildren(style, bar);
+  }
+
+  #isDarkMode() {
+    return (
+      this.#setting.darkMode === "dark" ||
+      (this.#setting.darkMode === "auto" &&
+        window.matchMedia?.("(prefers-color-scheme: dark)")?.matches)
+    );
+  }
+
+  // 创建极简重试微标 + Shadow DOM 隔离的错误详情浮层（消除段内红字刷屏与重复按钮）。
   #createRetryErrorNode(errorText, onRetry, wrapper = null) {
     const i18n = newI18n(this.#setting.uiLang || "zh");
     const copyText = i18n("copy", "Copy");
-    const isDarkMode =
-      this.#setting.darkMode === "dark" ||
-      (this.#setting.darkMode === "auto" &&
-        window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
-    const panelBg = isDarkMode ? "#1f1f23" : "#ffffff";
-    const panelText = isDarkMode
-      ? "rgba(255, 255, 255, 0.82)"
-      : "rgba(0, 0, 0, 0.78)";
-    const panelBorder = isDarkMode
-      ? "rgba(32, 156, 238, 0.45)"
-      : "rgba(32, 156, 238, 0.28)";
-    const panelShadow = isDarkMode
-      ? "0 8px 24px rgba(0, 0, 0, 0.42)"
-      : "0 8px 24px rgba(0, 0, 0, 0.16)";
-    const errorColor = isDarkMode ? "#ff8a80" : "#d32f2f";
-    const buttonBg = isDarkMode
-      ? "rgba(32, 156, 238, 0.14)"
-      : "rgba(32, 156, 238, 0.08)";
-    const buttonHoverBg = isDarkMode
-      ? "rgba(32, 156, 238, 0.24)"
-      : "rgba(32, 156, 238, 0.16)";
+    const copiedText = i18n("copied_status", "Copied");
+    const isDarkMode = this.#isDarkMode();
+    const colors = isDarkMode
+      ? {
+          bg: "#171B22",
+          fg: "#EDF1F7",
+          border: "#2A313E",
+          err: "#F8A39D",
+          pri: "#72BEF8",
+          priBg: "rgba(114, 190, 248, 0.14)",
+          priHover: "rgba(114, 190, 248, 0.24)",
+          shadow: "0 10px 28px rgba(0, 0, 0, 0.48)",
+        }
+      : {
+          bg: "#FFFFFF",
+          fg: "#14181F",
+          border: "#DCE2EA",
+          err: "#B42318",
+          pri: "#0F5C9E",
+          priBg: "rgba(15, 92, 158, 0.08)",
+          priHover: "rgba(15, 92, 158, 0.15)",
+          shadow: "0 10px 28px rgba(20, 24, 31, 0.14)",
+        };
 
     const container = document.createElement("span");
     container.style.cssText =
-      "position: relative; display: inline-flex; align-items: center; vertical-align: middle;";
+      "position: relative; display: inline-flex; align-items: center; vertical-align: baseline; margin-inline-start: 4px;";
 
     const retryIcon = createRetrySVG();
     retryIcon.classList.add(Translator.KISS_CLASS.retry);
     retryIcon.setAttribute("role", "button");
     retryIcon.setAttribute("tabindex", "0");
+    retryIcon.setAttribute("aria-label", errorText);
+    retryIcon.style.color = colors.err;
 
-    const panel = document.createElement("span");
-    panel.className = "notranslate";
-    panel.setAttribute("translate", "no");
-    panel.style.cssText = [
-      "position: fixed",
-      "left: 0",
-      "top: 0",
-      "z-index: 2147483647",
-      "display: none",
-      "box-sizing: border-box",
-      "width: max-content",
-      "max-width: min(420px, calc(100vw - 16px))",
-      "max-height: 240px",
-      "overflow: auto",
-      "padding: 10px 10px 8px 12px",
-      `border: 1px solid ${panelBorder}`,
-      "border-left: 3px solid #209CEE",
-      "border-radius: 6px",
-      `background: ${panelBg}`,
-      `color: ${panelText}`,
-      `box-shadow: ${panelShadow}`,
-      "font-size: 12px",
-      "line-height: 1.5",
-      "font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-      "white-space: pre-wrap",
-      "overflow-wrap: anywhere",
-      "user-select: text",
-      "visibility: hidden",
-    ].join("; ");
+    const panelHost = document.createElement("div");
+    panelHost.className = "notranslate";
+    panelHost.setAttribute("translate", "no");
+    Object.assign(panelHost.style, {
+      all: "initial",
+      position: "fixed",
+      left: "0",
+      top: "0",
+      zIndex: "2147483647",
+      display: "none",
+      visibility: "hidden",
+    });
+    const shadow = panelHost.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = `
+      .card {
+        box-sizing: border-box;
+        width: max-content;
+        max-width: min(360px, calc(100vw - 16px));
+        max-height: 220px;
+        overflow: auto;
+        padding: 10px 12px;
+        border: 1px solid ${colors.border};
+        border-radius: 12px;
+        background: ${colors.bg};
+        color: ${colors.fg};
+        box-shadow: ${colors.shadow};
+        font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        user-select: text;
+      }
+      .err {
+        color: ${colors.err};
+        margin-bottom: 8px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button {
+        padding: 4px 9px;
+        border: 1px solid color-mix(in srgb, ${colors.pri} 30%, transparent);
+        border-radius: 7px;
+        background: ${colors.priBg};
+        color: ${colors.pri};
+        font: 500 12px/1.3 inherit;
+        cursor: pointer;
+        transition: background-color 140ms ease-out;
+      }
+      button:hover {
+        background: ${colors.priHover};
+      }
+    `;
 
-    const message = document.createElement("span");
-    message.textContent = errorText;
-    message.style.cssText = `color: ${errorColor};`;
+    const card = document.createElement("div");
+    card.className = "card";
+    const msgEl = document.createElement("div");
+    msgEl.className = "err";
+    msgEl.textContent = errorText;
 
-    const visibleMessage = document.createElement("span");
-    visibleMessage.className = `${Translator.KISS_CLASS.error} notranslate`;
-    visibleMessage.setAttribute("translate", "no");
-    visibleMessage.setAttribute("role", "status");
-    visibleMessage.textContent = errorText;
-    visibleMessage.style.cssText = [
-      `color: ${errorColor}`,
-      "font-size: 12px",
-      "line-height: 1.4",
-      "margin-left: 6px",
-      "max-width: min(320px, 70vw)",
-      "white-space: normal",
-    ].join("; ");
+    const actions = document.createElement("div");
+    actions.className = "actions";
 
-    const actionButtonStyle = [
-      "display: flex",
-      "align-items: center",
-      "justify-content: center",
-      "width: fit-content",
-      "padding: 3px 8px",
-      "border: 1px solid rgba(32, 156, 238, 0.35)",
-      "border-radius: 4px",
-      `background: ${buttonBg}`,
-      "color: #209CEE",
-      "font-size: 12px",
-      "line-height: 1.4",
-      "font-weight: 500",
-      "cursor: pointer",
-      "transition: background 0.2s ease, border-color 0.2s ease",
-    ].join("; ");
-    const bindActionHover = (button) => {
-      button.addEventListener("mouseenter", () => {
-        button.style.background = buttonHoverBg;
-        button.style.borderColor = "rgba(32, 156, 238, 0.55)";
-      });
-      button.addEventListener("mouseleave", () => {
-        button.style.background = buttonBg;
-        button.style.borderColor = "rgba(32, 156, 238, 0.35)";
-      });
-    };
-    const createOpenOptionsButton = () => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = `${Translator.KISS_CLASS.openOptions} notranslate`;
-      button.setAttribute("translate", "no");
-      button.textContent = i18n("open_setting", "Open Setting");
-      button.style.cssText = actionButtonStyle;
-      bindActionHover(button);
-      button.addEventListener("click", (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        openOptionsApisPage();
-      });
-      return button;
-    };
-
-    const copyButton = document.createElement("button");
-    copyButton.type = "button";
-    copyButton.textContent = copyText;
-    copyButton.style.cssText = actionButtonStyle;
-    bindActionHover(copyButton);
-    copyButton.addEventListener("click", async (e) => {
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = Translator.KISS_CLASS.openOptions;
+    openBtn.textContent = i18n("open_setting", "Settings");
+    openBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       e.preventDefault();
+      openOptionsApisPage();
+    });
 
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.textContent = copyText;
+    copyBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      e.preventDefault();
       try {
         await this.#copyText(errorText);
-        copyButton.textContent = "OK";
+        copyBtn.textContent = copiedText;
         setTimeout(() => {
-          copyButton.textContent = copyText;
-        }, 800);
+          copyBtn.textContent = copyText;
+        }, 1500);
       } catch (copyErr) {
         kissLog("copy translate error: ", this.#formatTranslateError(copyErr));
       }
     });
+
+    actions.append(openBtn, copyBtn);
+    card.append(msgEl, actions);
+    shadow.append(style, card);
 
     let hideTimer = null;
     let isPanelBound = false;
@@ -3186,32 +3426,22 @@ export class Translator {
       hideTimer = null;
     };
 
-    // 浮层挂到 body，避免被正文节点的 stacking context 或 overflow 裁剪。
     const updatePanelPosition = () => {
       if (!container.isConnected) {
         cleanupPanel();
         return;
       }
-
       const anchorRect = container.getBoundingClientRect();
       const viewportGap = 8;
       const panelGap = 6;
-      const panelRect = panel.getBoundingClientRect();
-      const panelWidth = panelRect.width;
-      const panelHeight = panelRect.height;
-      const maxLeft = window.innerWidth - panelWidth - viewportGap;
-      const maxTop = window.innerHeight - panelHeight - viewportGap;
-
-      let left = anchorRect.left;
+      const panelRect = card.getBoundingClientRect();
+      const maxLeft = window.innerWidth - panelRect.width - viewportGap;
+      const maxTop = window.innerHeight - panelRect.height - viewportGap;
       let top = anchorRect.bottom + panelGap;
-
-      if (top > maxTop) {
-        top = anchorRect.top - panelHeight - panelGap;
-      }
-
-      panel.style.left = `${Math.max(viewportGap, Math.min(left, maxLeft))}px`;
-      panel.style.top = `${Math.max(viewportGap, Math.min(top, maxTop))}px`;
-      panel.style.visibility = "visible";
+      if (top > maxTop) top = anchorRect.top - panelRect.height - panelGap;
+      panelHost.style.left = `${Math.max(viewportGap, Math.min(anchorRect.left, maxLeft))}px`;
+      panelHost.style.top = `${Math.max(viewportGap, Math.min(top, maxTop))}px`;
+      panelHost.style.visibility = "visible";
     };
 
     const showPanel = () => {
@@ -3220,11 +3450,11 @@ export class Translator {
         return;
       }
       clearHideTimer();
-      if (!panel.isConnected) {
-        document.body.appendChild(panel);
+      if (!panelHost.isConnected) {
+        (document.documentElement || document.body).appendChild(panelHost);
       }
-      panel.style.display = "block";
-      panel.style.visibility = "hidden";
+      panelHost.style.display = "block";
+      panelHost.style.visibility = "hidden";
       updatePanelPosition();
       if (!isPanelBound) {
         window.addEventListener("scroll", updatePanelPosition, true);
@@ -3240,9 +3470,9 @@ export class Translator {
         window.removeEventListener("resize", updatePanelPosition);
         isPanelBound = false;
       }
-      panel.style.display = "none";
-      panel.style.visibility = "hidden";
-      panel.remove();
+      panelHost.style.display = "none";
+      panelHost.style.visibility = "hidden";
+      panelHost.remove();
     };
 
     const cleanupPanel = () => {
@@ -3262,36 +3492,24 @@ export class Translator {
     const hidePanelSoon = () => {
       clearHideTimer();
       hideTimer = setTimeout(() => {
-        const activeElement = document.activeElement;
         if (
           container.matches(":hover") ||
-          panel.matches(":hover") ||
-          container.contains(activeElement) ||
-          panel.contains(activeElement)
+          panelHost.matches(":hover") ||
+          container.contains(document.activeElement)
         ) {
           return;
         }
-
         hidePanel();
-      }, 80);
+      }, 140);
     };
 
     container.addEventListener("mouseenter", showPanel);
     container.addEventListener("mouseleave", hidePanelSoon);
     container.addEventListener("focusin", showPanel);
-    container.addEventListener("focusout", (e) => {
-      if (panel.contains(e.relatedTarget)) return;
-      if (container.contains(e.relatedTarget)) return;
-      hidePanelSoon();
-    });
-    panel.addEventListener("mouseenter", showPanel);
-    panel.addEventListener("mouseleave", hidePanelSoon);
-    panel.addEventListener("focusin", showPanel);
-    panel.addEventListener("focusout", (e) => {
-      if (container.contains(e.relatedTarget)) return;
-      if (panel.contains(e.relatedTarget)) return;
-      hidePanelSoon();
-    });
+    container.addEventListener("focusout", hidePanelSoon);
+    panelHost.addEventListener("mouseenter", showPanel);
+    panelHost.addEventListener("mouseleave", hidePanelSoon);
+
     retryIcon.addEventListener("click", (e) => {
       e.stopPropagation();
       e.preventDefault();
@@ -3306,21 +3524,7 @@ export class Translator {
       onRetry();
     });
 
-    const actions = document.createElement("span");
-    actions.style.cssText =
-      "display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;";
-    actions.appendChild(createOpenOptionsButton());
-    actions.appendChild(copyButton);
-
-    const visibleOpenOptions = createOpenOptionsButton();
-    visibleOpenOptions.style.marginLeft = "6px";
-
-    panel.appendChild(message);
-    panel.appendChild(actions);
     container.appendChild(retryIcon);
-    container.appendChild(visibleMessage);
-    container.appendChild(visibleOpenOptions);
-
     return container;
   }
 
@@ -3352,6 +3556,16 @@ export class Translator {
         termsStyle
       );
       if (this.#isInvalidText(processedString)) return;
+      if (
+        deLang &&
+        isSameTranslationLanguage(
+          deLang,
+          toLang,
+          this.#setting.translateVariants
+        )
+      ) {
+        return;
+      }
 
       wrapper = document.createElement(this.#translationTagName);
       wrapper.className = `${Translator.KISS_CLASS.warpper} notranslate`;
@@ -3388,22 +3602,24 @@ export class Translator {
         }
       );
       if (isBlockWrapper) {
+        if (hideOrigin && wrapper.dataset.ktPairedBlock === "true") {
+          wrapper.style.marginTop = "0";
+          wrapper.style.marginBottom = "0";
+        }
         wrapper.appendChild(inner);
       } else if (useNewline) {
         const br = document.createElement("br");
         br.hidden = hideOrigin;
         if (transOrder === "translation-first") {
-          // 译文在上：inner → br
           wrapper.appendChild(inner);
           wrapper.appendChild(br);
         } else {
-          // 原文在上：br → inner
           wrapper.appendChild(br);
           wrapper.appendChild(inner);
         }
       } else {
         const space = document.createElement("span");
-        space.textContent = " ";
+        space.textContent = "";
         space.className = Translator.KISS_CLASS.space;
         space.hidden = hideOrigin;
         if (transOrder === "translation-first") {
@@ -3449,18 +3665,21 @@ export class Translator {
       let hasFirstChunk = false;
       const innerRef = inner;
 
-      // 异步刷新临时文本缓冲区到 DOM 中
+      // 异步刷新临时文本缓冲区到 DOM 中，并在视口上方增高时补偿滚动锚点
       const flushPendingText = () => {
-        if (!hasFirstChunk) {
-          innerRef.textContent = "";
-          innerRef.appendChild(document.createTextNode(pendingText));
-          hasFirstChunk = true;
-        } else {
-          const textNode = innerRef.firstChild;
-          if (textNode) {
-            textNode.nodeValue = pendingText; // 直接修改 TextNode 的 nodeValue 避免触发表单级 Reflow
+        this.#withViewportAnchor(() => {
+          if (!hasFirstChunk) {
+            innerRef.textContent = "";
+            innerRef.appendChild(document.createTextNode(pendingText));
+            innerRef.dataset.ktReady = "true";
+            hasFirstChunk = true;
+          } else {
+            const textNode = innerRef.firstChild;
+            if (textNode) {
+              textNode.nodeValue = pendingText;
+            }
           }
-        }
+        }, [wrapper]);
         rafId = null;
       };
 
@@ -3580,6 +3799,7 @@ export class Translator {
           } else {
             inner.textContent = plainText;
           }
+          inner.dataset.ktReady = "true";
 
           let originalWrapper = null;
           if (currentWrapOriginal === "true") {
@@ -3647,9 +3867,23 @@ export class Translator {
 
       // 页面上显示可行动文案；原始异常只留在日志里，避免把堆栈或密钥摊开。
       const i18n = newI18n(this.#setting.uiLang || "zh");
-      const userMessage = i18n(pageTranslateFailureKey(err, apiSetting));
+      const failureKey = pageTranslateFailureKey(err, apiSetting);
+      const userMessage = i18n(failureKey);
+      const retryGroup = () => {
+        this.#withViewportAnchor(() => {
+          this.#wrapperErrorCleanups.get(wrapper)?.();
+          wrapper.remove();
+        });
+        this.#translateNodeGroup(nodes, hostNode, deLang, options);
+      };
 
-      // 失败重试按钮：直接操作当前组闭包 wrapper，避免多段并发失败时误覆盖兄弟组译文
+      // 同源系统错误连续出现 >= 2 次时聚合到页角单条通知，避免满屏红标
+      const aggregated = this.#recordPageError(
+        failureKey,
+        userMessage,
+        retryGroup
+      );
+
       try {
         if (wrapper?.isConnected) {
           const inner = wrapper.querySelector(
@@ -3657,18 +3891,17 @@ export class Translator {
           );
           if (inner) {
             inner.textContent = "";
-            const retryNode = this.#createRetryErrorNode(
-              userMessage,
-              () => {
-                this.#withViewportAnchor(() => {
-                  this.#wrapperErrorCleanups.get(wrapper)?.();
-                  wrapper.remove();
-                });
-                this.#translateNodeGroup(nodes, hostNode, deLang, options);
-              },
-              wrapper
-            );
-            inner.appendChild(retryNode);
+            if (!aggregated) {
+              const retryNode = this.#createRetryErrorNode(
+                userMessage,
+                retryGroup,
+                wrapper
+              );
+              inner.appendChild(retryNode);
+            } else {
+              // 已聚合到页级错误条时隐藏空容器，避免段落间留出多余空白
+              wrapper.style.display = "none";
+            }
           }
         }
       } catch (retryErr) {
@@ -3681,20 +3914,27 @@ export class Translator {
     }
   }
 
-  // 获取悬停气泡的样式，如果用户未设置则使用默认样式
+  // 获取悬停气泡的样式，自动跟随明暗主题并允许指针滑入复制文本
   #getHoverBubbleStyle() {
     const userStyle = this.#setting.mouseHoverSetting?.bubbleStyle || "";
     const normalizedUserStyle = resolveHoverBubbleStyle(userStyle);
-    return `${normalizedUserStyle};
+    const isDark = this.#isDarkMode();
+    const vars = isDark
+      ? `--kt-hb-bg: #171B22; --kt-hb-fg: #EDF1F7; --kt-hb-border: rgba(237, 241, 247, 0.14); --kt-hb-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.5);`
+      : `--kt-hb-bg: #FFFFFF; --kt-hb-fg: #14181F; --kt-hb-border: rgba(20, 24, 31, 0.12); --kt-hb-shadow: 0 4px 12px rgba(20, 24, 31, 0.08), 0 12px 32px rgba(20, 24, 31, 0.14);`;
+    return `${vars};
+${normalizedUserStyle};
 position: fixed !important;
 z-index: 2147483647 !important;
 box-sizing: border-box !important;
-pointer-events: none !important;
+pointer-events: auto !important;
+user-select: text !important;
 white-space: pre-wrap !important;
-overflow-wrap: anywhere !important;`;
+overflow-wrap: anywhere !important;
+transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1) !important;`;
   }
 
-  // 确保悬停气泡的 DOM 元素存在并已挂载到 body
+  // 确保悬停气泡的 DOM 元素存在并已挂载到 body，支持安全走廊滑入复制
   #ensureHoverBubble() {
     if (this.#hoverBubbleNode?.isConnected) {
       return this.#hoverBubbleNode;
@@ -3704,21 +3944,40 @@ overflow-wrap: anywhere !important;`;
     bubble.className = `${Translator.KISS_CLASS.hoverBubble} notranslate`;
     bubble.setAttribute("role", "tooltip");
     bubble.setAttribute("aria-live", "polite");
+    bubble.addEventListener("mouseenter", () => {
+      if (this.#hoverBubbleHideTimer) {
+        clearTimeout(this.#hoverBubbleHideTimer);
+        this.#hoverBubbleHideTimer = null;
+      }
+    });
+    bubble.addEventListener("mouseleave", () => {
+      this.#scheduleHideHoverBubble();
+    });
     document.body.appendChild(bubble);
     this.#hoverBubbleNode = bubble;
 
     return bubble;
   }
 
-  // 计算并更新悬停气泡的位置，使其跟随鼠标且不溢出视口
+  #scheduleHideHoverBubble() {
+    if (this.#hoverBubbleHideTimer) {
+      clearTimeout(this.#hoverBubbleHideTimer);
+    }
+    this.#hoverBubbleHideTimer = setTimeout(() => {
+      this.#hoverBubbleHideTimer = null;
+      if (this.#hoverBubbleNode?.matches?.(":hover")) return;
+      this.#hideHoverBubble();
+    }, 180);
+  }
+
+  // 四象限自动翻转定位悬停气泡，尽量避开目标句本身与视口边界
   #positionHoverBubble(measure = false) {
     const bubble = this.#hoverBubbleNode;
     if (!bubble) return;
 
-    const gap = 12;
+    const gap = 8;
     const viewportGap = 8;
-    let left = this.#hoverPointer.x + gap;
-    let top = this.#hoverPointer.y + gap;
+    const targetRect = this.#hoverBubbleTarget?.getBoundingClientRect?.();
 
     const viewportChanged =
       this.#hoverBubbleSize &&
@@ -3726,7 +3985,6 @@ overflow-wrap: anywhere !important;`;
         this.#hoverBubbleSize.viewportHeight !== window.innerHeight);
 
     if (measure || !this.#hoverBubbleSize || viewportChanged) {
-      // 先在无右边界挤压位置测自然尺寸，再按视口宽高夹紧。
       bubble.style.left = "0px";
       bubble.style.top = "0px";
       const rect = bubble.getBoundingClientRect();
@@ -3738,10 +3996,40 @@ overflow-wrap: anywhere !important;`;
       };
     }
 
-    const maxLeft =
-      window.innerWidth - this.#hoverBubbleSize.width - viewportGap;
-    const maxTop =
-      window.innerHeight - this.#hoverBubbleSize.height - viewportGap;
+    const { width, height } = this.#hoverBubbleSize;
+    const maxLeft = Math.max(
+      viewportGap,
+      window.innerWidth - width - viewportGap
+    );
+    const maxTop = Math.max(
+      viewportGap,
+      window.innerHeight - height - viewportGap
+    );
+
+    let left = this.#hoverPointer.x + 12;
+    let top = this.#hoverPointer.y + 12;
+
+    if (targetRect && (targetRect.width > 0 || targetRect.height > 0)) {
+      const spaceBelow =
+        window.innerHeight - targetRect.bottom - gap - viewportGap;
+      const spaceAbove = targetRect.top - gap - viewportGap;
+      left = targetRect.left;
+      if (spaceBelow >= height || spaceBelow >= spaceAbove) {
+        top = targetRect.bottom + gap;
+      } else {
+        top = targetRect.top - height - gap;
+      }
+      if (left + width > window.innerWidth - viewportGap) {
+        left = targetRect.right - width;
+      }
+    } else {
+      if (top + height > window.innerHeight - viewportGap) {
+        top = this.#hoverPointer.y - height - 12;
+      }
+      if (left + width > window.innerWidth - viewportGap) {
+        left = this.#hoverPointer.x - width - 12;
+      }
+    }
 
     left = Math.max(viewportGap, Math.min(left, maxLeft));
     top = Math.max(viewportGap, Math.min(top, maxTop));
@@ -3781,6 +4069,10 @@ overflow-wrap: anywhere !important;`;
   // 隐藏并移除悬停气泡，同时通过递增 RunId 废弃正在进行的翻译请求
   #hideHoverBubble() {
     this.#clearHoverOriginalTimer();
+    if (this.#hoverBubbleHideTimer) {
+      clearTimeout(this.#hoverBubbleHideTimer);
+      this.#hoverBubbleHideTimer = null;
+    }
     if (this.#hoverBubblePositionRaf !== null) {
       cancelAnimationFrame(this.#hoverBubblePositionRaf);
       this.#hoverBubblePositionRaf = null;
@@ -3930,7 +4222,7 @@ overflow-wrap: anywhere !important;`;
               );
               const safeTermText = escapeHTML(termValue || fullMatch);
               const placeholder = pushReplace(
-                `<i class="${Translator.KISS_CLASS.term}" style="${safeTermsStyle}">${safeTermText}</i>`
+                `<span class="${Translator.KISS_CLASS.term}" style="${safeTermsStyle}">${safeTermText}</span>`
               );
               const token = `${sentinelPrefix}_${tokens.length}__`;
               tokens.push([token, placeholder]);
@@ -4447,6 +4739,10 @@ overflow-wrap: anywhere !important;`;
         runWithAnchor(() => {
           if (br) br.hidden = true;
           if (space) space.hidden = true;
+          if (el.dataset.ktPairedBlock === "true") {
+            el.style.marginTop = "0";
+            el.style.marginBottom = "0";
+          }
           this.#removeOriginal(data, el);
         });
         this.#translationNodes.set(el, { ...data, isHide: true });
@@ -4463,6 +4759,10 @@ overflow-wrap: anywhere !important;`;
         runWithAnchor(() => {
           if (br) br.hidden = false;
           if (space) space.hidden = false;
+          if (el.dataset.ktPairedBlock === "true") {
+            el.style.marginTop = "0.28em";
+            el.style.marginBottom = "0.08em";
+          }
           this.#restoreOriginal(el, data);
         });
         this.#translationNodes.set(el, { ...data, isHide: false });
@@ -4830,10 +5130,17 @@ overflow-wrap: anywhere !important;`;
     this.#transOnlyRevertEnabled = true;
 
     this.#boundTransOnlyMouseOver = (e) => {
-      if (this.#shouldUseOriginalHoverBubble()) return;
-
       const target = e.composedPath?.()[0] || e.target;
       const wrapper = target?.closest?.(`.${Translator.KISS_CLASS.warpper}`);
+      if (this.#shouldUseOriginalHoverBubble()) {
+        if (wrapper && this.#canShowOriginalInHoverBubble(wrapper)) {
+          this.#hoveredNode = wrapper;
+          this.#hoverPointer = { x: e.clientX || 0, y: e.clientY || 0 };
+          this.#scheduleOriginalHoverBubble(wrapper);
+        }
+        return;
+      }
+
       if (wrapper) {
         const data = this.#translationNodes.get(wrapper);
         if (!data || !data.isHide) return;
@@ -4873,7 +5180,25 @@ overflow-wrap: anywhere !important;`;
     };
 
     this.#boundTransOnlyMouseOut = (e) => {
-      if (this.#shouldUseOriginalHoverBubble()) return;
+      if (this.#shouldUseOriginalHoverBubble()) {
+        const related = e.relatedTarget;
+        if (
+          related &&
+          this.#hoverBubbleNode &&
+          (related === this.#hoverBubbleNode ||
+            this.#hoverBubbleNode.contains(related))
+        ) {
+          return;
+        }
+        this.#clearHoverOriginalTimer();
+        if (
+          this.#hoveredNode?.classList?.contains(Translator.KISS_CLASS.warpper)
+        ) {
+          this.#hoveredNode = null;
+        }
+        if (this.#hoverBubbleNode) this.#scheduleHideHoverBubble();
+        return;
+      }
 
       const target = e.composedPath?.()[0] || e.target;
       if (!this.#transOnlyRevertTarget) {
@@ -5156,6 +5481,7 @@ overflow-wrap: anywhere !important;`;
     if (this.#pagePaused || this.#editorPaused) return;
     this.#pagePaused = true;
     this.#hideHoverBubble();
+    this.#clearPageErrorBanner();
     this.#clearTransOnlyRevertTimer();
     this.#transOnlyRevertTarget = null;
     const wasEnabled = this.#enabled;
@@ -5261,6 +5587,7 @@ overflow-wrap: anywhere !important;`;
       this.#boundDomReadyHandler = null;
     }
     this.#hideHoverBubble();
+    this.#clearPageErrorBanner();
     this.#clearTransOnlyRevertTimer();
     this.#transOnlyRevertTarget = null;
     const wasEnabled = this.#enabled;
@@ -5281,7 +5608,15 @@ overflow-wrap: anywhere !important;`;
     this.#disableTransOnlyRevert();
     this.#shadowRoots.clear();
     // 编辑暂停会复用本实例；保留样式，避免恢复时重复执行初始化 JS。
-    if (!preserveInjector) this.#removeInjector();
+    if (!preserveInjector) {
+      this.#removeInjector();
+      if (this.#textSheet && document?.adoptedStyleSheets) {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+          (sheet) => sheet !== this.#textSheet
+        );
+      }
+      document.getElementById(`${APP_LCNAME}-text-styles`)?.remove();
+    }
     this.#isInitialized = false;
   }
 

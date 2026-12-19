@@ -4,6 +4,9 @@
  */
 
 export const OPT_STYLE_NONE = "style_none"; // 无特殊样式 (直接展示为普通文本)
+export const OPT_STYLE_SOFT = "soft_tint"; // 柔和弱化（继承当前文字色并温和降低对比）
+export const OPT_STYLE_LEFT_BORDER = "left_border"; // 轻左细线（自适应亮暗宿主）
+export const OPT_STYLE_SUBTLE_CARD = "subtle_card"; // 轻底色块（自适应亮暗宿主）
 export const OPT_STYLE_LINE = "under_line"; // 普通下划直线
 export const OPT_STYLE_DOTLINE = "dot_line"; // 点状下划线
 export const OPT_STYLE_DASHLINE = "dash_line"; // 虚线下划线
@@ -21,8 +24,12 @@ export const OPT_STYLE_GRADIENT = "gradient"; // 译文字体自带渐变色填�
 export const OPT_STYLE_BLINK = "blink"; // 译文淡入淡出的呼吸灯动效
 export const OPT_STYLE_GLOW = "glow"; // 译文文字外发光效果
 export const OPT_STYLE_COLORFUL = "colorful"; // 多彩斑斓的视觉效果
-export const OPT_STYLE_ALL = [
+
+export const OPT_STYLE_RECOMMENDED = [
   OPT_STYLE_NONE,
+  OPT_STYLE_SOFT,
+  OPT_STYLE_LEFT_BORDER,
+  OPT_STYLE_SUBTLE_CARD,
   OPT_STYLE_LINE,
   OPT_STYLE_DOTLINE,
   OPT_STYLE_DASHLINE,
@@ -33,14 +40,19 @@ export const OPT_STYLE_ALL = [
   OPT_STYLE_DASHBOX_BOLD,
   OPT_STYLE_MARKER,
   OPT_STYLE_GRADIENT_MARKER,
-  OPT_STYLE_FUZZY,
-  OPT_STYLE_HIGHLIGHT,
   OPT_STYLE_BLOCKQUOTE,
+  OPT_STYLE_HIGHLIGHT,
+  OPT_STYLE_FUZZY,
+];
+
+export const OPT_STYLE_FUN = [
   OPT_STYLE_GRADIENT,
   OPT_STYLE_BLINK,
   OPT_STYLE_GLOW,
   OPT_STYLE_COLORFUL,
 ];
+
+export const OPT_STYLE_ALL = [...OPT_STYLE_RECOMMENDED, ...OPT_STYLE_FUN];
 
 // 默认提供给用户可用于编辑的自定义译文 CSS 样式结构
 export const DEFAULT_CUSTOM_STYLES = [

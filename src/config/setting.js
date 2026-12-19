@@ -185,15 +185,15 @@ export const OPT_MOUSE_HOVER_TRANS_DISPLAY_INLINE = "inline"; // 按住左键译
 export const OPT_MOUSE_HOVER_TRANS_DISPLAY_BLOCK = "block"; // 按住左键译文独立成块显示
 export const DEFAULT_MOUSE_HOVER_HOLD_DELAY = 800; // 按住鼠标左键多久后触发悬停翻译 (毫秒)
 export const DEFAULT_MOUSE_HOVER_BUBBLE_STYLE = `max-width: min(420px, calc(100vw - 32px));
-padding: 12px 14px;
-border: 1px solid rgba(23, 24, 28, 0.14);
-border-radius: 20px;
-background: rgb(255, 255, 255);
-color: rgb(31, 31, 31);
-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-font-size: 15px;
-line-height: 1.45;
-box-shadow: 0 1px 2px rgba(23, 24, 28, 0.08), 0 12px 32px rgba(23, 24, 28, 0.2);`;
+padding: 10px 14px;
+border: 1px solid var(--kt-hb-border, rgba(20, 24, 31, 0.12));
+border-radius: 12px;
+background: var(--kt-hb-bg, #FFFFFF);
+color: var(--kt-hb-fg, #14181F);
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
+font-size: 14px;
+line-height: 1.5;
+box-shadow: var(--kt-hb-shadow, 0 4px 12px rgba(20, 24, 31, 0.08), 0 12px 32px rgba(20, 24, 31, 0.14));`;
 export const DEFAULT_MOUSE_HOVER_SETTING = {
   useMouseHover: false, // 是否开启鼠标悬停翻译
   blacklist: "", // 鼠标悬停翻译禁用的网页黑名单

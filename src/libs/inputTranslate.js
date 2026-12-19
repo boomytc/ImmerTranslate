@@ -13,7 +13,6 @@ import { genEventName, removeEndchar, matchInputStr, sleep } from "./utils";
 import { parseMathInText } from "./mathParse";
 import { stepShortcutRegister } from "./shortcut";
 import { apiTranslate } from "../apis";
-import { createLoadingSVG } from "./svg";
 import { logger } from "./log";
 import { getDeepActiveElement } from "./shadowHost";
 
@@ -241,33 +240,109 @@ function checkSuccess(node, targetText) {
 // UI 辅助函数
 // ==========================================
 
+function isSystemDark() {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  );
+}
+
+function createTranslateIconSVG() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.9");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const paths = [
+    "M5 8l6 6",
+    "M4 14l6-6 2-3",
+    "M2 5h12",
+    "M7 2h1",
+    "M22 22l-5-10-5 10",
+    "M14 18h6",
+  ];
+  paths.forEach((d) => {
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+  });
+  return svg;
+}
+
 function addLoading(node, loadingId) {
   const rect = node.getBoundingClientRect();
-  // 如果元素不可见或太小，简单容错
-  if (rect.width === 0 || rect.height === 0) {
-    // pass
-  }
-
-  const div = document.createElement("div");
-  div.id = loadingId;
-  div.appendChild(createLoadingSVG());
-
-  div.style.cssText = `
-        position: fixed;
-        left: ${rect.left}px;
-        top: ${rect.top}px;
-        min-width: 20px;
-        width: ${rect.width || 100}px;
-        height: ${rect.height || 30}px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 2147483647;
-        pointer-events: none;
-        background: transparent;
-    `;
-  document.body.appendChild(div);
-  return div;
+  const dark = isSystemDark();
+  const ringSize = 22;
+  const host = document.createElement("div");
+  host.id = loadingId;
+  host.className = "notranslate";
+  // 贴在输入框右上/右下边缘，不盖住用户正在查看或编辑的文字
+  const top = Math.max(
+    4,
+    Math.min(
+      window.innerHeight - ringSize - 4,
+      rect.height < 60
+        ? rect.top + (rect.height - ringSize) / 2
+        : rect.bottom - ringSize - 6
+    )
+  );
+  const left = Math.max(
+    4,
+    Math.min(window.innerWidth - ringSize - 4, rect.right - ringSize - 6)
+  );
+  Object.assign(host.style, {
+    all: "initial",
+    position: "fixed",
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${ringSize}px`,
+    height: `${ringSize}px`,
+    zIndex: "2147483647",
+    pointerEvents: "none",
+  });
+  const shadow = host.attachShadow({ mode: "open" });
+  const style = document.createElement("style");
+  style.textContent = `
+    .badge {
+      width: ${ringSize}px;
+      height: ${ringSize}px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: ${dark ? "#171B22" : "#FFFFFF"};
+      border: 1px solid ${dark ? "#2A313E" : "#DCE2EA"};
+      box-shadow: 0 2px 8px ${dark ? "rgba(0,0,0,0.4)" : "rgba(20,24,31,0.12)"};
+    }
+    .spinner {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid ${dark ? "rgba(114,190,248,0.28)" : "rgba(15,92,158,0.22)"};
+      border-top-color: ${dark ? "#72BEF8" : "#0F5C9E"};
+      animation: kt-input-spin 720ms linear infinite;
+    }
+    @keyframes kt-input-spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation-duration: 2.4s; }
+    }
+  `;
+  const badge = document.createElement("div");
+  badge.className = "badge";
+  const spinner = document.createElement("span");
+  spinner.className = "spinner";
+  badge.appendChild(spinner);
+  shadow.append(style, badge);
+  (document.documentElement || document.body).appendChild(host);
+  return host;
 }
 
 function removeLoading(loadingId) {
@@ -282,105 +357,112 @@ const NOTICE_MAX_WIDTH = 320;
 const NOTICE_GAP = 8;
 const NOTICE_MARGIN = 8;
 const NOTICE_FALLBACK_SIZE = { width: 280, height: 72 };
-const FLOAT_BTN_SIZE = 30;
-
-const FAILURE_NOTICE_STYLE = `
-  position: fixed !important;
-  z-index: 2147483647 !important;
-  box-sizing: border-box !important;
-  display: block !important;
-  width: max-content !important;
-  max-width: min(${NOTICE_MAX_WIDTH}px, calc(100vw - ${NOTICE_MARGIN * 2}px)) !important;
-  margin: 0 !important;
-  padding: 10px 36px 10px 12px !important;
-  border: 1px solid #f0c2c2 !important;
-  border-radius: 10px !important;
-  background: #fff8f7 !important;
-  color: #3b1214 !important;
-  box-shadow: 0 8px 24px rgba(23, 24, 28, 0.18) !important;
-  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-  letter-spacing: normal !important;
-  text-align: start !important;
-  text-transform: none !important;
-  white-space: normal !important;
-  overflow-wrap: anywhere !important;
-  pointer-events: auto !important;
-  user-select: text !important;
-  visibility: hidden !important;
-`;
-
-const FAILURE_MESSAGE_STYLE = `
-  margin: 0 !important;
-  padding: 0 !important;
-  color: #3b1214 !important;
-  background: transparent !important;
-  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-  letter-spacing: normal !important;
-  text-align: start !important;
-  text-transform: none !important;
-  white-space: normal !important;
-  overflow-wrap: anywhere !important;
-`;
-
-const FAILURE_CLOSE_STYLE = `
-  position: absolute !important;
-  top: 4px !important;
-  right: 4px !important;
-  width: 28px !important;
-  height: 28px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 6px !important;
-  background: transparent !important;
-  color: #3b1214 !important;
-  font: 18px/28px sans-serif !important;
-  line-height: 28px !important;
-  text-align: center !important;
-  cursor: pointer !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-`;
+const FLOAT_BTN_SIZE = 28;
 
 /**
- * 生成输入框翻译失败的可读提示。
- * 调用方负责插入、定位，以及自动消失的定时器。
+ * 生成输入框翻译失败的 Shadow DOM 隔离 M3 提示（自动适配明暗主题）。
  * 点关闭时不会把焦点从输入框上挪走。
- *
- * @param {{message: string, closeLabel: string, onDismiss?: () => void}} options
- * @returns {HTMLDivElement}
  */
 function createInputTranslateFailureNotice({ message, closeLabel, onDismiss }) {
-  const notice = document.createElement("div");
-  notice.className = `${APP_LCNAME}-input-translate-error notranslate`;
-  notice.setAttribute("role", "alert");
-  notice.setAttribute("translate", "no");
-  notice.style.cssText = FAILURE_NOTICE_STYLE;
+  const dark = isSystemDark();
+  const colors = dark
+    ? {
+        bg: "#171B22",
+        border: "#531B18",
+        text: "#EDF1F7",
+        muted: "#9AA6B8",
+        hover: "rgba(237, 241, 247, 0.08)",
+        shadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
+      }
+    : {
+        bg: "#FFFFFF",
+        border: "#FECDCA",
+        text: "#14181F",
+        muted: "#525B69",
+        hover: "rgba(20, 24, 31, 0.06)",
+        shadow: "0 8px 24px rgba(20, 24, 31, 0.14)",
+      };
 
+  const host = document.createElement("div");
+  host.className = `${APP_LCNAME}-input-translate-error notranslate`;
+  host.setAttribute("role", "alert");
+  host.setAttribute("translate", "no");
+  Object.assign(host.style, {
+    all: "initial",
+    position: "fixed",
+    zIndex: "2147483647",
+    display: "block",
+    width: "max-content",
+    maxWidth: `min(${NOTICE_MAX_WIDTH}px, calc(100vw - ${NOTICE_MARGIN * 2}px))`,
+    pointerEvents: "auto",
+    visibility: "hidden",
+  });
+
+  const shadow = host.attachShadow({ mode: "open" });
+  const style = document.createElement("style");
+  style.textContent = `
+    .card {
+      position: relative;
+      box-sizing: border-box;
+      padding: 10px 34px 10px 12px;
+      border: 1px solid ${colors.border};
+      border-radius: 10px;
+      background: ${colors.bg};
+      color: ${colors.text};
+      box-shadow: ${colors.shadow};
+      font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+    .close {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 26px;
+      height: 26px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: ${colors.muted};
+      font: 16px/1 sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close:hover {
+      background: ${colors.hover};
+      color: ${colors.text};
+    }
+  `;
+
+  const card = document.createElement("div");
+  card.className = "card";
   const text = document.createElement("div");
   text.dataset.inputTranslateMessage = "true";
   text.textContent = message;
-  text.style.cssText = FAILURE_MESSAGE_STYLE;
 
   const close = document.createElement("button");
   close.type = "button";
+  close.className = "close";
   close.setAttribute("aria-label", closeLabel);
   close.textContent = "×";
-  close.style.cssText = FAILURE_CLOSE_STYLE;
   close.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
     onDismiss?.();
   });
 
-  // 按住提示时不要抢走输入框焦点，否则「译」点会跟着失焦消失。
-  notice.addEventListener("mousedown", (event) => {
+  host.addEventListener("mousedown", (event) => {
     event.preventDefault();
   });
 
-  notice.append(text, close);
-  return notice;
+  card.append(text, close);
+  shadow.append(style, card);
+  return host;
 }
 
 /**
@@ -432,9 +514,10 @@ function anchorInputFailureNotice({
 }
 
 function measureFailureNotice(notice) {
-  const rect = notice.getBoundingClientRect();
-  const width = rect.width || notice.offsetWidth;
-  const height = rect.height || notice.offsetHeight;
+  const card = notice.shadowRoot?.querySelector(".card") || notice;
+  const rect = card.getBoundingClientRect();
+  const width = rect.width || card.offsetWidth;
+  const height = rect.height || card.offsetHeight;
   if (width >= 1 && height >= 1) return { width, height };
   return NOTICE_FALLBACK_SIZE;
 }
@@ -698,43 +781,76 @@ export class InputTranslator {
     this.updateBtnPosition();
   }
 
-  // 将创建逻辑抽离，保持代码整洁
+  // Shadow DOM 隔离的输入框翻译浮标（SVG 图标 + 明暗自适应 M3 风格）
   createFloatButtonDOM() {
-    this.#floatBtn = document.createElement("div");
+    const dark = isSystemDark();
+    const host = document.createElement("div");
+    host.className = "notranslate";
+    host.setAttribute("translate", "no");
     const size = `${FLOAT_BTN_SIZE}px`;
+    Object.assign(host.style, {
+      all: "initial",
+      position: "fixed",
+      width: size,
+      height: size,
+      zIndex: "2147483647",
+      display: "flex",
+    });
 
-    this.#floatBtn.style.cssText = `
-        position: fixed;
-        width: ${size}; height: ${size};
-        background: #209CEE;
+    const shadow = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = `
+      .btn {
+        width: ${size};
+        height: ${size};
         border-radius: 50%;
-        z-index: 2147483647;
+        border: 1px solid ${dark ? "#2A313E" : "#DCE2EA"};
+        padding: 0;
+        background: ${dark ? "#171B22" : "#FFFFFF"};
+        color: ${dark ? "#72BEF8" : "#0F5C9E"};
+        box-shadow: 0 2px 8px ${dark ? "rgba(0,0,0,0.42)" : "rgba(20,24,31,0.12)"};
         cursor: pointer;
-        display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-        transition: opacity 0.2s;
-        font-size: 13px; color: white;
-        user-select: none; -webkit-user-select: none;
-      `;
-    this.#floatBtn.innerText = "译";
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0.86;
+        transition: opacity 140ms ease-out, transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease-out;
+        user-select: none;
+      }
+      .btn:hover {
+        opacity: 1;
+        background: ${dark ? "#133A5C" : "#E3F0FC"};
+        transform: scale(1.05);
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+    `;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.setAttribute(
+      "aria-label",
+      newI18n(this.#uiLang || "zh")("input_translate")
+    );
+    btn.appendChild(createTranslateIconSVG());
 
     const preventFocusLoss = (e) => {
       e.preventDefault();
       e.stopPropagation();
     };
-    // 这里的监听器随 DOM 销毁而销毁，无需手动 removeEventListener
-    this.#floatBtn.addEventListener("mousedown", preventFocusLoss);
-
-    const handleTrigger = (e) => {
+    host.addEventListener("mousedown", preventFocusLoss);
+    btn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (this.#activeInput) this.#activeInput.focus();
       this.handleTranslate({ isBtnTrigger: true });
-    };
+    });
 
-    this.#floatBtn.addEventListener("click", handleTrigger);
-
-    document.body.appendChild(this.#floatBtn);
+    shadow.append(style, btn);
+    (document.documentElement || document.body).appendChild(host);
+    this.#floatBtn = host;
   }
 
   // 仅仅隐藏（失焦时用）

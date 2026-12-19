@@ -13,43 +13,16 @@ function createSVGElement(tag, attributes) {
 }
 
 /**
- * 动态创建 Loading 动画 SVG 元素节点
- * @returns {SVGElement}
+ * 创建克制的加载呼吸微点（遵循宿主 currentColor 与 prefers-reduced-motion）。
+ * 150ms 延迟显现，避免缓存命中或快速响应时页面闪烁跳动。
+ * @returns {HTMLSpanElement}
  */
 export function createLoadingSVG() {
-  const svg = createSVGElement("svg", {
-    viewBox: "-20 0 100 100",
-    style:
-      "display: inline-block; width: 1em; height: 1em; vertical-align: middle;",
-  });
-
-  const circleData = [
-    { cx: "6", begin: "0.1", values: "0 15 ; 0 -15; 0 15" },
-    { cx: "30", begin: "0.2", values: "0 10 ; 0 -10; 0 10" },
-    { cx: "54", begin: "0.3", values: "0 5 ; 0 -5; 0 5" },
-  ];
-
-  circleData.forEach((data) => {
-    const circle = createSVGElement("circle", {
-      fill: "#209CEE",
-      stroke: "none",
-      cx: data.cx,
-      cy: "50",
-      r: "6",
-    });
-    const animation = createSVGElement("animateTransform", {
-      attributeName: "transform",
-      dur: "1s",
-      type: "translate",
-      values: data.values,
-      repeatCount: "indefinite",
-      begin: data.begin,
-    });
-    circle.appendChild(animation);
-    svg.appendChild(circle);
-  });
-
-  return svg;
+  const indicator = document.createElement("span");
+  indicator.setAttribute("data-kt-loading", "true");
+  indicator.setAttribute("aria-hidden", "true");
+  indicator.className = "kt-inline-loading";
+  return indicator;
 }
 
 /**
@@ -59,21 +32,22 @@ export function createLoadingSVG() {
 export function createRetrySVG() {
   const svg = createSVGElement("svg", {
     viewBox: "0 0 24 24",
+    width: "15",
+    height: "15",
     style:
-      "display: inline-block; width: 1em; height: 1em; vertical-align: middle; cursor: pointer; opacity: 0.7;",
+      "display: inline-block; width: 0.95em; height: 0.95em; min-width: 14px; min-height: 14px; vertical-align: -0.15em; cursor: pointer; opacity: 0.78; transition: opacity 140ms ease-out;",
   });
 
   svg.addEventListener("mouseenter", () => {
     svg.style.opacity = "1";
   });
   svg.addEventListener("mouseleave", () => {
-    svg.style.opacity = "0.7";
+    svg.style.opacity = "0.78";
   });
 
-  // 圆弧还原箭头路径 (↻)
   const path = createSVGElement("path", {
     d: "M17.65 6.35A7.958 7.958 0 0 0 12 4C7.58 4 4.01 7.58 4.01 12S7.58 20 12 20c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
-    fill: "#F44336",
+    fill: "currentColor",
   });
 
   svg.appendChild(path);
@@ -103,8 +77,8 @@ export function createLogoSVG({
     version: "1.1",
   });
 
-  const primaryColor = "#209CEE";
-  const secondaryColor = "#E9F5FD";
+  const primaryColor = "#0F5C9E";
+  const secondaryColor = "#E3F0FC";
 
   const path1Fill = isSelected ? secondaryColor : primaryColor;
   const path2Fill = isSelected ? primaryColor : secondaryColor;

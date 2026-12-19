@@ -91,7 +91,8 @@ export const GLOBLA_RULE = {
   originalTextStyle: OPT_STYLE_NONE, // 默认原文不加额外样式
   transOpen: "false", // 默认不自动开始翻译网页 (需要手动点击或快捷键)
   textExtStyle: "",
-  termsStyle: "font-weight: bold;", // 专业术语默认加粗
+  termsStyle:
+    "text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.22em;", // 专业术语默认克制虚线下划线
   highlightStyle: "color: red;", // 高亮生词默认标红
   selectStyle: DEFAULT_SELECT_STYLE,
   parentStyle: "",

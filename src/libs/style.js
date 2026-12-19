@@ -1,6 +1,8 @@
-import { css, keyframes } from "@emotion/css";
 import {
   OPT_STYLE_NONE,
+  OPT_STYLE_SOFT,
+  OPT_STYLE_LEFT_BORDER,
+  OPT_STYLE_SUBTLE_CARD,
   OPT_STYLE_LINE,
   OPT_STYLE_DOTLINE,
   OPT_STYLE_DASHLINE,
@@ -38,30 +40,23 @@ const BLINK_BODY = `
 
 const GLOW_BODY = `
   from {
-    text-shadow: 0 0 10px #fff, 
-    0 0 20px #fff, 
-    0 0 30px #0073e6, 
+    text-shadow: 0 0 10px #fff,
+    0 0 20px #fff,
+    0 0 30px #0073e6,
     0 0 40px #0073e6;
   }
   to {
-    text-shadow: 0 0 20px #fff, 
-    0 0 30px #ff4da6, 
-    0 0 40px #ff4da6, 
+    text-shadow: 0 0 20px #fff,
+    0 0 30px #ff4da6,
+    0 0 40px #ff4da6,
     0 0 50px #ff4da6;
   }
 `;
 
-const gradientFlow = keyframes`${GRADIENT_FLOW_BODY}`;
-
-const blink = keyframes`${BLINK_BODY}`;
-
-const glow = keyframes`${GLOW_BODY}`;
-
-// Shadow DOM 作用域无法直接引用文档全局的 @keyframes，需随 textStyles 一并注入
 const KEYFRAMES_CSS = `
-@keyframes ${gradientFlow} {${GRADIENT_FLOW_BODY}}
-@keyframes ${blink} {${BLINK_BODY}}
-@keyframes ${glow} {${GLOW_BODY}}
+@keyframes kt-ts-gradient-flow {${GRADIENT_FLOW_BODY}}
+@keyframes kt-ts-blink {${BLINK_BODY}}
+@keyframes kt-ts-glow {${GLOW_BODY}}
 `;
 
 const genLineStyle = (style, color, thickness = 1) => `
@@ -76,8 +71,8 @@ const genLineStyle = (style, color, thickness = 1) => `
   -webkit-text-decoration-thickness: ${thickness}px;
   -webkit-text-underline-offset: 0.3em;
 
-  opacity: 0.8;
-  -webkit-opacity: 0.8;
+  opacity: 0.85;
+  -webkit-opacity: 0.85;
   &:hover {
     opacity: 1;
     -webkit-opacity: 1;
@@ -85,8 +80,28 @@ const genLineStyle = (style, color, thickness = 1) => `
 `;
 
 const genBuiltinStyles = (color = DEFAULT_COLOR) => ({
-  // 无样式
+  // 纯净继承
   [OPT_STYLE_NONE]: ``,
+  // 柔和弱化（自动跟随亮暗宿主色）
+  [OPT_STYLE_SOFT]: `
+    color: color-mix(in srgb, currentColor 76%, transparent);
+    &:hover {
+      color: currentColor;
+    }
+  `,
+  // 轻左细线（自动跟随亮暗宿主色）
+  [OPT_STYLE_LEFT_BORDER]: `
+    display: block;
+    padding-inline-start: 0.65em;
+    border-inline-start: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  `,
+  // 轻底色块（自动跟随亮暗宿主色）
+  [OPT_STYLE_SUBTLE_CARD]: `
+    display: block;
+    padding: 0.2em 0.45em;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  `,
   // 下划线
   [OPT_STYLE_LINE]: genLineStyle("solid", color),
   // 点状线
@@ -115,34 +130,38 @@ const genBuiltinStyles = (color = DEFAULT_COLOR) => ({
   `,
   // 马克笔
   [OPT_STYLE_MARKER]: `
-    background: linear-gradient(to top, ${color} 50%, transparent 50%);
+    background: linear-gradient(to top, color-mix(in srgb, ${color} 28%, transparent) 50%, transparent 50%);
   `,
   // 渐变马克笔
   [OPT_STYLE_GRADIENT_MARKER]: `
-    background: linear-gradient(to top, transparent, ${color} 20%, transparent 60%);
+    background: linear-gradient(to top, transparent, color-mix(in srgb, ${color} 26%, transparent) 20%, transparent 60%);
   `,
   // 模糊
   [OPT_STYLE_FUZZY]: `
     filter: blur(0.2em);
     -webkit-filter: blur(0.2em);
-    &:hover {
+    transition: filter 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    &:hover, &:focus-visible {
       filter: none;
       -webkit-filter: none;
+      outline: none;
     }
   `,
   // 高亮
   [OPT_STYLE_HIGHLIGHT]: `
     color: #fff;
     background-color: ${color};
+    border-radius: 3px;
+    padding-inline: 0.2em;
   `,
   // 引用
   [OPT_STYLE_BLOCKQUOTE]: `
-    opacity: 0.8;
-    -webkit-opacity: 0.8;
+    opacity: 0.85;
+    -webkit-opacity: 0.85;
     display: block;
-    padding: 0.25em 0.5em;
-    border-left: 0.25em solid ${color};
-    background: rgba(32, 156, 238, 0.2);
+    padding: 0.25em 0.6em;
+    border-inline-start: 0.25em solid ${color};
+    background: color-mix(in srgb, ${color} 12%, transparent);
     &:hover {
       opacity: 1;
       -webkit-opacity: 1;
@@ -161,18 +180,18 @@ const genBuiltinStyles = (color = DEFAULT_COLOR) => ({
     color: transparent;
     -webkit-background-clip: text;
     background-clip: text;
-    animation: ${gradientFlow} 4s linear infinite;
+    animation: kt-ts-gradient-flow 4s linear infinite;
     & * {
       background-color: transparent !important;
     }
   `,
   // 闪现
   [OPT_STYLE_BLINK]: `
-    animation: ${blink} 1s infinite;
+    animation: kt-ts-blink 1s infinite;
   `,
   // 发光
   [OPT_STYLE_GLOW]: `
-    animation: ${glow} 2s ease-in-out infinite alternate;
+    animation: kt-ts-glow 2s ease-in-out infinite alternate;
   `,
   // 多彩
   [OPT_STYLE_COLORFUL]: `
@@ -187,41 +206,38 @@ const genBuiltinStyles = (color = DEFAULT_COLOR) => ({
     );
     &:hover {
       color: #111;
-    };
+    }
   `,
 });
 
+const sanitizeClassToken = (slug) =>
+  `kt-ts-${String(slug || "").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+
 /**
- * 根据内置样式和用户自定义样式，生成唯一的 CSS Class 类名映射与全局样式表字符串
- * // REVIEW: 样式生成冗余与潜在冲突风险。
- * // 在 `genTextClass` 中，直接调用了 `@emotion/css` 的 `css` 方法。
- * // 这一步会将生成的样式规则自动同步插入到当前宿主文档的全局 `<style>` 标签中。
- * // 随后，代码又遍历了一遍样式拼装为 `textStyles` 字符串，并在 `translator.js` 中放入 `adoptedStyleSheets` 中挂载。
- * // 这样会在同一页面产生双重样式渲染（一次在顶层文档，一次在 Shadow DOM 内部），产生了内存和渲染性能冗余，
- * // 且如果 `@emotion/css` 被运行在限制了 CSP 或者隔离的 Shadow 环境下，可能会由于无法直接操作全局 document 的头部导致运行期报错。
+ * 生成确定性 CSS 类名映射与单份样式表字符串，供 adoptedStyleSheets 同时注入文档与 Shadow DOM，
+ * 避免通过 @emotion/css 向宿主 <head> 重复插入 <style>。
+ *
  * @param {Array} customStyles - 用户自定义样式表
- * @returns {Array} [textClass, textStyles] 返回 Class 映射字典及完整样式表字符串
+ * @returns {Array} [textClass, textStyles]
  */
 export const genTextClass = (customStyles = []) => {
   const styles = genBuiltinStyles();
   customStyles.forEach((style) => {
-    styles[style.styleSlug] = style.styleCode;
+    if (style?.styleSlug) {
+      styles[style.styleSlug] = style.styleCode || "";
+    }
   });
 
   const textClass = {};
   let textStyles = KEYFRAMES_CSS;
   Object.entries(styles).forEach(([k, v]) => {
-    textClass[k] = css`
-      ${v}
-    `;
+    const className = sanitizeClassToken(k);
+    textClass[k] = className;
+    if (String(v || "").trim()) {
+      textStyles += `\n.${className} {\n${v}\n}\n`;
+    }
   });
-  Object.entries(styles).forEach(([k, v]) => {
-    textStyles += `
-      .${textClass[k]} {
-        ${v}
-      }
-    `;
-  });
+
   return [textClass, textStyles];
 };
 

@@ -52,6 +52,45 @@ ${APP_LCNAME}.${APP_LCNAME}-wrapper > .${APP_LCNAME}-inner,
   -webkit-backdrop-filter: none !important;
   box-shadow: none !important;
 }
+.${APP_LCNAME}-term {
+  font-style: normal;
+}
+.${APP_LCNAME}-space {
+  display: inline-block;
+  width: 0.35em;
+}
+@keyframes kt-inline-breathe {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.68; }
+}
+@keyframes kt-trans-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.kt-inline-loading {
+  display: inline-block;
+  width: 0.48em;
+  height: 0.48em;
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  opacity: 0;
+  animation: kt-inline-breathe 1.3s ease-in-out 150ms infinite;
+}
+.${APP_LCNAME}-inner[data-kt-ready="true"] {
+  animation: kt-trans-fade-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-inline-loading {
+    animation: none;
+    opacity: 0.38;
+  }
+  .${APP_LCNAME}-inner[data-kt-ready="true"] {
+    animation: none;
+  }
+}
 `;
 
 const OWNED_PROPERTIES_CACHE_LIMIT = 256;
@@ -165,12 +204,22 @@ export function applyWrapperLayout(
 
   if (blockDisplay) {
     wrapper.style.display = "block";
-    wrapper.style.margin = "8px 0";
+    wrapper.style.margin = "0.45em 0";
     wrapper.style.boxSizing = "border-box";
     return { useNewline: false, isBlockWrapper: true };
   }
 
-  return { useNewline: preferNewline, isBlockWrapper: false };
+  if (preferNewline) {
+    // 长段双语形成轻微的“原+译”成对间距（组内紧于段间），减少跨段跳行
+    wrapper.style.display = "block";
+    wrapper.style.marginTop = "0.28em";
+    wrapper.style.marginBottom = "0.08em";
+    wrapper.style.boxSizing = "border-box";
+    wrapper.dataset.ktPairedBlock = "true";
+    return { useNewline: false, isBlockWrapper: true };
+  }
+
+  return { useNewline: false, isBlockWrapper: false };
 }
 
 export function applySourceTypography(node, source, styleCode = "") {
