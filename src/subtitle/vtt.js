@@ -3,8 +3,8 @@ import { decodeHTMLEntities } from "../libs/html.js";
 const VTT_TIMESTAMP_REGEX = /^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d+))?$/;
 const VTT_TIMING_LINE_REGEX = /^\s*([0-9:.,]+)\s*-->\s*([0-9:.,]+)(?:\s+.*)?$/;
 const VTT_INLINE_TIMESTAMP_TAG_REGEX = /<\d+:\d{2}(?::\d{2})?(?:[.,]\d+)?>/g;
-const VTT_INLINE_TAG_REGEX =
-  /<\/?(?:c|v|i|b|u|ruby|rt|lang|font|span|s)(?:[.:\s][^>]*)?>/gi;
+// 匹配标准 WebVTT 行内标签（c/v/i/b/u/ruby/rt/lang 等）及平台自定义标签（如 X 的 <X-word-ms ...>）
+const VTT_INLINE_TAG_REGEX = /<\/?[a-zA-Z][a-zA-Z0-9._:-]*(?:[\s.:/][^<>]*)?>/g;
 
 /**
  * 将毫秒数转换为标准 VTT 时间戳格式的字符串 (HH:MM:SS.mmm)。

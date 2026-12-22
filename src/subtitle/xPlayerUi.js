@@ -19,19 +19,67 @@ const MENU_VIEWPORT_MARGIN = 8;
 const MENU_ANCHOR_GAP = 8;
 
 /**
+ * 获取当前处于浏览器全屏 top-layer 的根节点（兼容 WebKit 前缀）。
+ *
+ * @returns {Element|null}
+ */
+export function getFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+/**
+ * 判断容器节点是否处于真实播放器全屏（排除整页 documentElement/body 全屏）范围内。
+ *
+ * @param {Element|null} el 播放器或字幕挂载容器。
+ * @returns {boolean}
+ */
+function isFullscreenPlayerContainer(el) {
+  const fsEl = getFullscreenElement();
+  return Boolean(
+    el &&
+      fsEl &&
+      (fsEl === el || fsEl.contains?.(el)) &&
+      fsEl !== document.documentElement &&
+      fsEl !== document.body
+  );
+}
+
+/**
  * 解析 X.com 视频所属的播放器外层容器。
+ * 全屏模式下优先返回包含 `<video>` 的全屏容器根节点，确保字幕与按钮处于浏览器 top-layer 内可见。
  *
  * @param {HTMLVideoElement|null} videoEl 原生视频节点。
  * @returns {HTMLElement|null}
  */
 export function resolveXPlayerContainer(videoEl) {
   if (!videoEl) return null;
-  return (
+  const baseContainer =
     videoEl.closest?.('[data-testid="videoPlayer"]') ||
     videoEl.closest?.('[data-testid="videoComponent"]') ||
     videoEl.parentElement ||
-    null
-  );
+    null;
+
+  const fsEl = getFullscreenElement();
+  if (
+    fsEl &&
+    fsEl !== videoEl &&
+    fsEl.tagName !== "VIDEO" &&
+    fsEl.contains?.(videoEl)
+  ) {
+    // 若全屏根节点位于 baseContainer 内部（!fsEl.contains(baseContainer)），
+    // 或全屏根节点本身就是视频播放器容器，必须挂载到 fsEl 内部以防被浏览器全屏层遮挡。
+    if (
+      !baseContainer ||
+      !fsEl.contains(baseContainer) ||
+      fsEl.matches?.(
+        '[data-testid="videoPlayer"], [data-testid="videoComponent"]'
+      )
+    ) {
+      return fsEl;
+    }
+  }
+
+  return baseContainer;
 }
 
 /**
@@ -48,7 +96,7 @@ function isElementVisibleInPlayer(el, playerRoot) {
 
   let current = el;
   let depth = 0;
-  while (current && current !== playerRoot && depth < 8) {
+  while (current && current !== playerRoot && depth < 14) {
     if (current.getAttribute?.("aria-hidden") === "true") {
       return false;
     }
@@ -144,6 +192,9 @@ function measureXControlBarOffset(playerRoot) {
  */
 export function createXLayoutAdapter(videoEl) {
   return {
+    getContainerZIndex(mountContainer) {
+      return isFullscreenPlayerContainer(mountContainer) ? "2147483640" : null;
+    },
     getMountContainer(targetVideoEl) {
       return resolveXPlayerContainer(targetVideoEl || videoEl);
     },
@@ -277,6 +328,7 @@ export class XPlayerUi {
   #menuResizeObserver = null;
   #cleanupOutsideListeners = null;
   #cleanupHoverListeners = null;
+  #cleanupFullscreenListeners = null;
   #notificationEl = null;
   #notificationTimeout = null;
   #destroyed = false;
@@ -291,6 +343,30 @@ export class XPlayerUi {
     this.#playerEl = playerEl;
     this.#getSetting = getSetting;
     this.#getMenuProps = getMenuProps;
+
+    const handleFullscreenChange = () => {
+      if (this.#destroyed) return;
+      this.#syncLayerZIndices();
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+    this.#cleanupFullscreenListeners = () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange
+      );
+    };
+  }
+
+  #syncLayerZIndices() {
+    const isFullscreen = isFullscreenPlayerContainer(this.#playerEl);
+    if (this.#controlsWrap && this.#controlsWrap.isConnected) {
+      this.#controlsWrap.style.zIndex = isFullscreen ? "2147483645" : "60";
+    }
+    if (this.#notificationEl && this.#notificationEl.isConnected) {
+      this.#notificationEl.style.zIndex = isFullscreen ? "2147483646" : "65";
+    }
   }
 
   /**
@@ -316,6 +392,7 @@ export class XPlayerUi {
     } else {
       this.injectToggleButton();
     }
+    this.#syncLayerZIndices();
   }
 
   #syncButtonOpacity() {
@@ -325,7 +402,7 @@ export class XPlayerUi {
   }
 
   #ensurePortalMountTarget() {
-    const fsEl = document.fullscreenElement;
+    const fsEl = getFullscreenElement();
     const desiredHostParent =
       fsEl && fsEl.tagName !== "VIDEO" ? fsEl : document.body;
     if (!desiredHostParent || !this.#menuHost) return;
@@ -517,12 +594,17 @@ export class XPlayerUi {
     });
     window.addEventListener("resize", handleResize, { passive: true });
     document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
 
     this.#cleanupOutsideListeners = () => {
       document.removeEventListener("pointerdown", handlePointerDown, true);
       window.removeEventListener("scroll", handleScroll, { capture: true });
       window.removeEventListener("resize", handleResize);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange
+      );
     };
   }
 
@@ -541,7 +623,12 @@ export class XPlayerUi {
       return;
     }
 
+    const controlsZIndex = isFullscreenPlayerContainer(this.#playerEl)
+      ? "2147483645"
+      : "60";
+
     if (this.#controlsWrap && this.#controlsWrap.isConnected) {
+      this.#controlsWrap.style.zIndex = controlsZIndex;
       return;
     }
 
@@ -558,7 +645,7 @@ export class XPlayerUi {
       position: "absolute",
       top: "10px",
       right: "10px",
-      zIndex: "60",
+      zIndex: controlsZIndex,
       display: "inline-flex",
       alignItems: "center",
       pointerEvents: "auto",
@@ -664,7 +751,12 @@ export class XPlayerUi {
   }
 
   #ensureNotificationElement() {
+    const notificationZIndex = isFullscreenPlayerContainer(this.#playerEl)
+      ? "2147483646"
+      : "65";
+
     if (this.#notificationEl && this.#notificationEl.isConnected) {
+      this.#notificationEl.style.zIndex = notificationZIndex;
       return this.#notificationEl;
     }
     this.#notificationEl?.remove();
@@ -691,7 +783,7 @@ export class XPlayerUi {
       padding: "7px 12px",
       borderRadius: "8px",
       border: "1px solid rgba(255, 255, 255, 0.12)",
-      zIndex: "65",
+      zIndex: notificationZIndex,
       opacity: "0",
       transition: "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)",
       pointerEvents: "none",
@@ -751,6 +843,8 @@ export class XPlayerUi {
   destroy() {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    this.#cleanupFullscreenListeners?.();
+    this.#cleanupFullscreenListeners = null;
     this.removeToggleButton();
     this.#menuResizeObserver?.disconnect();
     this.#menuResizeObserver = null;

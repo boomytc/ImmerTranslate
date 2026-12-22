@@ -714,23 +714,9 @@ export async function loadHlsSubtitleTrack({ track, entry, signal } = {}) {
       };
     }
 
-    const segmentTexts = await fetchVttSegments(segmentUrls, {
-      cachedPayloads,
-      concurrency: DEFAULT_FETCH_CONCURRENCY,
-      signal,
-    });
-
-    const combinedCues = [];
-    for (const segText of segmentTexts) {
-      if (!segText) continue;
-      const parsed = parseVtt(segText);
-      if (parsed.length) {
-        combinedCues.push(...parsed);
-      }
-    }
-
+    const cues = await loadDirectVttCues(segmentUrls, { entry, signal });
     return {
-      cues: normalizeSubtitleCues(combinedCues, { cleanText: false }),
+      cues,
       language: track.language || extractLangFromUrl(trackUrl),
       trackKey: trackUrl,
     };
@@ -738,22 +724,13 @@ export async function loadHlsSubtitleTrack({ track, entry, signal } = {}) {
 
   // 兜底：仅有同 mediaId 的直链 VTT 文件，无 Master/Media m3u8
   if (entry?.directVttUrls?.length) {
-    const segmentTexts = await fetchVttSegments(entry.directVttUrls, {
-      cachedPayloads,
-      concurrency: DEFAULT_FETCH_CONCURRENCY,
+    const cues = await loadDirectVttCues(entry.directVttUrls, {
+      entry,
       signal,
     });
-    const combinedCues = [];
-    for (const segText of segmentTexts) {
-      if (!segText) continue;
-      const parsed = parseVtt(segText);
-      if (parsed.length) {
-        combinedCues.push(...parsed);
-      }
-    }
     const firstUrl = entry.directVttUrls[0];
     return {
-      cues: normalizeSubtitleCues(combinedCues, { cleanText: false }),
+      cues,
       language: extractLangFromUrl(firstUrl),
       trackKey: `direct:${entry.mediaId}:${entry.directVttUrls.length}`,
     };

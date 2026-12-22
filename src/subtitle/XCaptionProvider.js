@@ -32,6 +32,7 @@ import {
 import {
   XPlayerUi,
   createXLayoutAdapter,
+  getFullscreenElement,
   resolveXPlayerContainer,
 } from "./xPlayerUi.js";
 
@@ -42,6 +43,7 @@ import {
  */
 
 const X_STYLE_ELEMENT_ID = "immertranslate-x-subtitle-style";
+const IMMER_FS_TRACK_FLAG = Symbol("immertranslateFullscreenTrack");
 const MUTED_AUTOPLAY_DEBOUNCE_MS = 400;
 const FAILED_TRACK_COOLDOWN_MS = 5000;
 const NATIVE_CAPTION_SYNC_THROTTLE_MS = 350;
@@ -166,14 +168,31 @@ function hasKnownCaptionTestId(el) {
 }
 
 /**
- * 判断 `<video>` 是否位于弹窗/灯箱或全屏容器内。
+ * 判断全屏元素是否为整页根节点（整页全屏不应把页面上所有无关视频提升为视频全屏优先级）。
+ *
+ * @param {Element|null} el 当前全屏节点。
+ * @returns {boolean}
+ */
+function isPageRootFullscreenElement(el) {
+  return Boolean(
+    el && (el === document.documentElement || el === document.body)
+  );
+}
+
+/**
+ * 判断 `<video>` 是否位于弹窗/灯箱或视频全屏容器内。
  *
  * @param {HTMLVideoElement} videoEl 视频节点。
  * @returns {boolean}
  */
 function isVideoInModalOrFullscreen(videoEl) {
   if (!videoEl) return false;
-  if (document.fullscreenElement?.contains?.(videoEl)) {
+  const fsEl = getFullscreenElement();
+  if (
+    fsEl &&
+    !isPageRootFullscreenElement(fsEl) &&
+    (fsEl === videoEl || fsEl.contains?.(videoEl))
+  ) {
     return true;
   }
   return Boolean(videoEl.closest?.('[role="dialog"], [aria-modal="true"]'));
@@ -214,9 +233,10 @@ function isVideoVisibleInViewport(videoEl) {
  * @returns {boolean}
  */
 function isCaptionTextTrack(track) {
-  return Boolean(
-    track && (track.kind === "subtitles" || track.kind === "captions")
-  );
+  if (!track || track[IMMER_FS_TRACK_FLAG]) {
+    return false;
+  }
+  return Boolean(track.kind === "subtitles" || track.kind === "captions");
 }
 
 /**
@@ -394,6 +414,10 @@ class XCaptionProvider {
     window.addEventListener(LOCATION_CHANGE_EVENT, this.#handleRouteChange);
     window.addEventListener("popstate", this.#handleRouteChange);
     document.addEventListener("fullscreenchange", this.#handleFullscreenChange);
+    document.addEventListener(
+      "webkitfullscreenchange",
+      this.#handleFullscreenChange
+    );
 
     // 捕获阶段监听视频生命周期事件（SPA 动态视频无需逐个前置等待）
     document.addEventListener("play", this.#handleVideoPlayEvent, true);
@@ -509,17 +533,59 @@ class XCaptionProvider {
   };
 
   #handleFullscreenChange = () => {
-    this.#scheduleVideoScan();
-    if (document.fullscreenElement) {
-      const fsVideo =
-        document.fullscreenElement.tagName === "VIDEO"
-          ? document.fullscreenElement
-          : document.fullscreenElement.querySelector?.("video");
-      if (fsVideo) {
-        this.#trackVideo(fsVideo);
-        this.#maybeScheduleActivation(fsVideo);
+    const fsEl = getFullscreenElement();
+    const isVideoContainerFs = Boolean(
+      fsEl && !isPageRootFullscreenElement(fsEl)
+    );
+    const fsVideos = isVideoContainerFs
+      ? fsEl.tagName === "VIDEO"
+        ? [fsEl]
+        : Array.from(fsEl.querySelectorAll?.("video") || [])
+      : [];
+    const fsVideoSet = new Set(fsVideos);
+
+    // 无论进入、退出还是直接切换全屏，都清理非原生全屏 <video> 的兜底轨并恢复隐藏类
+    for (const videoEl of Array.from(this.#trackedVideos)) {
+      const binding = this.#bindings.get(videoEl);
+      if (videoEl !== fsEl && binding) {
+        this.#clearNativeVideoFullscreenTrack(binding);
+        if (binding.nativeHiddenActive) {
+          binding.videoEl?.classList?.add("kiss-x-hide-native-cue");
+        }
+      }
+      if (videoEl.isConnected && !fsVideoSet.has(videoEl)) {
+        this.#refreshBindingIdentity(videoEl);
       }
     }
+
+    if (fsVideos.length > 0) {
+      for (const fsVideo of fsVideos) {
+        this.#trackVideo(fsVideo);
+        this.#refreshBindingIdentity(fsVideo);
+      }
+
+      const primaryVideo =
+        fsVideos.find((video) => video === this.#activeVideoEl) ||
+        fsVideos.find((video) => !video.paused) ||
+        (fsVideos.length === 1 ? fsVideos[0] : null);
+
+      if (primaryVideo) {
+        const binding = this.#bindings.get(primaryVideo);
+        this.#maybeScheduleActivation(primaryVideo);
+        if (
+          binding &&
+          this.#activeVideoEl === primaryVideo &&
+          this.#managerInstance
+        ) {
+          this.#syncNativeVideoFullscreenCue(
+            binding,
+            binding.lastRenderedSubtitle
+          );
+        }
+      }
+    }
+
+    this.#scheduleVideoScan();
   };
 
   #handleVideoPlayEvent = (event) => {
@@ -615,6 +681,10 @@ class XCaptionProvider {
       sameLangNotifiedKey: null,
       degradedHlsTrackKey: null,
       autoplayTimer: null,
+      fsFallbackTrack: null,
+      lastFsCueKey: null,
+      lastRenderedSubtitle: null,
+      hasTranslationError: false,
     };
 
     this.#bindings.set(videoEl, binding);
@@ -684,6 +754,21 @@ class XCaptionProvider {
       } else if (isActiveVideo && binding.nativeHiddenActive) {
         this.#activateNativeCaptionHiding(binding);
       }
+    } else {
+      // 全屏或 React 重渲染期间容器引用未变但覆盖层被移出时，自动自愈重挂
+      if (
+        this.#activeVideoEl === videoEl &&
+        this.#managerInstance &&
+        !this.#managerInstance.isMounted() &&
+        this.#subtitles.length > 0
+      ) {
+        this.#managerInstance.destroy();
+        this.#managerInstance = null;
+        this.#startManager(binding, { silent: true });
+      }
+      if (nextPlayerEl && nextPlayerEl === binding.playerEl) {
+        binding.ui?.syncButtonVisibility();
+      }
     }
 
     this.#evaluateCaptionAvailability(binding);
@@ -713,6 +798,8 @@ class XCaptionProvider {
     binding.liveFromLang = "auto";
     binding.sameLangNotifiedKey = null;
     binding.degradedHlsTrackKey = null;
+    binding.lastFsCueKey = null;
+    binding.hasTranslationError = false;
 
     this.#evaluateCaptionAvailability(binding);
   }
@@ -1044,6 +1131,8 @@ class XCaptionProvider {
     };
 
     const onAddTrack = (event) => {
+      if (event?.track?.[IMMER_FS_TRACK_FLAG]) return;
+      if (binding.trackModeMutationDepth > 0) return;
       if (event?.track) {
         bindTrack(event.track);
       } else {
@@ -1232,16 +1321,10 @@ class XCaptionProvider {
 
       if (this.#activeVideoEl === videoEl) {
         // 原本在 texttrack 兜底模式，新到达不同完整 HLS 源时自动升级
-        if (
-          this.#activeSourceMode === "texttrack" &&
-          binding.sourceMode === "hls"
-        ) {
-          const nextTrackKey = this.#resolveBestHlsTrackKey(binding);
+        if (this.#activeSourceMode === "texttrack") {
           if (
             this.#getEffectiveAutoTranslate(binding) &&
-            nextTrackKey &&
-            nextTrackKey !== binding.degradedHlsTrackKey &&
-            !this.#isTrackInCooldown(nextTrackKey)
+            this.#canUpgradeTextTrackToHls(binding)
           ) {
             this.#activateVideo(binding, { forceReload: true });
           }
@@ -1407,6 +1490,22 @@ class XCaptionProvider {
     );
   }
 
+  #canUpgradeTextTrackToHls(binding) {
+    if (
+      !binding ||
+      this.#activeSourceMode !== "texttrack" ||
+      binding.sourceMode !== "hls"
+    ) {
+      return false;
+    }
+    const nextTrackKey = this.#resolveBestHlsTrackKey(binding);
+    return Boolean(
+      nextTrackKey &&
+        nextTrackKey !== binding.degradedHlsTrackKey &&
+        !this.#isTrackInCooldown(nextTrackKey)
+    );
+  }
+
   #isCaptioned(binding) {
     return Boolean(binding && binding.sourceMode !== "none");
   }
@@ -1421,6 +1520,28 @@ class XCaptionProvider {
           this.#setting.translateVariants ?? true
         )
     );
+  }
+
+  #handleSameLangSkip(binding, fromLang, { clearSubtitles = true } = {}) {
+    if (!this.#isSameLangAsTarget(fromLang)) {
+      return false;
+    }
+    logger.debug("X Provider: skip same lang", fromLang, this.#setting.toLang);
+    this.#fromLang = fromLang;
+    this.#destroyManager();
+    if (binding && this.#activeVideoEl !== binding.videoEl) {
+      this.#restoreNativeCaptions(binding);
+    }
+    if (clearSubtitles) {
+      this.#subtitles = [];
+      this.#setProgressed(0);
+    }
+    const notifyKey = `${fromLang}->${this.#setting.toLang}`;
+    if (binding && binding.sameLangNotifiedKey !== notifyKey) {
+      binding.sameLangNotifiedKey = notifyKey;
+      binding.ui?.showNotification(this.#i18n("subtitle_same_lang"));
+    }
+    return true;
   }
 
   #markTrackFailedCooldown(trackKey) {
@@ -1461,6 +1582,7 @@ class XCaptionProvider {
         getSetting: () => this.#setting,
         getMenuProps: () => this.#getMenuPropsForBinding(binding),
       });
+      binding.ui.setErrorIndicator(binding.hasTranslationError);
     }
     binding.ui.syncButtonVisibility();
   }
@@ -1536,19 +1658,9 @@ class XCaptionProvider {
     }
 
     if (this.#activeVideoEl === videoEl) {
-      if (
-        this.#activeSourceMode === "texttrack" &&
-        binding.sourceMode === "hls"
-      ) {
-        const nextTrackKey = this.#resolveBestHlsTrackKey(binding);
-        if (
-          nextTrackKey &&
-          nextTrackKey !== binding.degradedHlsTrackKey &&
-          !this.#isTrackInCooldown(nextTrackKey)
-        ) {
-          this.#activateVideo(binding, { forceReload: true });
-          return;
-        }
+      if (this.#canUpgradeTextTrackToHls(binding)) {
+        this.#activateVideo(binding, { forceReload: true });
+        return;
       }
       // 已经是当前激活视频，若管理器尚未启动且有可用源则补启动
       if (!this.#managerInstance && this.#activeSourceMode !== "none") {
@@ -1630,6 +1742,8 @@ class XCaptionProvider {
     const signal = this.#subtitleAbortController.signal;
 
     this.#ensureUiForBinding(binding);
+    binding.hasTranslationError = false;
+    binding.ui?.setErrorIndicator(false);
     binding.ui?.updateMenuProps();
 
     if (binding.sourceMode === "hls") {
@@ -1676,6 +1790,7 @@ class XCaptionProvider {
     if (binding) {
       this.#restoreNativeCaptions(binding);
       if (clearErrorIndicator) {
+        binding.hasTranslationError = false;
         binding.ui?.setErrorIndicator(false);
       }
       binding.ui?.updateMenuProps();
@@ -1788,20 +1903,7 @@ class XCaptionProvider {
         rawLang || this.#detectTextTrackLanguage(binding.videoEl);
       const fromLang = detectedLang ? getFromLang(detectedLang) : "auto";
 
-      if (this.#isSameLangAsTarget(fromLang)) {
-        logger.debug(
-          "X Provider: skip same lang",
-          fromLang,
-          this.#setting.toLang
-        );
-        this.#fromLang = fromLang;
-        this.#subtitles = [];
-        this.#setProgressed(0);
-        const notifyKey = `${fromLang}->${this.#setting.toLang}`;
-        if (binding.sameLangNotifiedKey !== notifyKey) {
-          binding.sameLangNotifiedKey = notifyKey;
-          binding.ui?.showNotification(this.#i18n("subtitle_same_lang"));
-        }
+      if (this.#handleSameLangSkip(binding, fromLang)) {
         return;
       }
       binding.sameLangNotifiedKey = null;
@@ -1991,16 +2093,7 @@ class XCaptionProvider {
     }
 
     const fromLang = binding.liveFromLang || "auto";
-    if (this.#isSameLangAsTarget(fromLang)) {
-      this.#fromLang = fromLang;
-      this.#subtitles = [];
-      this.#setProgressed(0);
-      this.#restoreNativeCaptions(binding);
-      const notifyKey = `${fromLang}->${this.#setting.toLang}`;
-      if (binding.sameLangNotifiedKey !== notifyKey) {
-        binding.sameLangNotifiedKey = notifyKey;
-        binding.ui?.showNotification(this.#i18n("subtitle_same_lang"));
-      }
+    if (this.#handleSameLangSkip(binding, fromLang)) {
       return;
     }
     binding.sameLangNotifiedKey = null;
@@ -2051,16 +2144,7 @@ class XCaptionProvider {
     }
 
     // 入口处强制执行同语种检查，防止延迟填充 track.language 或后续 cuechange/play 绕过跳过逻辑
-    if (this.#isSameLangAsTarget(detectedFromLang)) {
-      this.#destroyManager();
-      this.#restoreNativeCaptions(binding);
-      this.#subtitles = [];
-      this.#setProgressed(0);
-      const notifyKey = `${detectedFromLang}->${this.#setting.toLang}`;
-      if (binding.sameLangNotifiedKey !== notifyKey) {
-        binding.sameLangNotifiedKey = notifyKey;
-        binding.ui?.showNotification(this.#i18n("subtitle_same_lang"));
-      }
+    if (this.#handleSameLangSkip(binding, detectedFromLang)) {
       return;
     }
     binding.sameLangNotifiedKey = null;
@@ -2312,13 +2396,23 @@ class XCaptionProvider {
         docInfo: this.#docInfo,
         onSubtitleTimeWindow: ({ currentTimeMs, preTrans }) =>
           this.#scheduleAiChunks(currentTimeMs, preTrans),
-        onSubtitleError: () => binding.ui?.setErrorIndicator(true),
+        onSubtitleError: () => {
+          binding.hasTranslationError = true;
+          binding.ui?.setErrorIndicator(true);
+        },
         onActiveSubtitleChange: (subtitle) =>
           this.#syncNativeDomCaptionHiding(binding, subtitle),
+        onActiveSubtitleRender: (payload) => {
+          binding.lastRenderedSubtitle = payload;
+          this.#syncNativeVideoFullscreenCue(binding, payload);
+        },
       },
     });
 
-    binding.ui?.setErrorIndicator(false);
+    if (!silent) {
+      binding.hasTranslationError = false;
+    }
+    binding.ui?.setErrorIndicator(binding.hasTranslationError);
     this.#activateNativeCaptionHiding(binding);
     this.#managerInstance.start();
     if (!silent && this.#subtitles.length > 0) {
@@ -2352,7 +2446,11 @@ class XCaptionProvider {
   #activateNativeCaptionHiding(binding) {
     if (!binding?.videoEl) return;
     binding.nativeHiddenActive = true;
-    binding.videoEl.classList.add("kiss-x-hide-native-cue");
+    if (getFullscreenElement() === binding.videoEl) {
+      binding.videoEl.classList.remove("kiss-x-hide-native-cue");
+    } else {
+      binding.videoEl.classList.add("kiss-x-hide-native-cue");
+    }
     binding.playerEl?.setAttribute("data-kiss-x-active", "true");
     this.#enforceHiddenTextTracks(binding);
 
@@ -2589,6 +2687,148 @@ class XCaptionProvider {
     }
   }
 
+  #clearNativeVideoFullscreenTrack(binding) {
+    if (binding) {
+      binding.lastFsCueKey = null;
+    }
+    const track = binding?.fsFallbackTrack;
+    if (!track) return;
+    try {
+      const cues = track.cues ? Array.from(track.cues) : [];
+      for (const cue of cues) {
+        track.removeCue(cue);
+      }
+    } catch {
+      // 忽略已卸载轨道的 cue 清理异常
+    }
+    this.#withTrackModeMutation(binding, () => {
+      try {
+        track.mode = "disabled";
+      } catch {
+        // 忽略已卸载轨道异常
+      }
+    });
+  }
+
+  /**
+   * 仅当 `<video>` 元素本身进入浏览器原生全屏时，DOM 覆层无法渲染在 top-layer 上方；
+   * 此时通过带内部标识的专用 TextTrack 同步渲染双语 VTTCue 作为兜底，退出原生全屏即清空禁用。
+   *
+   * @param {object} binding 活跃视频绑定对象。
+   * @param {{subtitle: object, originText: string, transText: string}|null} payload 当前渲染字幕。
+   */
+  #syncNativeVideoFullscreenCue(binding, payload) {
+    if (!binding?.videoEl) return;
+    if (getFullscreenElement() !== binding.videoEl) {
+      if (binding.fsFallbackTrack) {
+        this.#clearNativeVideoFullscreenTrack(binding);
+      } else {
+        binding.lastFsCueKey = null;
+      }
+      if (binding.nativeHiddenActive) {
+        binding.videoEl.classList.add("kiss-x-hide-native-cue");
+      }
+      return;
+    }
+
+    if (typeof VTTCue !== "function") return;
+    binding.videoEl.classList.remove("kiss-x-hide-native-cue");
+
+    let track = binding.fsFallbackTrack;
+    if (!track && binding.videoEl.textTracks?.length) {
+      for (let i = 0; i < binding.videoEl.textTracks.length; i += 1) {
+        const candidate = binding.videoEl.textTracks[i];
+        if (candidate?.[IMMER_FS_TRACK_FLAG] === true) {
+          track = candidate;
+          binding.fsFallbackTrack = track;
+          break;
+        }
+      }
+    }
+    if (!track && typeof binding.videoEl.addTextTrack === "function") {
+      this.#withTrackModeMutation(binding, () => {
+        track = binding.videoEl.addTextTrack("subtitles", "ImmerTranslate");
+        if (track) {
+          track[IMMER_FS_TRACK_FLAG] = true;
+        }
+      });
+      binding.fsFallbackTrack = track || null;
+    }
+    if (!track) return;
+
+    let nextCue = null;
+    if (payload?.subtitle) {
+      const { subtitle, originText = "", transText = "" } = payload;
+      const showOrigin = this.#setting.isBilingual || !transText;
+      const lines = [];
+      if (showOrigin && transText) {
+        if (this.#setting.displayOrder === "translation-first") {
+          lines.push(transText, originText);
+        } else {
+          lines.push(originText, transText);
+        }
+      } else if (transText) {
+        lines.push(transText);
+      } else if (showOrigin && originText) {
+        lines.push(originText);
+      }
+
+      const cueText = lines.filter(Boolean).join("\n");
+      const startSec = Number(subtitle.start) / 1000;
+      const endSec = Number(subtitle.end) / 1000;
+      if (
+        cueText &&
+        Number.isFinite(startSec) &&
+        Number.isFinite(endSec) &&
+        endSec > startSec
+      ) {
+        nextCue = { startSec, endSec, cueText };
+      }
+    }
+
+    const nextKey = nextCue
+      ? `${nextCue.startSec}|${nextCue.endSec}|${nextCue.cueText}`
+      : "empty";
+
+    if (track.mode === "showing" && binding.lastFsCueKey === nextKey) {
+      return;
+    }
+
+    if (track.mode !== "showing") {
+      this.#withTrackModeMutation(binding, () => {
+        try {
+          track.mode = "showing";
+        } catch {
+          // 忽略异常
+        }
+      });
+    }
+
+    try {
+      const existing = track.cues ? Array.from(track.cues) : [];
+      for (const cue of existing) {
+        track.removeCue(cue);
+      }
+    } catch {
+      // 忽略清理异常
+    }
+
+    if (!nextCue) {
+      binding.lastFsCueKey = "empty";
+      return;
+    }
+
+    try {
+      track.addCue(
+        new VTTCue(nextCue.startSec, nextCue.endSec, nextCue.cueText)
+      );
+      binding.lastFsCueKey = nextKey;
+    } catch {
+      binding.lastFsCueKey = null;
+      // 忽略非法时间轴异常
+    }
+  }
+
   /**
    * 立即恢复原生 TextTrack 模式、::cue 类名以及所有被标记的原生 DOM 字幕层。
    *
@@ -2597,6 +2837,8 @@ class XCaptionProvider {
   #restoreNativeCaptions(binding) {
     if (!binding) return;
     binding.nativeHiddenActive = false;
+    binding.lastRenderedSubtitle = null;
+    this.#clearNativeVideoFullscreenTrack(binding);
 
     binding.cleanupNativeCaptionSync?.();
     binding.cleanupNativeCaptionSync = null;
@@ -2769,20 +3011,65 @@ class XCaptionProvider {
     this.#destroyManager();
   }
 
+  async #runCachedEventsPipeline(
+    binding,
+    { enrichContext = false, notificationKey = null } = {}
+  ) {
+    if (!binding || !this.#flatEvents.length) return;
+
+    if (notificationKey) {
+      binding.ui?.showNotification(this.#i18n(notificationKey));
+    }
+
+    const processingVersion = (this.#processingVersion += 1);
+    this.#isInitialTrackLoading = true;
+    this.#subtitleAbortController?.abort();
+    const abortController = new AbortController();
+    this.#subtitleAbortController = abortController;
+    this.#aiChunkScheduler = null;
+    this.#subtitles = [];
+    this.#setProgressed(0);
+    binding.hasTranslationError = false;
+    binding.ui?.setErrorIndicator(false);
+    this.#destroyManager();
+    clearMsgHistory(this.#setting.apiSlug);
+    if (enrichContext) {
+      this.#docInfo = buildVideoDocInfo(binding.videoEl);
+    }
+
+    try {
+      if (enrichContext) {
+        await this.#enrichDocInfoWithAI(
+          this.#flatEvents,
+          processingVersion,
+          binding
+        );
+        if (this.#isStaleProcessing(processingVersion)) return;
+      }
+
+      await this.#processEvents({
+        videoId: this.#activeMediaKey,
+        flatEvents: this.#flatEvents,
+        fromLang: this.#fromLang,
+        processingVersion,
+        signal: abortController.signal,
+        binding,
+      });
+    } finally {
+      if (!this.#isStaleProcessing(processingVersion)) {
+        this.#isInitialTrackLoading = false;
+        this.#drainPendingDirectVtts(binding);
+      }
+    }
+  }
+
   async #resumeActiveTranslation(binding) {
     if (!binding || this.#activeVideoEl !== binding.videoEl) return;
 
     if (this.#activeSourceMode === "texttrack") {
-      if (binding.sourceMode === "hls") {
-        const nextTrackKey = this.#resolveBestHlsTrackKey(binding);
-        if (
-          nextTrackKey &&
-          nextTrackKey !== binding.degradedHlsTrackKey &&
-          !this.#isTrackInCooldown(nextTrackKey)
-        ) {
-          await this.#activateVideo(binding, { forceReload: true });
-          return;
-        }
+      if (this.#canUpgradeTextTrackToHls(binding)) {
+        await this.#activateVideo(binding, { forceReload: true });
+        return;
       }
       this.#activateLiveTextTrackMode(binding);
       return;
@@ -2798,15 +3085,7 @@ class XCaptionProvider {
       return;
     }
 
-    if (this.#isSameLangAsTarget(this.#fromLang)) {
-      this.#destroyManager();
-      this.#subtitles = [];
-      this.#setProgressed(0);
-      const notifyKey = `${this.#fromLang}->${this.#setting.toLang}`;
-      if (binding.sameLangNotifiedKey !== notifyKey) {
-        binding.sameLangNotifiedKey = notifyKey;
-        binding.ui?.showNotification(this.#i18n("subtitle_same_lang"));
-      }
+    if (this.#handleSameLangSkip(binding, this.#fromLang)) {
       return;
     }
     binding.sameLangNotifiedKey = null;
@@ -2816,39 +3095,7 @@ class XCaptionProvider {
       return;
     }
 
-    const processingVersion = (this.#processingVersion += 1);
-    this.#isInitialTrackLoading = true;
-    this.#subtitleAbortController?.abort();
-    this.#subtitleAbortController = new AbortController();
-    this.#aiChunkScheduler = null;
-    this.#subtitles = [];
-    this.#setProgressed(0);
-    this.#destroyManager();
-    clearMsgHistory(this.#setting.apiSlug);
-    this.#docInfo = buildVideoDocInfo(binding.videoEl);
-
-    try {
-      await this.#enrichDocInfoWithAI(
-        this.#flatEvents,
-        processingVersion,
-        binding
-      );
-      if (this.#isStaleProcessing(processingVersion)) return;
-
-      await this.#processEvents({
-        videoId: this.#activeMediaKey,
-        flatEvents: this.#flatEvents,
-        fromLang: this.#fromLang,
-        processingVersion,
-        signal: this.#subtitleAbortController.signal,
-        binding,
-      });
-    } finally {
-      if (!this.#isStaleProcessing(processingVersion)) {
-        this.#isInitialTrackLoading = false;
-        this.#drainPendingDirectVtts(binding);
-      }
-    }
+    await this.#runCachedEventsPipeline(binding, { enrichContext: true });
   }
 
   #reProcessActive({ previousApiSlug = null } = {}) {
@@ -2865,18 +3112,10 @@ class XCaptionProvider {
     clearMsgHistory(this.#setting.apiSlug);
 
     if (this.#activeSourceMode === "texttrack") {
-      if (this.#isSameLangAsTarget(this.#fromLang)) {
-        this.#destroyManager();
-        this.#restoreNativeCaptions(activeBinding);
-        this.#subtitles = [];
-        this.#setProgressed(0);
-        const notifyKey = `${this.#fromLang}->${this.#setting.toLang}`;
-        if (activeBinding.sameLangNotifiedKey !== notifyKey) {
-          activeBinding.sameLangNotifiedKey = notifyKey;
-          activeBinding.ui?.showNotification(this.#i18n("subtitle_same_lang"));
-        }
+      if (this.#handleSameLangSkip(activeBinding, this.#fromLang)) {
         return;
       }
+      activeBinding.sameLangNotifiedKey = null;
 
       // TextTrack 兜底模式切换翻译服务或目标语言时，清空旧译文并重建管理器立即重翻
       for (const sub of this.#subtitles) {
@@ -2885,6 +3124,8 @@ class XCaptionProvider {
         sub._isDraftTranslation = false;
         sub.isTranslating = false;
       }
+      activeBinding.hasTranslationError = false;
+      activeBinding.ui?.setErrorIndicator(false);
       this.#destroyManager();
       if (this.#subtitles.length > 0) {
         this.#startManager(activeBinding);
@@ -2896,28 +3137,8 @@ class XCaptionProvider {
 
     if (!this.#flatEvents.length) return;
 
-    activeBinding.ui?.showNotification(this.#i18n("starting_reprocess_events"));
-    const processingVersion = (this.#processingVersion += 1);
-    this.#isInitialTrackLoading = true;
-    this.#subtitleAbortController?.abort();
-    this.#subtitleAbortController = new AbortController();
-    this.#aiChunkScheduler = null;
-    this.#subtitles = [];
-    this.#setProgressed(0);
-    this.#destroyManager();
-
-    this.#processEvents({
-      videoId: this.#activeMediaKey,
-      flatEvents: this.#flatEvents,
-      fromLang: this.#fromLang,
-      processingVersion,
-      signal: this.#subtitleAbortController.signal,
-      binding: activeBinding,
-    }).finally(() => {
-      if (!this.#isStaleProcessing(processingVersion)) {
-        this.#isInitialTrackLoading = false;
-        this.#drainPendingDirectVtts(activeBinding);
-      }
+    this.#runCachedEventsPipeline(activeBinding, {
+      notificationKey: "starting_reprocess_events",
     });
   }
 
@@ -2934,39 +3155,7 @@ class XCaptionProvider {
       return;
     }
 
-    const processingVersion = (this.#processingVersion += 1);
-    this.#isInitialTrackLoading = true;
-    this.#subtitleAbortController?.abort();
-    this.#subtitleAbortController = new AbortController();
-    this.#aiChunkScheduler = null;
-    this.#subtitles = [];
-    this.#setProgressed(0);
-    this.#destroyManager();
-    clearMsgHistory(this.#setting.apiSlug);
-    this.#docInfo = buildVideoDocInfo(activeBinding.videoEl);
-
-    try {
-      await this.#enrichDocInfoWithAI(
-        this.#flatEvents,
-        processingVersion,
-        activeBinding
-      );
-      if (this.#isStaleProcessing(processingVersion)) return;
-
-      await this.#processEvents({
-        videoId: this.#activeMediaKey,
-        flatEvents: this.#flatEvents,
-        fromLang: this.#fromLang,
-        processingVersion,
-        signal: this.#subtitleAbortController.signal,
-        binding: activeBinding,
-      });
-    } finally {
-      if (!this.#isStaleProcessing(processingVersion)) {
-        this.#isInitialTrackLoading = false;
-        this.#drainPendingDirectVtts(activeBinding);
-      }
-    }
+    await this.#runCachedEventsPipeline(activeBinding, { enrichContext: true });
   }
 
   /**
@@ -3187,16 +3376,9 @@ class XCaptionProvider {
             this.#evaluateCaptionAvailability(activeBinding);
             if (this.#activeSourceMode === "hls") {
               upgradedToHls = true;
-            } else if (activeBinding.sourceMode === "hls") {
-              const nextTrackKey = this.#resolveBestHlsTrackKey(activeBinding);
-              if (
-                nextTrackKey &&
-                nextTrackKey !== activeBinding.degradedHlsTrackKey &&
-                !this.#isTrackInCooldown(nextTrackKey)
-              ) {
-                this.#activateVideo(activeBinding, { forceReload: true });
-                upgradedToHls = true;
-              }
+            } else if (this.#canUpgradeTextTrackToHls(activeBinding)) {
+              this.#activateVideo(activeBinding, { forceReload: true });
+              upgradedToHls = true;
             }
           }
           if (!upgradedToHls) {

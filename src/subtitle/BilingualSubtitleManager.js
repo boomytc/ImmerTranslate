@@ -62,6 +62,9 @@ const DEFAULT_LAYOUT_ADAPTER = {
     });
     return () => observer.disconnect();
   },
+  getContainerZIndex() {
+    return null;
+  },
 };
 
 function resolveLayoutAdapter(adapter) {
@@ -85,6 +88,12 @@ function resolveLayoutAdapter(adapter) {
       adapter.observeControlBar !== undefined
         ? adapter.observeControlBar
         : DEFAULT_LAYOUT_ADAPTER.observeControlBar,
+    getContainerZIndex:
+      typeof adapter.getContainerZIndex === "function"
+        ? adapter.getContainerZIndex
+        : adapter.containerZIndex != null
+          ? () => adapter.containerZIndex
+          : DEFAULT_LAYOUT_ADAPTER.getContainerZIndex,
   };
 }
 
@@ -101,7 +110,6 @@ export class BilingualSubtitleManager {
   #captionWindowEl = null; // 悬浮字幕窗口的内部 DOM 引用
   #originLineEl = null; // 复用的原文 <p> 节点，流式更新时仅改 textContent
   #transLineEl = null; // 复用的译文 <p> 节点
-  #dragHandleEl = null; // 左侧拖拽手柄（释放文字区以便直接划词查词）
   #paperEl = null; // 悬浮字幕外层背景画布 DOM 引用
   #isDragging = false;
   #started = false;
@@ -116,6 +124,7 @@ export class BilingualSubtitleManager {
   #inflightSubtitles = new Map(); // 当前实例拥有的在途翻译字幕对象 -> { runToken, abortController }
   #cleanupControlBarObserver = null; // 清理播放器控制栏显隐监听
   #playerResizeObserver = null; // 监听播放器尺寸/全屏变化的 ResizeObserver
+  #cleanupFullscreenListener = null; // 清理全屏切换时的层级与位置同步监听
   #cleanupDragging = null; // 清理字幕拖拽事件与 document 捕获监听
   #syncPaperBottomAfterDrag = null; // 拖拽结束后按当前控制条状态修正字幕位置
   #syncPaperPosition = null; // 按当前播放器尺寸和控制条状态重算字幕位置
@@ -236,6 +245,8 @@ export class BilingualSubtitleManager {
     this.#cleanupControlBarObserver = null;
     this.#playerResizeObserver?.disconnect();
     this.#playerResizeObserver = null;
+    this.#cleanupFullscreenListener?.();
+    this.#cleanupFullscreenListener = null;
     this.#syncPaperBottomAfterDrag = null;
     this.#syncPaperPosition = null;
     this.#applyExternalPositionRatio = null;
@@ -245,11 +256,21 @@ export class BilingualSubtitleManager {
     this.#captionWindowEl = null;
     this.#originLineEl = null;
     this.#transLineEl = null;
-    this.#dragHandleEl = null;
     this.#paperEl = null;
     this.#isDragging = false;
     this.#currentSubtitleIndex = -1;
     this.#formattedSubtitles = [];
+  }
+
+  /**
+   * 检测当前字幕容器是否仍然挂载在页面 DOM 中（用于全屏或 SPA 容器重建后自愈）。
+   *
+   * @returns {boolean}
+   */
+  isMounted() {
+    return Boolean(
+      this.#started && !this.#destroyed && this.#containerEl?.isConnected
+    );
   }
 
   /**
@@ -260,6 +281,15 @@ export class BilingualSubtitleManager {
     this.#isAdPlaying = isPlaying;
     if (!this.#destroyed && this.#started) {
       this.onTimeUpdate();
+    }
+  }
+
+  #syncContainerZIndex(mountContainer) {
+    if (!this.#containerEl) return;
+    const nextZIndex = this.#layoutAdapter.getContainerZIndex?.(mountContainer);
+    const nextZIndexStr = nextZIndex != null ? String(nextZIndex) : "";
+    if (this.#containerEl.style.zIndex !== nextZIndexStr) {
+      this.#containerEl.style.zIndex = nextZIndexStr;
     }
   }
 
@@ -366,10 +396,37 @@ export class BilingualSubtitleManager {
 
     if (typeof ResizeObserver === "function") {
       const resizeObserver = new ResizeObserver(() => {
+        this.#syncContainerZIndex(mountContainer);
         syncPaperElBottom({ force: true });
       });
       resizeObserver.observe(player);
       this.#playerResizeObserver = resizeObserver;
+    }
+
+    if (
+      this.#layoutAdapter.getContainerZIndex !==
+      DEFAULT_LAYOUT_ADAPTER.getContainerZIndex
+    ) {
+      const handleFullscreenChange = () => {
+        if (this.#destroyed) return;
+        this.#syncContainerZIndex(mountContainer);
+        syncPaperElBottom({ force: true });
+      };
+      document.addEventListener("fullscreenchange", handleFullscreenChange);
+      document.addEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange
+      );
+      this.#cleanupFullscreenListener = () => {
+        document.removeEventListener(
+          "fullscreenchange",
+          handleFullscreenChange
+        );
+        document.removeEventListener(
+          "webkitfullscreenchange",
+          handleFullscreenChange
+        );
+      };
     }
   }
 
@@ -400,6 +457,7 @@ export class BilingualSubtitleManager {
       pointerEvents: "none", // 允许穿透，不阻碍原生播放器点击
     });
     this.#containerEl = container;
+    this.#syncContainerZIndex(videoContainer);
 
     // 2. 字幕承载背景板 (paper)
     const paper = document.createElement("div");
@@ -452,7 +510,6 @@ export class BilingualSubtitleManager {
       pointerEvents: "auto",
     });
     dragHandle.appendChild(createDragHandleIcon());
-    this.#dragHandleEl = dragHandle;
 
     const stopEventPropagation = (event) => {
       event.stopPropagation();
@@ -792,6 +849,7 @@ export class BilingualSubtitleManager {
       this.#lastPaperVisible = false;
       this.#lastPaperHeight = 0;
       this.#notifyActiveSubtitleChange(null);
+      this.#setting.onActiveSubtitleRender?.(null);
       return;
     }
 
@@ -850,11 +908,17 @@ export class BilingualSubtitleManager {
         this.#syncPaperPosition?.();
       }
       this.#notifyActiveSubtitleChange(subtitle);
+      this.#setting.onActiveSubtitleRender?.({
+        subtitle,
+        originText,
+        transText,
+      });
     } else {
       this.#paperEl.style.display = "none";
       this.#lastPaperVisible = false;
       this.#lastPaperHeight = 0;
       this.#notifyActiveSubtitleChange(null);
+      this.#setting.onActiveSubtitleRender?.(null);
     }
   }
 
