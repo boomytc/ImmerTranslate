@@ -1,21 +1,27 @@
 import { YouTubeInitializer } from "./YouTubeCaptionProvider.js";
-import { isMatch } from "../libs/utils.js";
+import { XInitializer } from "./XCaptionProvider.js";
+import { matchesSiteEntry } from "../libs/siteMatch.js";
 import { DEFAULT_API_SETTING } from "../config/api.js";
-import { DEFAULT_SUBTITLE_SETTING } from "../config/setting.js";
+import {
+  DEFAULT_SETTING,
+  DEFAULT_SUBTITLE_SETTING,
+} from "../config/setting.js";
 import { STOKEY_SETTING } from "../config/storage.js";
 import { logger } from "../libs/log.js";
 import { APP_LCNAME } from "../config/app.js";
 import { injectJs, INJECTOR } from "../injectors/index.js";
 import { saveEdit } from "../libs/storage.js";
 import { getStorageState } from "../libs/storageState.js";
-import { DEFAULT_SETTING } from "../config/setting.js";
 
 let unsubscribeSubtitleSetting = null;
 
 // 各视频平台对应的字幕初始化拦截器配置
-// 目前仅配置了 YouTube 的匹配规则 (pattern) 及其对应的初始化引导器 (YouTubeInitializer)
 const providers = [
   { pattern: "https://www.youtube.com", start: YouTubeInitializer },
+  { pattern: "https://x.com", start: XInitializer },
+  { pattern: "https://www.x.com", start: XInitializer },
+  { pattern: "https://twitter.com", start: XInitializer },
+  { pattern: "https://www.twitter.com", start: XInitializer },
 ];
 
 /** Persist only the subtitle position against the latest stored settings. */
@@ -53,16 +59,22 @@ export function runSubtitle({ href, setting }) {
       return;
     }
 
-    // 根据当前网页 URL (href) 查找是否有匹配的字幕服务提供商（例如匹配 YouTube 网址）
-    const provider = providers.find((item) => isMatch(href, item.pattern));
+    // 根据当前网页 URL (href) 查找是否有匹配的字幕服务提供商
+    const provider = providers.find((item) =>
+      matchesSiteEntry(href, item.pattern)
+    );
     if (provider) {
       // 1. 注入底层的劫持脚本 (INJECTOR.subtitle)
-      // 该操作会在原生页面环境中动态注入一段 JS 脚本，用以劫持底层的 XHR (XMLHttpRequest) 请求。
-      // 这对于拦截 YouTube 的 timedtext 异步字幕请求并将其回传给当前扩展至关重要。
+      // 该操作会在原生页面环境中动态注入一段 JS 脚本，用以劫持对应视频平台的字幕网络请求。
+      // 严格 Trusted Types/CSP 环境下若注入失败，降级继续启动 provider（走性能资源扫描与 textTracks 兜底）。
       const id = `${APP_LCNAME}-inject-subtitle-js`;
-      injectJs(INJECTOR.subtitle, id);
+      try {
+        injectJs(INJECTOR.subtitle, id);
+      } catch (injectErr) {
+        logger.warn("inject subtitle script failed", injectErr);
+      }
 
-      // 2. 启动特定平台的字幕翻译与渲染引擎 (如 YouTubeCaptionProvider)
+      // 2. 启动特定平台的字幕翻译与渲染引擎 (如 YouTubeCaptionProvider / XCaptionProvider)
       const buildProviderConfig = (currentSetting) => {
         const currentSub =
           currentSetting.subtitleSetting || DEFAULT_SUBTITLE_SETTING;

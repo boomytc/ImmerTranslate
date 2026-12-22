@@ -58,4 +58,5 @@ export const EVENT_KISS_TRANSLATOR = "immertranslate"; // 暴露给网页环境�
 
 // --- 视频与字幕翻译特定消息类型 ---
 export const MSG_XHR_DATA_YOUTUBE = "IMMERTRANSLATE_XHR_DATA_YOUTUBE"; // 传递 YouTube 拦截到的字幕 XHR 数据
+export const MSG_SUBTITLE_DATA_X = "IMMERTRANSLATE_SUBTITLE_DATA_X"; // 传递 X 平台拦截到的字幕数据
 export const MSG_SHADOW_ROOT_CREATED = "IMMERTRANSLATE_SHADOW_ROOT_CREATED"; // 页面里新建 Shadow Root

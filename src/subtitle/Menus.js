@@ -267,7 +267,7 @@ function SubmenuTrigger({ label, valueLabel, onClick, disabled }) {
 }
 
 /**
- * YouTube 播放器字幕快捷菜单（单面板内钻取子视图 + 确定性底部进度轨）。
+ * 视频播放器字幕快捷菜单（单面板内钻取子视图 + 确定性底部进度轨）。
  */
 export function Menus({
   i18n,
@@ -277,23 +277,11 @@ export function Menus({
   downloadSubtitle,
   transApis,
   onClose,
+  showAiSegmentation = true,
+  showAiContext = true,
 }) {
   const [activeSubmenu, setActiveSubmenu] = useState(null);
   const menuRef = useRef(null);
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      if (activeSubmenu) {
-        setActiveSubmenu(null);
-      } else {
-        onClose?.();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown, true);
-    return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, [activeSubmenu, onClose]);
 
   const handleChange = useCallback(
     ({ name, value }) => {
@@ -341,7 +329,7 @@ export function Menus({
         options: transApiOptions,
       };
     }
-    if (activeSubmenu === "segSlug") {
+    if (activeSubmenu === "segSlug" && showAiSegmentation) {
       return {
         title: i18n("ai_segmentation"),
         name: "segSlug",
@@ -349,7 +337,7 @@ export function Menus({
         options: aiServiceOptions,
       };
     }
-    if (activeSubmenu === "aiContextSlug") {
+    if (activeSubmenu === "aiContextSlug" && showAiContext) {
       return {
         title: i18n("ai_enhanced_context"),
         name: "aiContextSlug",
@@ -365,8 +353,24 @@ export function Menus({
     apiSlug,
     i18n,
     segSlug,
+    showAiContext,
+    showAiSegmentation,
     transApiOptions,
   ]);
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (submenuConfig) {
+        setActiveSubmenu(null);
+      } else {
+        onClose?.();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, true);
+  }, [submenuConfig, onClose]);
 
   const clampedProgress = Math.max(
     0,
@@ -446,18 +450,22 @@ export function Menus({
             disabled={transApiOptions.length === 0}
             onClick={() => setActiveSubmenu("apiSlug")}
           />
-          <SubmenuTrigger
-            label={i18n("ai_segmentation")}
-            valueLabel={findLabel(aiServiceOptions, segSlug || "-")}
-            disabled={aiServiceOptions.length <= 1}
-            onClick={() => setActiveSubmenu("segSlug")}
-          />
-          <SubmenuTrigger
-            label={i18n("ai_enhanced_context")}
-            valueLabel={findLabel(aiServiceOptions, aiContextSlug || "-")}
-            disabled={aiServiceOptions.length <= 1}
-            onClick={() => setActiveSubmenu("aiContextSlug")}
-          />
+          {showAiSegmentation && (
+            <SubmenuTrigger
+              label={i18n("ai_segmentation")}
+              valueLabel={findLabel(aiServiceOptions, segSlug || "-")}
+              disabled={aiServiceOptions.length <= 1}
+              onClick={() => setActiveSubmenu("segSlug")}
+            />
+          )}
+          {showAiContext && (
+            <SubmenuTrigger
+              label={i18n("ai_enhanced_context")}
+              valueLabel={findLabel(aiServiceOptions, aiContextSlug || "-")}
+              disabled={aiServiceOptions.length <= 1}
+              onClick={() => setActiveSubmenu("aiContextSlug")}
+            />
+          )}
           <div className="yt-kt-divider" role="separator" />
           <button
             type="button"

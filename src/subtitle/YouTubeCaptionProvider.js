@@ -5,6 +5,7 @@ import { MSG_XHR_DATA_YOUTUBE, API_SPE_TYPES } from "../config";
 import { downloadBlobFile } from "../libs/utils.js";
 import { newI18n } from "../config";
 import { buildBilingualVtt } from "./vtt.js";
+import { upsertProcessedSubtitles } from "./subtitleCueMerge.js";
 import { getDocInfo } from "../libs/docInfo.js";
 import { clearMsgHistory } from "../apis/history.js";
 import {
@@ -846,122 +847,12 @@ class YouTubeCaptionProvider {
    * @param {boolean} [options.replaceAll=false] 是否全量替换已有字幕（如整轨降级规则断句）。
    * @returns {Array<object>} 本次新增或更新后的字幕条目引用。
    */
-  #upsertProcessedSubtitles(
-    subtitles,
-    progressed,
-    {
-      chunkIndex,
-      chunkRange = null,
-      isFinalChunk = false,
-      replaceAll = false,
-    } = {}
-  ) {
-    const incomingList = Array.isArray(subtitles) ? subtitles : [];
-    const incomingKeys = new Set(
-      incomingList.map((subtitle) => `${subtitle.start}:${subtitle.end}`)
-    );
-
-    if (isFinalChunk || replaceAll) {
-      const belongsToChunk = (sub) => {
-        if (replaceAll) return true;
-        if (Number.isInteger(chunkIndex) && Number.isInteger(sub._chunkIndex)) {
-          return sub._chunkIndex === chunkIndex;
-        }
-        if (
-          chunkRange &&
-          Number.isFinite(chunkRange.start) &&
-          Number.isFinite(chunkRange.end)
-        ) {
-          return sub.start >= chunkRange.start && sub.end <= chunkRange.end;
-        }
-        return false;
-      };
-
-      const removedSubtitles = [];
-      for (let i = this.#subtitles.length - 1; i >= 0; i -= 1) {
-        const current = this.#subtitles[i];
-        const key = `${current.start}:${current.end}`;
-        if (belongsToChunk(current) && !incomingKeys.has(key)) {
-          removedSubtitles.push(current);
-          this.#subtitles.splice(i, 1);
-        }
-      }
-      if (removedSubtitles.length > 0) {
-        this.#managerInstance?.cancelSubtitles(removedSubtitles);
-      }
-    }
-
-    if (!incomingList.length) {
-      this.#progressed = progressed;
-      return [];
-    }
-
-    const existed = new Map(
-      this.#subtitles.map((sub, index) => [`${sub.start}:${sub.end}`, index])
-    );
-    const changed = [];
-
-    for (const subtitle of incomingList) {
-      const key = `${subtitle.start}:${subtitle.end}`;
-      const index = existed.get(key);
-      if (index !== undefined) {
-        // 就地更新既有对象引用，避免破坏 BilingualSubtitleManager 的在途 Map 追踪与 isTranslating 状态。
-        const target = this.#subtitles[index];
-        const textChanged = target.text !== subtitle.text;
-
-        if (Number.isInteger(chunkIndex)) {
-          target._chunkIndex = chunkIndex;
-        } else if (Number.isInteger(subtitle._chunkIndex)) {
-          target._chunkIndex = subtitle._chunkIndex;
-        }
-        if (chunkRange) {
-          target._chunkRange = chunkRange;
-        } else if (subtitle._chunkRange) {
-          target._chunkRange = subtitle._chunkRange;
-        }
-        if (Number.isInteger(subtitle._si)) target._si = subtitle._si;
-        if (Number.isInteger(subtitle._ei)) target._ei = subtitle._ei;
-
-        if (textChanged) {
-          this.#managerInstance?.cancelSubtitles([target]);
-          target.text = subtitle.text;
-          target.translation = subtitle.translation || "";
-          target._isDraftTranslation = Boolean(subtitle._isDraftTranslation);
-        } else {
-          const hasCompletedTranslation =
-            Boolean(target.translation) &&
-            target.translation !== "[Translation failed]" &&
-            !target._isDraftTranslation;
-
-          // 保护正在翻译中的条目和已完成非草稿译文不被 chunk 草稿/空译文覆盖。
-          if (!target.isTranslating && !hasCompletedTranslation) {
-            if (subtitle.translation) {
-              target.translation = subtitle.translation;
-              target._isDraftTranslation = Boolean(
-                subtitle._isDraftTranslation
-              );
-            } else if (subtitle._isDraftTranslation !== undefined) {
-              target._isDraftTranslation = Boolean(
-                subtitle._isDraftTranslation
-              );
-            }
-          }
-        }
-
-        changed.push(target);
-      } else {
-        const entry = {
-          ...subtitle,
-          ...(Number.isInteger(chunkIndex) ? { _chunkIndex: chunkIndex } : {}),
-          ...(chunkRange ? { _chunkRange: chunkRange } : {}),
-        };
-        existed.set(key, this.#subtitles.length);
-        this.#subtitles.push(entry);
-        changed.push(entry);
-      }
-    }
-
-    this.#subtitles.sort((a, b) => a.start - b.start || a.end - b.end);
+  #upsertProcessedSubtitles(subtitles, progressed, commitMeta = {}) {
+    const changed = upsertProcessedSubtitles(this.#subtitles, subtitles, {
+      ...commitMeta,
+      onCancelSubtitles: (removed) =>
+        this.#managerInstance?.cancelSubtitles(removed),
+    });
     this.#progressed = progressed;
     return changed;
   }

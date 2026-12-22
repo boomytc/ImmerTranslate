@@ -113,7 +113,7 @@ export default function CommandPalette({ open, onClose }) {
       {
         id: "page-subtitle",
         label: i18n("subtitle_translate"),
-        keywords: "subtitle youtube video 字幕 双语",
+        keywords: "subtitle youtube x twitter video 字幕 双语",
         Icon: SubtitlesRoundedIcon,
         action: () => navigate("/subtitle"),
       },

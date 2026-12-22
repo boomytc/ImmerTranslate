@@ -1389,8 +1389,8 @@ export const I18N = {
     en: `Use a lightweight borderless panel`,
   },
   settings_about_description: {
-    zh: `在桌面浏览器中提供网页、划词、输入框与 YouTube 字幕双语对照翻译，支持免钥服务与自带密钥（BYOK）。`,
-    en: `Bilingual translation for webpages, selections, input boxes, and YouTube subtitles on desktop browsers, with free and BYOK services.`,
+    zh: `在桌面浏览器中提供网页、划词、输入框与 YouTube、X（Twitter）视频双语字幕翻译，支持免钥服务与自带密钥（BYOK）。`,
+    en: `Bilingual translation for webpages, selections, input boxes, and YouTube / X (Twitter) desktop video subtitles, with free and BYOK services.`,
   },
   settings_about_license: {
     zh: `基于 GPL-3.0 协议开放源代码`,
@@ -1861,8 +1861,8 @@ export const I18N = {
     en: `AI chunk length (200-20000)`,
   },
   subtitle_helper_1: {
-    zh: `目前仅支持 YouTube 桌面端网站。`,
-    en: `Currently supports the desktop YouTube website.`,
+    zh: `目前支持 YouTube 与 X（Twitter）桌面端网站（X 视频需本身带有原生 CC 字幕）。`,
+    en: `Currently supports desktop YouTube and X (Twitter) websites (X videos require native CC captions).`,
   },
   subtitle_helper_2: {
     zh: `扩展内置基础字幕合并与断句算法，可满足大多数视频。`,
