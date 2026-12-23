@@ -1,8 +1,18 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { APP_NAME } from "../config";
+import createCache from "@emotion/cache";
+import { CacheProvider } from "@emotion/react";
+import { newI18n } from "../config";
 import { createLogoSVG } from "../libs/svg.js";
+import { resolveM3Colors } from "../styles/m3";
 import { Menus } from "./Menus.js";
+import {
+  extractErrorReason,
+  formatSubtitleButtonLabel,
+  PlayerNotice,
+} from "./playerNotice.js";
+
+const DARK_M3_COLORS = resolveM3Colors("dark");
 
 /**
  * YouTube 播放器 UI 层。
@@ -53,53 +63,87 @@ export class YouTubePlayerUi {
   #getVideoEl;
   #toggleButton = null;
   #errorDotEl = null;
+  #hasError = false;
+  #errorReason = "";
   #isMenuShow = false;
+  #openedByKeyboard = false;
   #menuHost = null;
   #menuRoot = null;
+  #menuCache = null;
   #cleanupOutsideListeners = null;
-  #notificationEl = null;
-  #notificationTimeout = null;
+  #notice;
 
   constructor({ getSetting, getMenuProps, getVideoEl }) {
     this.#getSetting = getSetting;
     this.#getMenuProps = getMenuProps;
     this.#getVideoEl = getVideoEl;
+    this.#notice = new PlayerNotice({
+      getContainer: () => this.#getVideoEl()?.parentElement?.parentElement,
+      top: "16px",
+    });
   }
 
-  setErrorIndicator(hasError) {
+  #syncToggleButtonLabel() {
+    if (!this.#toggleButton) return;
+    const i18n = newI18n(this.#getSetting()?.uiLang || "zh");
+    const label = formatSubtitleButtonLabel(
+      i18n,
+      this.#hasError,
+      this.#errorReason
+    );
+    this.#toggleButton.title = label;
+    this.#toggleButton.setAttribute("aria-label", label);
+  }
+
+  setErrorIndicator(hasError, errorReason = "") {
+    this.#hasError = Boolean(hasError);
+    this.#errorReason = this.#hasError ? extractErrorReason(errorReason) : "";
     if (this.#errorDotEl) {
-      this.#errorDotEl.style.display = hasError ? "block" : "none";
+      this.#errorDotEl.style.display = this.#hasError ? "block" : "none";
     }
+    this.#syncToggleButtonLabel();
   }
 
   #renderMenu() {
-    if (!this.#menuRoot) return;
+    if (!this.#menuRoot || !this.#menuCache) return;
     const props = this.#getMenuProps();
     this.#menuRoot.render(
       <React.StrictMode>
-        <Menus {...props} onClose={() => this.closeMenu()} />
+        <CacheProvider value={this.#menuCache}>
+          <Menus
+            {...props}
+            autoFocusFirst={this.#openedByKeyboard}
+            onClose={() => this.closeMenu({ restoreFocus: true })}
+          />
+        </CacheProvider>
       </React.StrictMode>
     );
   }
 
-  closeMenu() {
+  closeMenu({ restoreFocus = false } = {}) {
     if (!this.#isMenuShow) return;
     this.#isMenuShow = false;
+    this.#openedByKeyboard = false;
     this.#toggleButton?.setAttribute("aria-expanded", "false");
     this.#toggleButton?.replaceChildren(
       createLogoSVG(),
       ...(this.#errorDotEl ? [this.#errorDotEl] : [])
     );
+    this.#menuRoot?.render(null);
     if (this.#menuHost) {
       this.#menuHost.style.display = "none";
     }
     this.#cleanupOutsideListeners?.();
     this.#cleanupOutsideListeners = null;
+    if (restoreFocus) {
+      this.#toggleButton?.focus();
+    }
   }
 
-  #openMenu() {
+  #openMenu({ openedByKeyboard = false } = {}) {
     if (!this.#menuHost || !this.#menuRoot) return;
     this.#isMenuShow = true;
+    this.#openedByKeyboard = openedByKeyboard;
     this.#toggleButton?.setAttribute("aria-expanded", "true");
     this.#toggleButton?.replaceChildren(
       createLogoSVG({ isSelected: true }),
@@ -127,6 +171,7 @@ export class YouTubePlayerUi {
   }
 
   updateMenuProps() {
+    this.#syncToggleButtonLabel();
     if (this.#menuRoot && this.#isMenuShow) {
       this.#renderMenu();
     }
@@ -155,7 +200,6 @@ export class YouTubePlayerUi {
     const toggleButton = document.createElement("button");
     toggleButton.type = "button";
     toggleButton.className = "ytp-button kiss-subtitle-button";
-    toggleButton.title = APP_NAME;
     toggleButton.setAttribute("aria-haspopup", "menu");
     toggleButton.setAttribute("aria-expanded", "false");
     toggleButton.style.position = "relative";
@@ -168,9 +212,9 @@ export class YouTubePlayerUi {
       width: "7px",
       height: "7px",
       borderRadius: "50%",
-      background: "#F8A39D",
+      background: DARK_M3_COLORS.error,
       boxShadow: "0 0 0 1.5px rgba(16, 19, 24, 0.8)",
-      display: "none",
+      display: this.#hasError ? "block" : "none",
       pointerEvents: "none",
     });
     this.#errorDotEl = errorDot;
@@ -195,17 +239,23 @@ export class YouTubePlayerUi {
     kissControls.appendChild(menuHost);
 
     this.#menuHost = menuHost;
+    this.#menuCache = createCache({
+      key: "kiss-subtitle-menu",
+      prepend: true,
+      container: shadow,
+    });
     this.#menuRoot = ReactDOM.createRoot(mountEl);
 
     toggleButton.onclick = (event) => {
       event.stopPropagation();
       if (!this.#isMenuShow) {
-        this.#openMenu();
+        this.#openMenu({ openedByKeyboard: event.detail === 0 });
       } else {
         this.closeMenu();
       }
     };
     this.#toggleButton = toggleButton;
+    this.#syncToggleButtonLabel();
 
     ytControls?.prepend(kissControls);
   }
@@ -214,10 +264,13 @@ export class YouTubePlayerUi {
     this.#cleanupOutsideListeners?.();
     this.#cleanupOutsideListeners = null;
     this.#isMenuShow = false;
+    this.#openedByKeyboard = false;
     if (this.#menuRoot) {
       this.#menuRoot.unmount();
       this.#menuRoot = null;
     }
+    this.#menuCache?.sheet.flush();
+    this.#menuCache = null;
     this.#menuHost?.remove();
     this.#menuHost = null;
     this.#errorDotEl = null;
@@ -238,46 +291,8 @@ export class YouTubePlayerUi {
     ytCaption && (ytCaption.style.top = "0");
   }
 
-  createNotificationElement() {
-    const notificationEl = document.createElement("div");
-    notificationEl.className = "kiss-notification";
-    Object.assign(notificationEl.style, {
-      position: "absolute",
-      top: "16px",
-      left: "50%",
-      transform: "translateX(-50%)",
-      background: "rgba(16, 19, 24, 0.78)",
-      backdropFilter: "blur(8px)",
-      color: "#EDF1F7",
-      padding: "7px 12px",
-      borderRadius: "8px",
-      border: "1px solid rgba(255, 255, 255, 0.12)",
-      zIndex: "2147483647",
-      opacity: "0",
-      transition: "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)",
-      pointerEvents: "none",
-      fontSize: "13px",
-      lineHeight: "1.4",
-      width: "auto",
-      maxWidth: "min(360px, calc(100% - 32px))",
-      textAlign: "left",
-      boxSizing: "border-box",
-      boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
-    });
-
-    const videoEl = this.#getVideoEl();
-    const videoContainer = videoEl?.parentElement?.parentElement;
-    if (videoContainer) {
-      videoContainer.appendChild(notificationEl);
-      this.#notificationEl = notificationEl;
-    }
-  }
-
   hideNotification() {
-    clearTimeout(this.#notificationTimeout);
-    if (this.#notificationEl) {
-      this.#notificationEl.style.opacity = "0";
-    }
+    this.#notice.hide();
   }
 
   showNotification(message, duration = 2000) {
@@ -285,19 +300,6 @@ export class YouTubePlayerUi {
       this.hideNotification();
       return;
     }
-
-    if (!this.#notificationEl || !this.#notificationEl.isConnected) {
-      this.#notificationEl?.remove();
-      this.#notificationEl = null;
-      this.createNotificationElement();
-    }
-    if (!this.#notificationEl) return;
-
-    this.#notificationEl.textContent = message;
-    this.#notificationEl.style.opacity = "1";
-    clearTimeout(this.#notificationTimeout);
-    this.#notificationTimeout = setTimeout(() => {
-      this.hideNotification();
-    }, duration);
+    this.#notice.show(message, duration);
   }
 }

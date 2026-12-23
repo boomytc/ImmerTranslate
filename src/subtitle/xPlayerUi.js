@@ -1,8 +1,16 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { APP_NAME } from "../config";
+import createCache from "@emotion/cache";
+import { CacheProvider } from "@emotion/react";
+import { newI18n } from "../config";
 import { createLogoSVG } from "../libs/svg.js";
+import { resolveM3Colors } from "../styles/m3";
 import { Menus } from "./Menus.js";
+import {
+  extractErrorReason,
+  formatSubtitleButtonLabel,
+  PlayerNotice,
+} from "./playerNotice.js";
 
 /**
  * X.com (Twitter) 播放器 UI 层与布局适配器。
@@ -10,13 +18,39 @@ import { Menus } from "./Menus.js";
  * 菜单以视口 fixed 传送门挂载在 Shadow DOM 内，避免被 feed 视频圆角容器 overflow: hidden 裁剪。
  */
 
+const DARK_M3_COLORS = resolveM3Colors("dark");
+const X_PLAYER_UI_STYLE_ID = "kiss-x-player-ui-style";
 const MIN_CONTROL_BAR_HEIGHT = 36;
 const MAX_CONTROL_BAR_HEIGHT = 88;
 const FALLBACK_CONTROL_BAR_HEIGHT = 52;
-const MENU_FALLBACK_WIDTH = 268;
+const MENU_FALLBACK_WIDTH = 296;
 const MENU_FALLBACK_HEIGHT = 300;
 const MENU_VIEWPORT_MARGIN = 8;
 const MENU_ANCHOR_GAP = 8;
+
+function ensureXPlayerUiStyles() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById(X_PLAYER_UI_STYLE_ID)) return;
+  const styleEl = document.createElement("style");
+  styleEl.id = X_PLAYER_UI_STYLE_ID;
+  styleEl.textContent = `
+.kiss-subtitle-controls .kiss-subtitle-button:focus {
+  outline: none;
+}
+.kiss-subtitle-controls .kiss-subtitle-button:focus-visible {
+  outline: 2px solid ${DARK_M3_COLORS.primary};
+  outline-offset: 2px;
+  opacity: 1 !important;
+}
+@media (forced-colors: active) {
+  .kiss-subtitle-controls .kiss-subtitle-button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+`;
+  (document.head || document.documentElement)?.appendChild(styleEl);
+}
 
 /**
  * 获取当前处于浏览器全屏 top-layer 的根节点（兼容 WebKit 前缀）。
@@ -320,17 +354,19 @@ export class XPlayerUi {
   #toggleButton = null;
   #errorDotEl = null;
   #hasError = false;
+  #errorReason = "";
   #isMenuShow = false;
+  #openedByKeyboard = false;
   #isPlayerHovered = false;
   #menuHost = null;
   #menuRoot = null;
+  #menuCache = null;
   #menuPositionRafId = null;
   #menuResizeObserver = null;
   #cleanupOutsideListeners = null;
   #cleanupHoverListeners = null;
   #cleanupFullscreenListeners = null;
-  #notificationEl = null;
-  #notificationTimeout = null;
+  #notice;
   #destroyed = false;
 
   /**
@@ -343,6 +379,13 @@ export class XPlayerUi {
     this.#playerEl = playerEl;
     this.#getSetting = getSetting;
     this.#getMenuProps = getMenuProps;
+    this.#notice = new PlayerNotice({
+      getContainer: () => this.#playerEl,
+      getZIndex: () =>
+        isFullscreenPlayerContainer(this.#playerEl) ? "2147483646" : "65",
+      top: "12px",
+      ensureRelativeContainer: true,
+    });
 
     const handleFullscreenChange = () => {
       if (this.#destroyed) return;
@@ -364,21 +407,34 @@ export class XPlayerUi {
     if (this.#controlsWrap && this.#controlsWrap.isConnected) {
       this.#controlsWrap.style.zIndex = isFullscreen ? "2147483645" : "60";
     }
-    if (this.#notificationEl && this.#notificationEl.isConnected) {
-      this.#notificationEl.style.zIndex = isFullscreen ? "2147483646" : "65";
-    }
+    this.#notice.syncZIndex();
+  }
+
+  #syncToggleButtonLabel() {
+    if (!this.#toggleButton) return;
+    const i18n = newI18n(this.#getSetting()?.uiLang || "zh");
+    const label = formatSubtitleButtonLabel(
+      i18n,
+      this.#hasError,
+      this.#errorReason
+    );
+    this.#toggleButton.title = label;
+    this.#toggleButton.setAttribute("aria-label", label);
   }
 
   /**
-   * 同步更新错误状态指示圆点。
+   * 同步更新错误状态指示圆点与提示文案。
    *
    * @param {boolean} hasError 是否处于翻译异常状态。
+   * @param {unknown} [errorReason=""] 具体错误原因。
    */
-  setErrorIndicator(hasError) {
+  setErrorIndicator(hasError, errorReason = "") {
     this.#hasError = Boolean(hasError);
+    this.#errorReason = this.#hasError ? extractErrorReason(errorReason) : "";
     if (this.#errorDotEl) {
       this.#errorDotEl.style.display = this.#hasError ? "block" : "none";
     }
+    this.#syncToggleButtonLabel();
   }
 
   /**
@@ -391,6 +447,7 @@ export class XPlayerUi {
       this.removeToggleButton();
     } else {
       this.injectToggleButton();
+      this.#syncToggleButtonLabel();
     }
     this.#syncLayerZIndices();
   }
@@ -446,11 +503,17 @@ export class XPlayerUi {
   }
 
   #renderMenu() {
-    if (!this.#menuRoot) return;
+    if (!this.#menuRoot || !this.#menuCache) return;
     const props = this.#getMenuProps();
     this.#menuRoot.render(
       <React.StrictMode>
-        <Menus {...props} onClose={() => this.closeMenu()} />
+        <CacheProvider value={this.#menuCache}>
+          <Menus
+            {...props}
+            autoFocusFirst={this.#openedByKeyboard}
+            onClose={() => this.closeMenu({ restoreFocus: true })}
+          />
+        </CacheProvider>
       </React.StrictMode>
     );
   }
@@ -460,6 +523,7 @@ export class XPlayerUi {
    */
   updateMenuProps() {
     if (this.#destroyed) return;
+    this.#syncToggleButtonLabel();
     if (this.#menuRoot && this.#isMenuShow) {
       this.#renderMenu();
     }
@@ -468,9 +532,10 @@ export class XPlayerUi {
   /**
    * 关闭菜单浮层，卸载 Menus 组件以释放 Escape 监听并移除传送门宿主节点。
    */
-  closeMenu() {
+  closeMenu({ restoreFocus = false } = {}) {
     if (!this.#isMenuShow) return;
     this.#isMenuShow = false;
+    this.#openedByKeyboard = false;
     if (this.#menuPositionRafId !== null) {
       cancelAnimationFrame(this.#menuPositionRafId);
       this.#menuPositionRafId = null;
@@ -491,9 +556,12 @@ export class XPlayerUi {
     }
     this.#cleanupOutsideListeners?.();
     this.#cleanupOutsideListeners = null;
+    if (restoreFocus) {
+      this.#toggleButton?.focus();
+    }
   }
 
-  #openMenu() {
+  #openMenu({ openedByKeyboard = false } = {}) {
     if (this.#destroyed || !this.#toggleButton) return;
 
     if (!this.#menuHost) {
@@ -520,12 +588,18 @@ export class XPlayerUi {
       shadow.appendChild(mountEl);
 
       this.#menuHost = menuHost;
+      this.#menuCache = createCache({
+        key: "kiss-subtitle-menu",
+        prepend: true,
+        container: shadow,
+      });
       this.#menuRoot = ReactDOM.createRoot(mountEl);
     }
 
     this.#ensurePortalMountTarget();
 
     this.#isMenuShow = true;
+    this.#openedByKeyboard = openedByKeyboard;
     this.#toggleButton.setAttribute("aria-expanded", "true");
     this.#toggleButton.replaceChildren(
       createLogoSVG({ width: "20", height: "20", isSelected: true }),
@@ -546,6 +620,12 @@ export class XPlayerUi {
       if (!this.#isMenuShow || !this.#menuHost) return;
       this.#positionMenu();
       this.#menuHost.style.visibility = "visible";
+      const shadowRoot = this.#menuHost.shadowRoot;
+      const focusTarget = this.#openedByKeyboard
+        ? shadowRoot?.querySelector('[role^="menuitem"]:not([disabled])') ||
+          shadowRoot?.querySelector(".yt-kt-menu")
+        : shadowRoot?.querySelector(".yt-kt-menu");
+      focusTarget?.focus({ preventScroll: true });
     });
 
     this.#menuResizeObserver?.disconnect();
@@ -633,6 +713,7 @@ export class XPlayerUi {
     }
 
     this.removeToggleButton();
+    ensureXPlayerUiStyles();
 
     const computedPos = getComputedStyle(this.#playerEl).position;
     if (!computedPos || computedPos === "static") {
@@ -654,8 +735,6 @@ export class XPlayerUi {
     const toggleButton = document.createElement("button");
     toggleButton.type = "button";
     toggleButton.className = "kiss-subtitle-button";
-    toggleButton.title = APP_NAME;
-    toggleButton.setAttribute("aria-label", APP_NAME);
     toggleButton.setAttribute("aria-haspopup", "menu");
     toggleButton.setAttribute("aria-expanded", "false");
     Object.assign(toggleButton.style, {
@@ -675,7 +754,6 @@ export class XPlayerUi {
       opacity: "0.45",
       transition: "opacity 150ms ease, background-color 150ms ease",
       boxShadow: "0 2px 10px rgba(0, 0, 0, 0.28)",
-      outline: "none",
     });
 
     const errorDot = document.createElement("span");
@@ -686,7 +764,7 @@ export class XPlayerUi {
       width: "7px",
       height: "7px",
       borderRadius: "50%",
-      background: "#F8A39D",
+      background: DARK_M3_COLORS.error,
       boxShadow: "0 0 0 1.5px rgba(16, 19, 24, 0.8)",
       display: this.#hasError ? "block" : "none",
       pointerEvents: "none",
@@ -707,7 +785,7 @@ export class XPlayerUi {
       event.stopPropagation();
       event.preventDefault();
       if (!this.#isMenuShow) {
-        this.#openMenu();
+        this.#openMenu({ openedByKeyboard: event.detail === 0 });
       } else {
         this.closeMenu();
       }
@@ -731,6 +809,7 @@ export class XPlayerUi {
 
     this.#controlsWrap = controlsWrap;
     this.#toggleButton = toggleButton;
+    this.#syncToggleButtonLabel();
     this.#isPlayerHovered = Boolean(this.#playerEl.matches?.(":hover"));
     this.#syncButtonOpacity();
     this.#playerEl.appendChild(controlsWrap);
@@ -750,66 +829,11 @@ export class XPlayerUi {
     this.#errorDotEl = null;
   }
 
-  #ensureNotificationElement() {
-    const notificationZIndex = isFullscreenPlayerContainer(this.#playerEl)
-      ? "2147483646"
-      : "65";
-
-    if (this.#notificationEl && this.#notificationEl.isConnected) {
-      this.#notificationEl.style.zIndex = notificationZIndex;
-      return this.#notificationEl;
-    }
-    this.#notificationEl?.remove();
-    this.#notificationEl = null;
-
-    if (!this.#playerEl || !this.#playerEl.isConnected) return null;
-
-    const computedPos = getComputedStyle(this.#playerEl).position;
-    if (!computedPos || computedPos === "static") {
-      this.#playerEl.style.position = "relative";
-    }
-
-    const notificationEl = document.createElement("div");
-    notificationEl.className = "kiss-notification notranslate";
-    Object.assign(notificationEl.style, {
-      position: "absolute",
-      top: "12px",
-      left: "50%",
-      transform: "translateX(-50%)",
-      background: "rgba(16, 19, 24, 0.78)",
-      backdropFilter: "blur(8px)",
-      WebkitBackdropFilter: "blur(8px)",
-      color: "#EDF1F7",
-      padding: "7px 12px",
-      borderRadius: "8px",
-      border: "1px solid rgba(255, 255, 255, 0.12)",
-      zIndex: notificationZIndex,
-      opacity: "0",
-      transition: "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)",
-      pointerEvents: "none",
-      fontSize: "13px",
-      lineHeight: "1.4",
-      width: "auto",
-      maxWidth: "min(360px, calc(100% - 32px))",
-      textAlign: "left",
-      boxSizing: "border-box",
-      boxShadow: "0 4px 16px rgba(0, 0, 0, 0.3)",
-    });
-
-    this.#playerEl.appendChild(notificationEl);
-    this.#notificationEl = notificationEl;
-    return notificationEl;
-  }
-
   /**
    * 隐藏播放器顶部通知提示条。
    */
   hideNotification() {
-    clearTimeout(this.#notificationTimeout);
-    this.#notificationTimeout = null;
-    if (this.#notificationEl) {
-      this.#notificationEl.style.opacity = "0";
-    }
+    this.#notice.hide();
   }
 
   /**
@@ -825,16 +849,7 @@ export class XPlayerUi {
       this.hideNotification();
       return;
     }
-
-    const notificationEl = this.#ensureNotificationElement();
-    if (!notificationEl) return;
-
-    notificationEl.textContent = message;
-    notificationEl.style.opacity = "1";
-    clearTimeout(this.#notificationTimeout);
-    this.#notificationTimeout = setTimeout(() => {
-      this.hideNotification();
-    }, duration);
+    this.#notice.show(message, duration);
   }
 
   /**
@@ -848,15 +863,14 @@ export class XPlayerUi {
     this.removeToggleButton();
     this.#menuResizeObserver?.disconnect();
     this.#menuResizeObserver = null;
-    clearTimeout(this.#notificationTimeout);
-    this.#notificationTimeout = null;
-    this.#notificationEl?.remove();
-    this.#notificationEl = null;
+    this.#notice.destroy();
 
     if (this.#menuRoot) {
       this.#menuRoot.unmount();
       this.#menuRoot = null;
     }
+    this.#menuCache?.sheet.flush();
+    this.#menuCache = null;
     this.#menuHost?.remove();
     this.#menuHost = null;
   }

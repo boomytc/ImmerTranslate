@@ -28,16 +28,8 @@ export const SETTINGS_I18N = {
     en: `Size`,
   },
   api_actions: {
-    zh: `接口操作`,
-    en: `API actions`,
-  },
-  discard_api_changes_confirm: {
-    zh: `当前 API 有未保存的更改，确定放弃吗？`,
-    en: `This API has unsaved changes. Discard them?`,
-  },
-  discard_changes: {
-    zh: `放弃更改`,
-    en: `Discard changes`,
+    zh: `服务操作`,
+    en: `Service actions`,
   },
   sync_method_webdav_description: {
     zh: `Nextcloud、坚果云等 WebDAV 服务`,
@@ -71,9 +63,17 @@ export const SETTINGS_I18N = {
     zh: `导入配置`,
     en: `Import settings`,
   },
+  import_configuration: {
+    zh: `导入配置`,
+    en: `Import configuration`,
+  },
   export_settings: {
     zh: `导出配置`,
     en: `Export settings`,
+  },
+  save_passphrase: {
+    zh: `保存口令`,
+    en: `Save passphrase`,
   },
   log_level_debug: {
     zh: `调试`,
@@ -183,13 +183,9 @@ export const SETTINGS_I18N = {
     zh: `确定清空全部个人规则吗？全局规则将被保留。`,
     en: `Clear all personal rules? The global rule will be kept.`,
   },
-  toggle_personal_rule: {
-    zh: `切换个人规则 {name}`,
-    en: `Toggle personal rule {name}`,
-  },
   search_personal_rules: {
-    zh: `搜索个人规则域名或网址...`,
-    en: `Search personal rules by domain or pattern...`,
+    zh: `搜索个人规则域名或网址…`,
+    en: `Search personal rules by domain or pattern…`,
   },
   delete_style_confirm: {
     zh: `确定删除自定义样式「{name}」吗？`,
@@ -204,7 +200,7 @@ export const SETTINGS_I18N = {
     en: `Delete prompt "{name}"?`,
   },
   restore_api_confirm: {
-    zh: `确定将接口「{name}」恢复为默认配置吗？`,
+    zh: `确定将服务「{name}」恢复为默认配置吗？`,
     en: `Restore "{name}" to its default settings?`,
   },
   restore_default_success: {
@@ -212,16 +208,12 @@ export const SETTINGS_I18N = {
     en: `Restored default settings`,
   },
   delete_api_confirm: {
-    zh: `确定删除翻译接口「{name}」吗？`,
+    zh: `确定删除翻译服务「{name}」吗？`,
     en: `Delete translation service "{name}"?`,
-  },
-  api_sponsor: {
-    zh: `赞助`,
-    en: `Sponsor`,
   },
   api_url: {
     zh: `服务地址`,
-    en: `Endpoint URL`,
+    en: `Service URL`,
   },
   api_key: {
     zh: `API 密钥`,
@@ -275,10 +267,6 @@ export const SETTINGS_I18N = {
     zh: `手动清理缓存`,
     en: `Clear translation cache`,
   },
-  rules_personal_empty_title: {
-    zh: `还没有个人网站规则`,
-    en: `No personal rules yet`,
-  },
   rules_personal_empty_desc: {
     zh: `为特定网站单独指定翻译服务、语言、样式或匹配选择器，覆盖全局规则。`,
     en: `Override the global rule for specific sites with custom services, languages, styles, or CSS selectors.`,
@@ -286,10 +274,6 @@ export const SETTINGS_I18N = {
   rules_no_results: {
     zh: `未找到匹配的个人规则`,
     en: `No matching rules`,
-  },
-  clear_search: {
-    zh: `清除搜索`,
-    en: `Clear search`,
   },
   custom_prompts: {
     zh: `自定义提示词`,
@@ -362,14 +346,6 @@ export const SETTINGS_I18N = {
   popup_use_text_translation: {
     zh: `前往文本翻译`,
     en: `Use text translation`,
-  },
-  popup_shortcut_page_short: {
-    zh: `网页`,
-    en: `Page`,
-  },
-  popup_shortcut_selection_short: {
-    zh: `划词`,
-    en: `Select`,
   },
   ai_streaming_status: {
     zh: `正在生成…`,
@@ -523,33 +499,17 @@ export const SETTINGS_I18N = {
     zh: `搜索服务名称或类型…`,
     en: `Search services…`,
   },
-  sync_status_configured: {
-    zh: `云同步已配置`,
-    en: `Sync configured`,
-  },
-  sync_status_unconfigured: {
-    zh: `未配置云同步`,
-    en: `Sync not configured`,
-  },
-  sync_last_synced: {
-    zh: `上次同步 {time}`,
-    en: `Last synced {time}`,
-  },
-  sync_never_synced: {
-    zh: `尚未同步`,
-    en: `Never synced`,
-  },
   sync_encrypt_key_set: {
     zh: `已设置`,
     en: `Set`,
   },
   export_share_code: {
-    zh: `导出配置分享码`,
-    en: `Export share code`,
+    zh: `导出同步分享码`,
+    en: `Export sync share code`,
   },
   import_share_code: {
-    zh: `从分享码导入`,
-    en: `Import share code`,
+    zh: `导入同步分享码`,
+    en: `Import sync share code`,
   },
   sync_share_code_warning: {
     zh: `分享码包含同步凭据和加密口令，仅限在自己信任的设备间传递。`,
@@ -668,7 +628,7 @@ export const SETTINGS_I18N = {
     en: `Neighboring context`,
   },
   prompt_var_tone: {
-    zh: `翻译语气风格`,
+    zh: `翻译语气`,
     en: `Translation tone`,
   },
   prompt_var_glossary: {

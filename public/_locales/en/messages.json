@@ -3,30 +3,30 @@
     "message": "ImmerTranslate"
   },
   "app_description": {
-    "message": "A minimalist bilingual translation extension that supports webpage, text selection, and video subtitle translation."
+    "message": "Bilingual translation extension for desktop browsers supporting webpages, text selections, input boxes, and video subtitles."
   },
   "translate_selection": {
     "message": "Translate \"%s\""
   },
   "toggle_translate": {
-    "message": "Toggle Translation"
+    "message": "Toggle page translation"
   },
   "toggle_translate_only": {
     "message": "Show translation only"
   },
   "toggle_style": {
-    "message": "Toggle Styles"
+    "message": "Toggle translation style"
   },
   "open_options": {
-    "message": "Open Setting"
+    "message": "Open settings"
   },
   "open_tranbox": {
-    "message": "Open Popup Box"
+    "message": "Open selection panel"
   },
   "open_separate_window": {
-    "message": "Open Independent Window"
+    "message": "Open separate window"
   },
   "toggle_tranbox": {
-    "message": "Toggle Translation Box"
+    "message": "Toggle selection translation"
   }
 }

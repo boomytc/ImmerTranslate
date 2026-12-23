@@ -10,8 +10,10 @@ const NARROW_OPTIONS_MAIN_STYLES = String.raw`
   .kt-fab-appearance-layout { grid-template-columns: 1fr; gap: 18px; }
   .kt-settings-row { align-items: flex-start; flex-direction: column; gap: 10px; padding: 12px 14px; }
   .kt-settings-row__control,
+  .kt-settings-row--sync-field .kt-settings-row__control,
   .kt-settings-row__control:where(:has(> .MuiButton-root)),
   .kt-settings-row__control:where(:has(> .kt-settings-segmented--trigger)) { width: 100%; min-width: 0; max-width: none; justify-content: stretch; }
+  .kt-sync-skeleton__input { width: 100%; max-width: none; }
   .kt-settings-row__control .kt-settings-select,
   .kt-settings-segmented,
   .kt-settings-range { width: 100%; max-width: none; }
@@ -627,7 +629,7 @@ label.kt-settings-row__label { cursor: pointer; }
   font-variant-numeric: tabular-nums;
 }
 
-/* Status strip for SyncSetting, Welcome, and no-service warning in OverviewHero. */
+/* Warning strip for Welcome and no-service warning in OverviewHero. */
 .kt-overview-strip {
   display: flex;
   flex-wrap: nowrap;
@@ -657,17 +659,6 @@ label.kt-settings-row__label { cursor: pointer; }
   flex-wrap: wrap;
   gap: 2px 8px;
 }
-.kt-overview-strip__dot {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  align-self: center;
-  border-radius: 50%;
-  background: var(--kt-grn);
-  transform: translateY(-0.5px);
-}
-.kt-overview-strip__dot--idle { background: var(--kt-onv); opacity: 0.55; }
-.kt-overview-strip--warn .kt-overview-strip__dot { background: var(--kt-warn); }
 .kt-overview-strip__title {
   font-size: var(--kt-text-body, 0.875rem);
   font-weight: 600;
@@ -1547,6 +1538,48 @@ label.kt-settings-row__label { cursor: pointer; }
   line-height: 1.45;
 }
 .kt-sync-method[aria-checked="true"] .kt-sync-method__description { color: var(--kt-onpric); }
+.kt-settings-row--sync-field .kt-settings-row__control {
+  width: 380px;
+  max-width: 64%;
+}
+.kt-sync-skeleton {
+  pointer-events: none;
+  user-select: none;
+}
+.kt-sync-skeleton__heading {
+  display: block;
+  width: 96px;
+  height: 16px;
+  margin: 0 0 10px;
+  border-radius: 6px;
+  background: var(--kt-sf2);
+}
+.kt-sync-skeleton__method {
+  height: 100px;
+  border-radius: var(--kt-radius-surface, 12px);
+  background: var(--kt-sf0);
+}
+.kt-sync-skeleton__input {
+  display: block;
+  width: 380px;
+  max-width: 64%;
+  height: 36px;
+  border-radius: var(--kt-radius-control, 10px);
+  background: var(--kt-sf2);
+}
+.kt-sync-skeleton__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.kt-sync-skeleton__btn {
+  display: block;
+  width: 112px;
+  height: 32px;
+  border-radius: var(--kt-radius-control, 10px);
+  background: var(--kt-sf2);
+}
 
 /* Left-aligned editorial spec sheet for About page. */
 .kt-about {

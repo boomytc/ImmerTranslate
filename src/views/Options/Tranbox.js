@@ -25,7 +25,8 @@ import { limitNumber } from "../../libs/utils";
 import ExpandInFlow from "../../components/ExpandInFlow";
 import DomainChipInput from "./DomainChipInput";
 import { useTranbox } from "../../hooks/Tranbox";
-import { useApiList, getApiDisplayName } from "../../hooks/Api";
+import { useApiList } from "../../hooks/Api";
+import { buildSafeApiOptions } from "./optionHelpers";
 import ValidationInput from "../../hooks/ValidationInput";
 import { usePromptList } from "../../hooks/Prompt";
 import { useOverviewShortcuts } from "../../hooks/Commands";
@@ -105,15 +106,25 @@ export default function Tranbox() {
     skipLangs = [],
   } = tranboxSetting;
 
-  // 失效下拉值兜底，避免指向已禁用服务或已删除提示词时触发 MUI out-of-range 警告
+  const { options: apiOptions } = useMemo(
+    () => buildSafeApiOptions(enabledApis, "", i18n),
+    [enabledApis, i18n]
+  );
   const safeApiSlugs = (Array.isArray(apiSlugs) ? apiSlugs : []).filter(
     (slug) => enabledApis.some((api) => api.apiSlug === slug)
   );
-  const safeAiDictApiSlug =
-    aiDictApiSlug === "-" ||
-    aiEnabledApis.some((api) => api.apiSlug === aiDictApiSlug)
-      ? aiDictApiSlug
-      : "-";
+  const { options: aiDictApiOptions, safeValue: safeAiDictApiSlug } =
+    useMemo(() => {
+      const base = buildSafeApiOptions(
+        aiEnabledApis,
+        aiDictApiSlug === "-" ? "" : aiDictApiSlug,
+        i18n
+      );
+      return {
+        options: [{ value: "-", label: i18n("disable") }, ...base.options],
+        safeValue: base.safeValue || "-",
+      };
+    }, [aiEnabledApis, aiDictApiSlug, i18n]);
   const safeAiDictPromptSlug =
     aiDictPromptSlug === PROMPT_MODE_FOLLOW_API ||
     dictionaryPromptOptions.some((prompt) => prompt.slug === aiDictPromptSlug)
@@ -174,15 +185,12 @@ export default function Tranbox() {
                   value={safeApiSlugs}
                   label={i18n("translate_service_multiple")}
                   onChange={(value) => updateTranbox({ apiSlugs: value })}
-                  options={enabledApis.map((api) => ({
-                    value: api.apiSlug,
-                    label: getApiDisplayName(api),
-                  }))}
+                  options={apiOptions}
                 />
               </SettingsRow>
               <SettingsRow
                 label={i18n("selection_skip_langs")}
-                description={i18n("selection_skip_langs_helper")}
+                tooltip={i18n("selection_skip_langs_helper")}
               >
                 <SettingsSelect
                   multiple
@@ -208,10 +216,7 @@ export default function Tranbox() {
                   }))}
                 />
               </SettingsRow>
-              <SettingsRow
-                label={i18n("follow_selection")}
-                description={i18n("settings_follow_selection_description")}
-              >
+              <SettingsRow label={i18n("follow_selection")}>
                 <SettingsSwitch
                   checked={followSelection}
                   label={i18n("follow_selection")}
@@ -220,10 +225,7 @@ export default function Tranbox() {
                   }
                 />
               </SettingsRow>
-              <SettingsRow
-                label={i18n("trigger_tranbox_shortcut")}
-                description={i18n("settings_selection_shortcut_description")}
-              >
+              <SettingsRow label={i18n("trigger_tranbox_shortcut")}>
                 <ShortcutKeys keys={shortcutMap.selection} />
                 <IconButton
                   size="small"
@@ -239,12 +241,7 @@ export default function Tranbox() {
 
           <SettingsSection title={i18n("dictionary")}>
             <SettingsCard>
-              <SettingsRow
-                label={i18n("single_word_no_trans")}
-                description={i18n(
-                  "settings_single_word_dictionary_description"
-                )}
-              >
+              <SettingsRow label={i18n("single_word_no_trans")}>
                 <SettingsSwitch
                   checked={singleWordNoTrans}
                   label={i18n("single_word_no_trans")}
@@ -265,20 +262,14 @@ export default function Tranbox() {
                 />
               </SettingsRow>
               <SettingsRow
-                label={i18n("ai_dict_api", "AI Dictionary API")}
-                description={i18n("settings_ai_dictionary_description")}
+                label={i18n("ai_dict_api")}
+                tooltip={i18n("settings_ai_dictionary_description")}
               >
                 <SettingsSelect
                   value={safeAiDictApiSlug}
-                  label={i18n("ai_dict_api", "AI Dictionary API")}
+                  label={i18n("ai_dict_api")}
                   onChange={(value) => updateTranbox({ aiDictApiSlug: value })}
-                  options={[
-                    { value: "-", label: i18n("disable") },
-                    ...aiEnabledApis.map((api) => ({
-                      value: api.apiSlug,
-                      label: getApiDisplayName(api),
-                    })),
-                  ]}
+                  options={aiDictApiOptions}
                 />
               </SettingsRow>
             </SettingsCard>
@@ -286,10 +277,7 @@ export default function Tranbox() {
 
           <SettingsSection title={i18n("settings_appearance_group")}>
             <SettingsCard>
-              <SettingsRow
-                label={i18n("use_simple_style")}
-                description={i18n("settings_simple_style_description")}
-              >
+              <SettingsRow label={i18n("use_simple_style")}>
                 <SettingsSwitch
                   checked={simpleStyle}
                   label={i18n("use_simple_style")}
@@ -328,7 +316,7 @@ export default function Tranbox() {
             </SettingsRow>
             <SettingsRow
               label={i18n("to_lang2")}
-              description={i18n("to_lang2_helper")}
+              tooltip={i18n("to_lang2_helper")}
             >
               <SettingsSelect
                 value={safeToLang2}
@@ -340,23 +328,27 @@ export default function Tranbox() {
                 ]}
               />
             </SettingsRow>
-            <SettingsRow label={i18n("ai_dict_prompt")}>
-              <SettingsSelect
-                value={safeAiDictPromptSlug}
-                label={i18n("ai_dict_prompt")}
-                onChange={(value) => updateTranbox({ aiDictPromptSlug: value })}
-                options={[
-                  {
-                    value: PROMPT_MODE_FOLLOW_API,
-                    label: i18n("follow_api_prompt"),
-                  },
-                  ...dictionaryPromptOptions.map((prompt) => ({
-                    value: prompt.slug,
-                    label: getPromptDisplayName(prompt, i18n),
-                  })),
-                ]}
-              />
-            </SettingsRow>
+            {safeAiDictApiSlug !== "-" && (
+              <SettingsRow label={i18n("ai_dict_prompt")}>
+                <SettingsSelect
+                  value={safeAiDictPromptSlug}
+                  label={i18n("ai_dict_prompt")}
+                  onChange={(value) =>
+                    updateTranbox({ aiDictPromptSlug: value })
+                  }
+                  options={[
+                    {
+                      value: PROMPT_MODE_FOLLOW_API,
+                      label: i18n("follow_api_prompt"),
+                    },
+                    ...dictionaryPromptOptions.map((prompt) => ({
+                      value: prompt.slug,
+                      label: getPromptDisplayName(prompt, i18n),
+                    })),
+                  ]}
+                />
+              </SettingsRow>
+            )}
             <SettingsRow label={i18n("english_suggest")}>
               <SettingsSelect
                 value={safeEnSug}
@@ -371,17 +363,6 @@ export default function Tranbox() {
                 ]}
               />
             </SettingsRow>
-            <SettingsRow label={i18n("tranbtn_position_mode")}>
-              <SettingsSelect
-                value={safeBtnPositionMode}
-                label={i18n("tranbtn_position_mode")}
-                onChange={(value) => updateTranbox({ btnPositionMode: value })}
-                options={OPT_TRANBOX_BTN_POSITION_ALL.map((item) => ({
-                  value: item,
-                  label: i18n(`tranbtn_position_${item}`),
-                }))}
-              />
-            </SettingsRow>
             <SettingsRow label={i18n("hide_tran_button")}>
               <SettingsSwitch
                 checked={Boolean(hideTranBtn)}
@@ -389,6 +370,21 @@ export default function Tranbox() {
                 onChange={(checked) => updateTranbox({ hideTranBtn: checked })}
               />
             </SettingsRow>
+            {!hideTranBtn && (
+              <SettingsRow label={i18n("tranbtn_position_mode")}>
+                <SettingsSelect
+                  value={safeBtnPositionMode}
+                  label={i18n("tranbtn_position_mode")}
+                  onChange={(value) =>
+                    updateTranbox({ btnPositionMode: value })
+                  }
+                  options={OPT_TRANBOX_BTN_POSITION_ALL.map((item) => ({
+                    value: item,
+                    label: i18n(`tranbtn_position_${item}`),
+                  }))}
+                />
+              </SettingsRow>
+            )}
             <SettingsRow label={i18n("tranbox_interact_mode")}>
               <SettingsSelect
                 value={safeInteractMode}
@@ -409,32 +405,40 @@ export default function Tranbox() {
                 ]}
               />
             </SettingsRow>
-            <Box component="li" className="kt-settings-advanced__grid-item">
+            <Box
+              component="li"
+              className="kt-settings-advanced__grid-item"
+              sx={{ px: "18px" }}
+            >
               <div className="kt-form-grid">
-                <ValidationInput
-                  fullWidth
-                  size="small"
-                  label={i18n("tranbtn_offset_x")}
-                  type="number"
-                  name="btnOffsetX"
-                  value={btnOffsetX}
-                  onChange={handleChange}
-                  min={-200}
-                  max={200}
-                  endAdornment="px"
-                />
-                <ValidationInput
-                  fullWidth
-                  size="small"
-                  label={i18n("tranbtn_offset_y")}
-                  type="number"
-                  name="btnOffsetY"
-                  value={btnOffsetY}
-                  onChange={handleChange}
-                  min={-200}
-                  max={200}
-                  endAdornment="px"
-                />
+                {!hideTranBtn && (
+                  <>
+                    <ValidationInput
+                      fullWidth
+                      size="small"
+                      label={i18n("tranbtn_offset_x")}
+                      type="number"
+                      name="btnOffsetX"
+                      value={btnOffsetX}
+                      onChange={handleChange}
+                      min={-200}
+                      max={200}
+                      endAdornment="px"
+                    />
+                    <ValidationInput
+                      fullWidth
+                      size="small"
+                      label={i18n("tranbtn_offset_y")}
+                      type="number"
+                      name="btnOffsetY"
+                      value={btnOffsetY}
+                      onChange={handleChange}
+                      min={-200}
+                      max={200}
+                      endAdornment="px"
+                    />
+                  </>
+                )}
                 <ValidationInput
                   fullWidth
                   size="small"
@@ -463,13 +467,22 @@ export default function Tranbox() {
             </Box>
           </SettingsAdvanced>
 
-          <SettingsSection title={i18n("blacklist")}>
-            <DomainChipInput
-              ariaLabel={i18n("blacklist")}
-              helperText={i18n("pattern_helper")}
-              value={blacklist}
-              onChange={(nextValue) => updateTranbox({ blacklist: nextValue })}
-            />
+          <SettingsSection>
+            <SettingsCard>
+              <SettingsRow
+                stacked
+                label={i18n("blacklist")}
+                tooltip={i18n("pattern_helper")}
+              >
+                <DomainChipInput
+                  ariaLabel={i18n("blacklist")}
+                  value={blacklist}
+                  onChange={(nextValue) =>
+                    updateTranbox({ blacklist: nextValue })
+                  }
+                />
+              </SettingsRow>
+            </SettingsCard>
           </SettingsSection>
         </Box>
       </ExpandInFlow>

@@ -84,13 +84,9 @@ export const I18N = {
     zh: `网页翻译`,
     en: `Translate`,
   },
-  rules_setting: {
-    zh: `规则设置`,
-    en: `Rule settings`,
-  },
   apis_setting: {
-    zh: `接口设置`,
-    en: `API settings`,
+    zh: `翻译服务`,
+    en: `Translation service`,
   },
   prompt_management: {
     zh: `提示词管理`,
@@ -125,8 +121,8 @@ export const I18N = {
     en: `Thinking mode`,
   },
   thinking_mode_default: {
-    zh: `接口默认`,
-    en: `API default`,
+    zh: `服务默认`,
+    en: `Service default`,
   },
   thinking_mode_enabled: {
     zh: `开启思考`,
@@ -137,8 +133,8 @@ export const I18N = {
     en: `Disable thinking`,
   },
   thinking_mode_helper: {
-    zh: `目前各家接口参数不统一，如果出现异常，请使用接口默认选项`,
-    en: `Thinking parameters vary across APIs. If you encounter errors, switch back to "API default".`,
+    zh: `各翻译服务的思考参数不统一，如遇异常请选“服务默认”。`,
+    en: `Thinking parameters vary across services. If you encounter errors, switch back to "Service default".`,
   },
   thinking_unknown_model_helper: {
     zh: `无法识别当前模型支持的思考参数，本次请求不会发送思考设置。`,
@@ -153,8 +149,8 @@ export const I18N = {
     en: `Thinking effort`,
   },
   thinking_effort_default: {
-    zh: `接口默认`,
-    en: `API default`,
+    zh: `服务默认`,
+    en: `Service default`,
   },
   fetch_interval: {
     zh: `每次请求间隔时间 (0-5000ms)`,
@@ -185,16 +181,16 @@ export const I18N = {
     en: `Use top-level Interactions API JSON fields. Request Hook also receives the Interactions request shape.`,
   },
   custom_url_help: {
-    zh: `只提交 {text, from, to}，不发送模型和对话。OpenAI 兼容请改选 OpenAI 类型；Anthropic Messages 请改选 Claude 类型并填写地址。`,
-    en: `Posts {text, from, to} only. It does not send a model or chat messages. For OpenAI-compatible services, use the OpenAI type. For Anthropic Messages, use the Claude type and set its URL.`,
+    zh: `仅发送 {text, from, to} 字段。OpenAI 兼容服务请选 OpenAI，Anthropic Messages 请选 Claude。`,
+    en: `Sends {text, from, to}. Use OpenAI for OpenAI-compatible APIs, or Claude for Anthropic Messages.`,
   },
   gemini_url_help: {
     zh: `Google AI Studio 官方原生接口规范（支持 Interactions 协议与 generateContent）`,
     en: `Official Google AI Studio native API (supports Interactions protocol and generateContent)`,
   },
   gemini_2_url_help: {
-    zh: `Google AI Studio 的 OpenAI 兼容接口（/v1beta/openai/chat/completions），适用于中转或代理`,
-    en: `Google AI Studio OpenAI-compatible API (/v1beta/openai/chat/completions), suitable for proxies/relays`,
+    zh: `Google AI Studio 的 OpenAI 兼容地址（/v1beta/openai/chat/completions），适用于代理或中转。`,
+    en: `Google AI Studio OpenAI-compatible URL (/v1beta/openai/chat/completions) for proxies or relays.`,
   },
   translate_service: {
     zh: `翻译服务`,
@@ -277,11 +273,11 @@ export const I18N = {
     en: `Pin to top`,
   },
   delete_selected_apis_confirm: {
-    zh: `确定删除已选的 {count} 个接口吗？`,
+    zh: `确定删除已选的 {count} 个翻译服务吗？`,
     en: `Delete {count} selected services?`,
   },
   copy_api: {
-    zh: `复制接口`,
+    zh: `复制服务`,
     en: `Duplicate service`,
   },
   prompt_name: {
@@ -325,7 +321,7 @@ export const I18N = {
     en: `AI segmentation prompt`,
   },
   follow_api_prompt: {
-    zh: `接口默认`,
+    zh: `服务默认`,
     en: `Service default`,
   },
   preset_prompt_nobatch_translation_concise: {
@@ -374,7 +370,7 @@ export const I18N = {
   },
   personal_rules: {
     zh: `个人规则`,
-    en: `Rules`,
+    en: `Personal rules`,
   },
   rules_warn_1: {
     zh: `规则优先级依次为：个人规则 > 内置网站规则 > 全局规则。全局规则作为默认兜底。`,
@@ -409,20 +405,16 @@ export const I18N = {
     en: `BuiltinAI uses the browser's built-in translation API (requires Chrome 138 or later).`,
   },
   about_api_2: {
-    zh: `大多数 AI 接口兼容 OpenAI 协议，直接选用 OpenAI 类型即可。`,
-    en: `Most AI endpoints are OpenAI-compatible; choose the OpenAI provider type.`,
+    zh: `大多数 AI 服务兼容 OpenAI 协议，直接选用 OpenAI 类型即可。`,
+    en: `Most AI services are OpenAI-compatible; choose the OpenAI type.`,
   },
   about_api_3: {
     zh: `小参数模型（如 Hy-MT2-1.8B）建议优先选用“单句翻译（精简）”或“聚合翻译（逐行）”。`,
     en: `For smaller models (such as Hy-MT2-1.8B), prefer Single-sentence translation (concise) or Batch translation (line-by-line).`,
   },
-  about_api_4: {
-    zh: `自定义接口只提交 {text, from, to}，不发送模型和对话。OpenAI 兼容服务选 OpenAI 类型；Anthropic Messages 选 Claude 类型并修改地址；其他协议再使用 Custom 的钩子函数。`,
-    en: `Custom posts {text, from, to} only without model or chat messages. Use OpenAI for OpenAI-compatible services, Claude with a custom URL for Anthropic Messages, and Custom hooks for other protocols.`,
-  },
   style_none: {
-    zh: `纯净继承`,
-    en: `None`,
+    zh: `默认（继承网页）`,
+    en: `Default (inherit)`,
   },
   soft_tint: {
     zh: `柔和弱化`,
@@ -582,11 +574,11 @@ export const I18N = {
   },
   selector_style: {
     zh: `选择器节点样式`,
-    en: `Selector Style`,
+    en: `Selector style`,
   },
   terms_style: {
     zh: `专业术语样式`,
-    en: `Terms Style`,
+    en: `Glossary style`,
   },
   highlight_style: {
     zh: `词汇高亮样式`,
@@ -594,31 +586,23 @@ export const I18N = {
   },
   selector_parent_style: {
     zh: `选择器父节点样式`,
-    en: `Parent Selector Style`,
+    en: `Parent selector style`,
   },
   selector_grand_style: {
     zh: `选择器祖节点样式`,
-    en: `Grand Selector Style`,
+    en: `Ancestor selector style`,
   },
   inject_css: {
-    zh: `注入CSS`,
+    zh: `注入 CSS`,
     en: `Inject CSS`,
   },
   inject_css_helper: {
     zh: `预加载时注入，一个页面仅运行一次。`,
     en: `Injected during preload, runs only once per page.`,
   },
-  import: {
-    zh: `导入`,
-    en: `Import`,
-  },
-  export: {
-    zh: `导出`,
-    en: `Export`,
-  },
   error_cant_be_blank: {
     zh: `不能为空`,
-    en: `Can not be blank`,
+    en: `Cannot be blank`,
   },
   error_duplicate_values: {
     zh: `存在重复的值`,
@@ -645,12 +629,12 @@ export const I18N = {
     en: `Sync method`,
   },
   data_sync_url: {
-    zh: `同步接口`,
-    en: `Sync endpoint`,
+    zh: `服务器地址`,
+    en: `Server URL`,
   },
   gist_sync_tip: {
-    zh: `选择 GitHub Gist 时会自动创建私密 Gist。GitHub PAT 需要 Gists 读写权限。`,
-    en: `A secret gist will be created automatically when GitHub Gist is selected. GitHub PAT needs Gists read and write permission.`,
+    zh: `选择 GitHub Gist 时会自动创建私密 Gist，访问令牌需具备 Gist 读写权限。`,
+    en: `A secret gist is created automatically when using GitHub Gist. Your GitHub personal access token needs gist read and write permission.`,
   },
   data_sync_user: {
     zh: `同步账户`,
@@ -665,12 +649,12 @@ export const I18N = {
     en: `Encryption passphrase`,
   },
   set_sync_encrypt_key: {
-    zh: `设定口令`,
-    en: `Set passphrase`,
+    zh: `设定加密口令`,
+    en: `Set encryption passphrase`,
   },
   change_sync_encrypt_key: {
-    zh: `修改口令`,
-    en: `Change passphrase`,
+    zh: `修改加密口令`,
+    en: `Change encryption passphrase`,
   },
   sync_encrypt_key_not_set: {
     zh: `口令未设置，同步功能不可用。`,
@@ -761,20 +745,20 @@ export const I18N = {
     en: `Connected. The model list is empty.`,
   },
   test_connection_missing: {
-    zh: `请先填写密钥和接口地址。配置后请刷新页面再译`,
-    en: `Enter an API key and endpoint first. After you finish the setup, refresh the page and translate again.`,
+    zh: `请先填写密钥和服务地址。配置后请刷新页面再翻译。`,
+    en: `Enter an API key and service URL first. After setup, refresh the page and translate again.`,
   },
   test_connection_invalid_key: {
-    zh: `密钥无效。请核对密钥，必要时检查接口地址`,
-    en: `The API key is invalid. Check the key, and the endpoint if needed.`,
+    zh: `密钥无效，请核对密钥或检查服务地址。`,
+    en: `The API key is invalid. Check the key or service URL.`,
   },
   test_connection_http: {
-    zh: `连接失败，请检查接口地址或稍后重试`,
-    en: `Connection failed. Check the endpoint or try again later`,
+    zh: `连接失败，请检查服务地址或稍后重试。`,
+    en: `Connection failed. Check the service URL or try again later.`,
   },
   test_connection_network: {
-    zh: `网络错误，请稍后重试，或检查网络与接口地址`,
-    en: `Network error. Try again later, or check your network and the endpoint.`,
+    zh: `网络错误，请检查网络和服务地址后重试。`,
+    en: `Network error. Check your network and service URL, then try again.`,
   },
   test_connection_unparseable: {
     zh: `服务已响应，但模型列表无法解析`,
@@ -783,10 +767,6 @@ export const I18N = {
   builtin_ai_unsupported_hint: {
     zh: `当前浏览器环境不支持内置 AI，需 Chrome 138+ 并在 chrome://flags 中开启 Translation API`,
     en: `Current browser environment does not support Built-in AI. Requires Chrome 138+ with Translation API enabled in chrome://flags`,
-  },
-  builtin_ai_ready: {
-    zh: `原生就绪`,
-    en: `Built-in ready`,
   },
   builtin_ai_status_readily: {
     zh: `模型已就绪`,
@@ -801,24 +781,32 @@ export const I18N = {
     en: `Built-in AI is currently unavailable`,
   },
   page_translate_failed: {
-    zh: `页面翻译失败。请检查网络，或换一个翻译服务，也可以打开设置核对接口`,
-    en: `Page translation failed. Check your network, switch translation service, or open settings and check the endpoint.`,
+    zh: `页面翻译失败。请检查网络、切换翻译服务，或在设置中核对服务配置。`,
+    en: `Page translation failed. Check your network, switch translation service, or check the service settings.`,
   },
   page_translate_service_unavailable: {
-    zh: `当前翻译服务不可用或已停用。请换一个翻译服务，或打开设置检查接口`,
-    en: `This translation service is unavailable or turned off. Switch translation service, or open settings and check the endpoint.`,
+    zh: `当前翻译服务不可用或已停用。请切换翻译服务，或在设置中检查服务配置。`,
+    en: `This translation service is unavailable or disabled. Switch translation service, or check the service settings.`,
   },
   hover_translate_failed: {
-    zh: `悬停翻译失败。请检查网络，或换一个翻译服务，也可以打开设置核对接口`,
-    en: `Hover translation failed. Check your network, switch translation service, or open settings and check the endpoint.`,
+    zh: `悬停翻译失败。请检查网络、切换翻译服务，或在设置中核对服务配置。`,
+    en: `Hover translation failed. Check your network, switch translation service, or check the service settings.`,
   },
   selection_translate_failed: {
-    zh: `划词翻译失败。请检查网络，或换一个翻译服务，也可以打开设置核对接口`,
-    en: `Selection translation failed. Check your network, switch translation service, or open settings and check the endpoint.`,
+    zh: `划词翻译失败。请检查网络、切换翻译服务，或在设置中核对服务配置。`,
+    en: `Selection translation failed. Check your network, switch translation service, or check the service settings.`,
   },
   input_translate_failed: {
-    zh: `输入框翻译失败。请检查网络，或换一个翻译服务，也可以打开设置核对接口`,
-    en: `Input box translation failed. Check your network, switch translation service, or open settings and check the endpoint.`,
+    zh: `输入框翻译失败。请检查网络、切换翻译服务，或在设置中核对服务配置。`,
+    en: `Input box translation failed. Check your network, switch translation service, or check the service settings.`,
+  },
+  fab_translate_page: {
+    zh: `翻译此页`,
+    en: `Translate this page`,
+  },
+  fab_restore_page: {
+    zh: `还原原文`,
+    en: `Show original`,
   },
   fab_translation_mode: {
     zh: `译文显示`,
@@ -832,25 +820,21 @@ export const I18N = {
     zh: `模型`,
     en: `Model`,
   },
-  missing_api_key_status: {
-    zh: `未配置密钥，尚未翻译`,
-    en: `No API key yet, so nothing is translated`,
-  },
   missing_api_key_empty: {
     zh: `当前服务未填写密钥。配置密钥后刷新页面再翻译。`,
     en: `This service requires an API key. Add a key, then refresh the page to translate.`,
   },
   missing_api_key_action: {
-    zh: `打开接口设置`,
-    en: `Open API settings`,
+    zh: `打开翻译服务设置`,
+    en: `Open translation service settings`,
   },
   open_service_settings: {
     zh: `打开翻译服务设置`,
     en: `Open service settings`,
   },
   fab_no_keyed_provider: {
-    zh: `没有可用的翻译服务。请到接口设置启用服务，或填写密钥。`,
-    en: `No translation service is available. Enable one in API settings, or add an API key.`,
+    zh: `没有可用的翻译服务。请在翻译服务设置中启用服务或填写密钥。`,
+    en: `No translation service is available. Enable one in translation service settings or add an API key.`,
   },
   site_trans_open: {
     zh: `当前站`,
@@ -884,12 +868,8 @@ export const I18N = {
     zh: `清除失败`,
     en: `Clear failed`,
   },
-  clear_all: {
-    zh: `清空`,
-    en: `Clear all`,
-  },
   help: {
-    zh: `求助`,
+    zh: `帮助`,
     en: `Help`,
   },
   restore_default: {
@@ -897,8 +877,8 @@ export const I18N = {
     en: `Restore default`,
   },
   toggle_translate_shortcut: {
-    zh: `“切换网页翻译”快捷键`,
-    en: `Toggle translation shortcut`,
+    zh: `切换网页翻译快捷键`,
+    en: `Toggle page translation shortcut`,
   },
   hide_fab_button: {
     zh: `显示悬浮按钮`,
@@ -911,10 +891,6 @@ export const I18N = {
   hide_fab_on_site: {
     zh: `在此网站隐藏`,
     en: `Hide on this site`,
-  },
-  show_fab_on_site: {
-    zh: `在此网站显示`,
-    en: `Show on this site`,
   },
   fab_shown_on_site_toast: {
     zh: `已在此网站显示悬浮按钮`,
@@ -961,8 +937,8 @@ export const I18N = {
     en: `Hide translate button`,
   },
   hide_click_away: {
-    zh: `点击外部关闭弹窗`,
-    en: `Click outside to close panel`,
+    zh: `点击外部关闭划词面板`,
+    en: `Click outside to close selection panel`,
   },
   use_simple_style: {
     zh: `使用简洁界面`,
@@ -984,10 +960,6 @@ export const I18N = {
     zh: `域名`,
     en: `Domain`,
   },
-  global_rule: {
-    zh: `全局规则`,
-    en: `Global rule`,
-  },
   input_translate: {
     zh: `输入框翻译`,
     en: `Input box translation`,
@@ -999,10 +971,6 @@ export const I18N = {
   trigger_trans_shortcut: {
     zh: `触发翻译快捷键`,
     en: `Trigger translation shortcut`,
-  },
-  trigger_trans_shortcut_help: {
-    zh: `默认快捷键为左 Alt + I`,
-    en: `Default shortcut: Left Alt + I`,
   },
   shortcut_press_count: {
     zh: `快捷键连击次数`,
@@ -1037,8 +1005,8 @@ export const I18N = {
     en: `Translate selection`,
   },
   trigger_tranbox_shortcut: {
-    zh: `显示翻译框/翻译选中文字快捷键`,
-    en: `Selection panel shortcut`,
+    zh: `打开或触发划词翻译快捷键`,
+    en: `Selection translation shortcut`,
   },
   tranbtn_offset_x: {
     zh: `翻译按钮偏移 X（±200）`,
@@ -1049,11 +1017,11 @@ export const I18N = {
     en: `Translate button offset Y (±200)`,
   },
   tranbox_offset_x: {
-    zh: `翻译框偏移 X（±200）`,
+    zh: `划词面板偏移 X（±200）`,
     en: `Selection panel offset X (±200)`,
   },
   tranbox_offset_y: {
-    zh: `翻译框偏移 Y（±200）`,
+    zh: `划词面板偏移 Y（±200）`,
     en: `Selection panel offset Y (±200)`,
   },
   translated_text: {
@@ -1118,7 +1086,7 @@ export const I18N = {
   },
   parse_latex_helper: {
     zh: `将译文中的行内 LaTeX 公式转换为可读的 Unicode 文本（如 \\dot{x}_1 → ẋ₁）。作用于字幕、划词翻译、输入翻译与悬停气泡。`,
-    en: `Convert inline LaTeX in translated text to readable Unicode (e.g. \\dot{x}_1 → ẋ₁). Applies to subtitles, selection popup, input translate and hover bubble.`,
+    en: `Convert inline LaTeX in translated text to readable Unicode (e.g. \\dot{x}_1 → ẋ₁). Applies to subtitles, selection panel, input translation, and hover bubble.`,
   },
   context_menus: {
     zh: `右键菜单`,
@@ -1191,14 +1159,6 @@ export const I18N = {
   popup_disabled: {
     zh: `已关闭`,
     en: `Disabled`,
-  },
-  popup_domain_blocked: {
-    zh: `已屏蔽`,
-    en: `Blocked`,
-  },
-  popup_enabled: {
-    zh: `已开启`,
-    en: `Enabled`,
   },
   popup_page_translation: {
     zh: `本页翻译`,
@@ -1372,18 +1332,6 @@ export const I18N = {
     zh: `触发`,
     en: `Trigger`,
   },
-  settings_follow_selection_description: {
-    zh: `结果浮窗贴近选中文本`,
-    en: `Keep the result panel close to the selected text`,
-  },
-  settings_selection_shortcut_description: {
-    zh: `打开翻译框或翻译选中文字`,
-    en: `Open the panel or translate the selected text`,
-  },
-  settings_single_word_dictionary_description: {
-    zh: `划选单词时优先展示词典`,
-    en: `Open the dictionary first for a selected word`,
-  },
   settings_ai_dictionary_description: {
     zh: `用大模型生成释义与例句`,
     en: `Generate definitions and examples with an AI model`,
@@ -1392,25 +1340,13 @@ export const I18N = {
     zh: `自动开始`,
     en: `Start automatically`,
   },
-  settings_subtitle_auto_start_description: {
-    zh: `解析到字幕后立即翻译`,
-    en: `Start translating as soon as captions are available`,
-  },
-  settings_quality_group: {
-    zh: `质量`,
-    en: `Quality`,
-  },
   settings_appearance_group: {
     zh: `外观`,
     en: `Appearance`,
   },
-  settings_simple_style_description: {
-    zh: `使用无边框轻量浮窗`,
-    en: `Use a lightweight borderless panel`,
-  },
   settings_about_description: {
     zh: `在桌面浏览器中提供网页、划词、输入框与 YouTube、X（Twitter）视频双语字幕翻译，支持免钥服务与自带密钥（BYOK）。`,
-    en: `Bilingual translation for webpages, selections, input boxes, and YouTube / X (Twitter) desktop video subtitles, with free and BYOK services.`,
+    en: `Bilingual translation for webpages, selections, input boxes, and YouTube and X (Twitter) desktop video subtitles, with free and BYOK services.`,
   },
   settings_about_license: {
     zh: `基于 GPL-3.0 协议开放源代码`,
@@ -1427,10 +1363,6 @@ export const I18N = {
   options_shortcuts: {
     zh: `快捷键`,
     en: `Shortcuts`,
-  },
-  less: {
-    zh: `更少`,
-    en: `Less`,
   },
   trigger_mode: {
     zh: `触发方式`,
@@ -1453,8 +1385,8 @@ export const I18N = {
     en: `Double-click trigger`,
   },
   tranbtn_position_mode: {
-    zh: `弹出按钮位置`,
-    en: `Popup button position`,
+    zh: `翻译按钮位置`,
+    en: `Translate button position`,
   },
   tranbtn_position_fixed: {
     zh: `固定位置`,
@@ -1473,16 +1405,16 @@ export const I18N = {
     en: `Open settings`,
   },
   follow_selection: {
-    zh: `翻译框跟随选中文本`,
+    zh: `划词面板跟随选中文本`,
     en: `Follow selected text`,
   },
   tranbox_auto_height: {
-    zh: `翻译框自适应高度`,
-    en: `Translation panel auto-height`,
+    zh: `划词面板自适应高度`,
+    en: `Selection panel auto-height`,
   },
   tranbox_interact_mode: {
-    zh: `翻译框内交互模式`,
-    en: `Panel text selection behavior`,
+    zh: `划词面板内交互模式`,
+    en: `Selection panel text behavior`,
   },
   tranbox_interact_click: {
     zh: `单击选中文本触发翻译`,
@@ -1497,8 +1429,8 @@ export const I18N = {
     en: `Ignored languages`,
   },
   selection_skip_langs_helper: {
-    zh: `列表中的语言不弹窗（设定后，第二目标语言互译功能将自动禁用）`,
-    en: `Don't show popup for languages in this list (when enabled, will automatically disable bidirectional translation for the second target language)`,
+    zh: `列表中的语言不弹出划词面板（设定后，第二目标语言互译功能将自动禁用）`,
+    en: `Do not show the selection panel for these languages (disables secondary target language bidirectional translation).`,
   },
   english_dict: {
     zh: `英文词典`,
@@ -1513,7 +1445,7 @@ export const I18N = {
     en: `AI dictionary`,
   },
   ai_dict_api: {
-    zh: `AI 词典接口`,
+    zh: `AI 词典服务`,
     en: `AI dictionary service`,
   },
   ai_dict_prompt: {
@@ -1525,24 +1457,24 @@ export const I18N = {
     en: `English suggestions`,
   },
   api_name: {
-    zh: `接口名称`,
+    zh: `服务名称`,
     en: `Service name`,
   },
   model_list_loading: {
-    zh: `正在加载模型列表...`,
-    en: `Loading model list...`,
+    zh: `正在加载模型列表…`,
+    en: `Loading model list…`,
   },
   model_list_fetch_failed: {
     zh: `模型列表加载失败`,
     en: `Failed to load model list`,
   },
   model_list_missing_key: {
-    zh: `请先填写 Key。仍可手动填写模型 ID`,
-    en: `Enter a key first. You can still type a model ID manually.`,
+    zh: `请先填写密钥，或手动填写模型 ID。`,
+    en: `Enter an API key first, or type a model ID manually.`,
   },
   model_list_missing_url: {
-    zh: `请先填写接口地址。仍可手动填写模型 ID`,
-    en: `Enter an API URL first. You can still type a model ID manually.`,
+    zh: `请先填写服务地址，或手动填写模型 ID。`,
+    en: `Enter a service URL first, or type a model ID manually.`,
   },
   fetch_model_list: {
     zh: `拉取模型列表`,
@@ -1657,8 +1589,8 @@ export const I18N = {
     en: `Leave the shortcut empty to translate directly on hover`,
   },
   mousehover_hold_key: {
-    zh: `按住鼠标左键触发翻译/还原`,
-    en: `Hold the left mouse button to translate/restore`,
+    zh: `按住左键切换翻译`,
+    en: `Hold left button to toggle translation`,
   },
   mousehover_hold_key_helper: {
     zh: `按住鼠标左键不放约设定的延迟时间后，翻译光标所在的整块文字区域；松开后再按住一次即可还原。译文按“显示方式”设置呈现为独立块或行内。`,
@@ -1667,10 +1599,6 @@ export const I18N = {
   mousehover_hold_delay: {
     zh: `按住触发延迟 (毫秒)`,
     en: `Hold trigger delay (ms)`,
-  },
-  mousehover_hold_delay_helper: {
-    zh: `鼠标左键需要按住多长时间才触发翻译，默认 800 毫秒。`,
-    en: `How long the left mouse button must be held before translation is triggered. Defaults to 800 ms.`,
   },
   mousehover_hold_scope: {
     zh: `按住左键翻译范围`,
@@ -1701,12 +1629,8 @@ export const I18N = {
     en: `Independent block`,
   },
   mousehover_hold_prevent_click: {
-    zh: `按住链接/按钮翻译后，松开不触发点击跳转`,
-    en: `Suppress click/navigation after hold-to-translate on links and buttons`,
-  },
-  mousehover_hold_prevent_click_helper: {
-    zh: `开启后，按住链接或按钮翻译成功并松开时，不会触发链接跳转或按钮点击；默认关闭。`,
-    en: `When enabled, releasing after a successful hold-to-translate on a link or button will not trigger navigation or a button click. Disabled by default.`,
+    zh: `按住链接或按钮翻译后阻止跳转`,
+    en: `Prevent click after hold-to-translate`,
   },
   mousehover_display_mode: {
     zh: `展示模式`,
@@ -1769,8 +1693,8 @@ export const I18N = {
     en: `Translation tone`,
   },
   btn_tip_click_away: {
-    zh: `锁定翻译框（点击外部不关闭）`,
-    en: `Keep open on outside click`,
+    zh: `锁定划词面板（点击外部不关闭）`,
+    en: `Keep selection panel open on outside click`,
   },
   btn_tip_follow_selection: {
     zh: `跟随选中文本`,
@@ -1811,6 +1735,14 @@ export const I18N = {
   subtitle_translate: {
     zh: `字幕翻译`,
     en: `Subtitle translation`,
+  },
+  subtitle_settings_button: {
+    zh: `双语字幕设置`,
+    en: `Bilingual subtitle settings`,
+  },
+  generating_bilingual_subtitles: {
+    zh: `生成双语字幕`,
+    en: `Generating bilingual subtitles`,
   },
   toggle_subtitle_translate: {
     zh: `启用字幕翻译`,
@@ -1853,8 +1785,8 @@ export const I18N = {
     en: `Enhanced AI context`,
   },
   ai_context_analyzing: {
-    zh: `AI 正在分析视频内容...`,
-    en: `AI is analyzing video content...`,
+    zh: `AI 正在分析视频内容…`,
+    en: `AI is analyzing video content…`,
   },
   ai_chunk_length: {
     zh: `AI 处理切割长度 (200-20000)`,
@@ -1889,24 +1821,24 @@ export const I18N = {
     en: `Failed to load bilingual subtitles`,
   },
   starting_to_process_subtitle: {
-    zh: `开始处理字幕数据...`,
-    en: `Starting to process subtitle data...`,
+    zh: `开始处理字幕数据…`,
+    en: `Starting to process subtitle data…`,
   },
   starting_reprocess_events: {
-    zh: `重新处理字幕数据...`,
-    en: `Reprocess the subtitle data...`,
+    zh: `重新处理字幕数据…`,
+    en: `Reprocessing subtitle data…`,
   },
   waitting_for_subtitle: {
     zh: `请等待字幕数据`,
     en: `Please wait for the subtitle data.`,
   },
   ai_processing_pls_wait: {
-    zh: `AI处理中，请稍等...`,
-    en: `AI processing in progress, please wait...`,
+    zh: `AI 处理中，请稍候…`,
+    en: `AI processing, please wait…`,
   },
   processing_subtitles: {
-    zh: `字幕处理中...`,
-    en: `Subtitle processing...`,
+    zh: `字幕处理中…`,
+    en: `Processing subtitles…`,
   },
   waiting_subtitles: {
     zh: `等待字幕中`,
@@ -1917,8 +1849,8 @@ export const I18N = {
     en: `Log level`,
   },
   goto_custom_api_example: {
-    zh: `查看自定义接口示例`,
-    en: `View custom API examples`,
+    zh: `查看自定义服务示例`,
+    en: `View custom service examples`,
   },
   split_paragraph: {
     zh: `切分长段落`,
@@ -2016,10 +1948,6 @@ export const I18N = {
     zh: `粘贴`,
     en: `Paste`,
   },
-  submit: {
-    zh: `提交`,
-    en: `Submit`,
-  },
   show_translation_dot: {
     zh: `显示翻译圆点`,
     en: `Show translation dot`,
@@ -2028,17 +1956,13 @@ export const I18N = {
     zh: `规则已禁用`,
     en: `Rule disabled`,
   },
-  rule_enabled: {
-    zh: `规则已启用`,
-    en: `Rule enabled`,
-  },
   rule_toggle_failed: {
     zh: `规则切换失败`,
     en: `Failed to toggle rule`,
   },
   seg_trans_diff_warning: {
-    zh: `断句和翻译服务不同，翻译引擎会重复翻译字幕`,
-    en: `Segmentation and translation engines differ; subtitles will be re-translated.`,
+    zh: `断句与翻译服务不同，翻译服务会重复翻译字幕。`,
+    en: `Segmentation and translation services differ; subtitles will be re-translated.`,
   },
   subtitle_style_preview: {
     zh: `样式预览`,
@@ -2063,18 +1987,6 @@ export const I18N = {
   line_height: {
     zh: `行高`,
     en: `Line height`,
-  },
-  padding: {
-    zh: `内边距`,
-    en: `Padding`,
-  },
-  vertical: {
-    zh: `上下`,
-    en: `Vertical`,
-  },
-  horizontal: {
-    zh: `左右`,
-    en: `Horizontal`,
   },
   text_shadow: {
     zh: `文字阴影`,
@@ -2113,12 +2025,12 @@ export const I18N = {
     en: `Copy failed`,
   },
   sync_share_invalid: {
-    zh: `剪贴板中的同步分享串无效`,
-    en: `Invalid sync share string in clipboard`,
+    zh: `剪贴板中的同步分享码无效`,
+    en: `Invalid sync share code in clipboard`,
   },
   sync_encrypt_key_change_success: {
-    zh: `同步加密口令已更新并完成云端重加密`,
-    en: `Sync encryption key updated and cloud data re-encrypted`,
+    zh: `加密口令已更新并完成云端重加密`,
+    en: `Encryption passphrase updated and cloud data re-encrypted`,
   },
   syncing_required_data: {
     zh: `正在同步必要数据`,
@@ -2161,7 +2073,7 @@ export const I18N = {
     en: `Not found`,
   },
   dict_no_data: {
-    zh: `暂无字典数据或查询失败`,
+    zh: `暂无词典数据或查询失败`,
     en: `No dictionary data or lookup failed`,
   },
   dict_lookup_failed: {

@@ -1,8 +1,4 @@
 import TranslateRoundedIcon from "@mui/icons-material/TranslateRounded";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import MenuItem from "@mui/material/MenuItem";
-import MenuList from "@mui/material/MenuList";
 import Paper from "@mui/material/Paper";
 import Popper from "@mui/material/Popper";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
@@ -24,7 +20,6 @@ import { useI18n } from "../../hooks/I18n";
 import { getStorageState } from "../../libs/storageState";
 import { kissLog } from "../../libs/log";
 import { sendBgMsg } from "../../libs/msg";
-import { createMenuKeyDownHandler } from "../../libs/menuFocus";
 import useWindowSize from "../../hooks/WindowSize";
 import { useFullscreenDetect } from "../../hooks/useFullscreenDetect";
 import { ACTION_STYLES } from "./styles";
@@ -108,6 +103,7 @@ function ContentFabContent({
   const [undoToast, setUndoToast] = useState({ open: false, domain: "" });
   const anchorRef = useRef(null);
   const menuRef = useRef(null);
+  const primaryActionRef = useRef(null);
   const popperRef = useRef(null);
   const openedByKeyboardRef = useRef(false);
   const undoTimerRef = useRef(null);
@@ -117,10 +113,6 @@ function ContentFabContent({
   const savedConfirmedRef = useRef(false);
   const removedExceptionsRef = useRef([]);
   const holdReleaseRef = useRef(null);
-  const handleMenuNavigation = useMemo(
-    () => createMenuKeyDownHandler({ shadowOnly: true }),
-    []
-  );
   const { isVideoFullscreen } = useFullscreenDetect();
 
   const releaseVisibilityHold = useCallback(() => {
@@ -391,6 +383,12 @@ function ContentFabContent({
     }
   }, [open, windowSize]);
 
+  useEffect(() => {
+    if (!open || !openedByKeyboardRef.current) return;
+    openedByKeyboardRef.current = false;
+    primaryActionRef.current?.focus();
+  }, [open]);
+
   // Handle the start of a drag without changing ordinary click behavior.
   const handleStart = useCallback(() => {
     clearDragClickSuppression();
@@ -476,8 +474,8 @@ function ContentFabContent({
   );
 
   // Close the menu when keyboard focus leaves both the panel and the FAB anchor.
-  // Check the persistent `.kt-fab-draggable` host because MenuList's layout-effect
-  // autofocus can blur the button before Popper's child Paper attaches `menuRef`.
+  // Check the persistent `.kt-fab-draggable` host because programmatic focus
+  // transfer can blur the button before Popper's child Paper attaches `menuRef`.
   const handlePanelBlur = useCallback(
     (event) => {
       if (!open) return;
@@ -510,14 +508,7 @@ function ContentFabContent({
     [windowSize, fabSize, fabX, fabY, fabEdge]
   );
 
-  const items = [
-    {
-      label: i18n("popup_translate_page"),
-      icon: TranslateRoundedIcon,
-      action: () => runAction(MSG_TRANS_TOGGLE),
-      pressed: pageRule?.transOpen === "true",
-    },
-  ];
+  const translated = pageRule?.transOpen === "true";
 
   return (
     <>
@@ -540,9 +531,9 @@ function ContentFabContent({
             size={fabSize}
             opensMenu={opensMenu}
             open={open}
-            translated={pageRule?.transOpen === "true"}
+            translated={translated}
             aria-expanded={opensMenu ? open : undefined}
-            aria-haspopup={opensMenu ? "menu" : undefined}
+            aria-haspopup={opensMenu ? "dialog" : undefined}
             aria-controls={
               opensMenu && open ? "kt-content-fab-menu" : undefined
             }
@@ -565,42 +556,32 @@ function ContentFabContent({
           modifiers={FAB_POPPER_MODIFIERS}
         >
           <Paper
+            id="kt-content-fab-menu"
             ref={menuRef}
+            role="dialog"
+            aria-labelledby="kt-content-fab-button"
             className="kt-content-fab-menu"
             elevation={0}
             onKeyDown={handlePanelKeyDown}
             onBlur={handlePanelBlur}
           >
-            <MenuList
-              id="kt-content-fab-menu"
-              className="kt-content-fab-menu__list"
-              aria-labelledby="kt-content-fab-button"
-              autoFocusItem={openedByKeyboardRef.current}
-              onKeyDownCapture={handleMenuNavigation}
+            <button
+              ref={primaryActionRef}
+              type="button"
+              className={`kt-content-fab-menu__primary${
+                translated ? " kt-content-fab-menu__primary--active" : ""
+              }`}
+              aria-pressed={translated}
+              onClick={() => runAction(MSG_TRANS_TOGGLE)}
             >
-              {items.map(
-                ({ label, icon: Icon, action, disabled, pressed }, index) => {
-                  const isToggle = pressed !== undefined;
-                  return (
-                    <MenuItem
-                      className={`kt-content-fab-menu__item ${
-                        index === 0 ? "kt-content-fab-menu__item--hero" : ""
-                      }`}
-                      role={isToggle ? "menuitemcheckbox" : "menuitem"}
-                      disabled={disabled}
-                      aria-checked={isToggle ? Boolean(pressed) : undefined}
-                      onClick={disabled ? undefined : action}
-                      key={label}
-                    >
-                      <ListItemIcon>
-                        <Icon />
-                      </ListItemIcon>
-                      <ListItemText>{label}</ListItemText>
-                    </MenuItem>
-                  );
-                }
-              )}
-            </MenuList>
+              <TranslateRoundedIcon
+                className="kt-content-fab-menu__primary-icon"
+                aria-hidden="true"
+              />
+              <span className="kt-content-fab-menu__primary-label">
+                {i18n(translated ? "fab_restore_page" : "fab_translate_page")}
+              </span>
+            </button>
             <FabQuickOptions
               pageRule={pageRule}
               processActions={processActions}
@@ -624,7 +605,9 @@ function ContentFabContent({
           className="kt-fab-undo-snackbar"
         >
           <div
-            className="kt-sonner-toast"
+            className="kt-sonner-toast kt-fab-undo-toast"
+            data-error={undoToast.error ? "true" : "false"}
+            data-paused={undoPaused ? "true" : "false"}
             role={undoToast.error ? "alert" : "status"}
             onMouseEnter={() => {
               if (!undoToast.domain) return;
@@ -647,14 +630,8 @@ function ContentFabContent({
                 Math.max(600, undoRemainingRef.current)
               );
             }}
-            style={{
-              minWidth: 260,
-              borderColor: undoToast.error
-                ? "var(--kt-err)"
-                : "var(--kt-linev)",
-            }}
           >
-            <span style={{ flex: "1 1 auto" }}>
+            <span className="kt-fab-undo-toast__message">
               {i18n(
                 undoToast.error
                   ? "error_got_some_wrong"
@@ -673,12 +650,8 @@ function ContentFabContent({
             )}
             {undoToast.domain && (
               <span
-                className="kt-sonner-toast__track"
+                className="kt-sonner-toast__track kt-fab-undo-toast__track"
                 aria-hidden="true"
-                style={{
-                  animation: "kt-toast-countdown 4500ms linear forwards",
-                  animationPlayState: undoPaused ? "paused" : "running",
-                }}
               />
             )}
           </div>

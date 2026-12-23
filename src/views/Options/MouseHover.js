@@ -5,8 +5,8 @@ import ShortcutInput from "./ShortcutInput";
 import CodeField from "./CodeField";
 import { useMouseHoverSetting } from "../../hooks/MouseHover";
 import { useInputRule } from "../../hooks/InputRule";
-import { useApiList, getApiDisplayName } from "../../hooks/Api";
-import { useBlurDraft } from "./optionHelpers";
+import { useApiList } from "../../hooks/Api";
+import { buildSafeApiOptions, useBlurDraft } from "./optionHelpers";
 import { limitNumber } from "../../libs/utils";
 import ExpandInFlow from "../../components/ExpandInFlow";
 import DomainChipInput from "./DomainChipInput";
@@ -266,9 +266,23 @@ export default function MouseHoverSetting() {
     updateMouseHoverSetting({ bubbleStyle: value })
   );
 
-  const selectedApiSlug = enabledApis.some((api) => api.apiSlug === apiSlug)
-    ? apiSlug
-    : GLOBAL_KEY;
+  const { options: apiOptions, safeValue: selectedApiSlug } = useMemo(() => {
+    const base = buildSafeApiOptions(
+      enabledApis,
+      apiSlug === GLOBAL_KEY ? "" : apiSlug,
+      i18n
+    );
+    return {
+      options: [
+        {
+          value: GLOBAL_KEY,
+          label: i18n("mousehover_follow_page_rule"),
+        },
+        ...base.options,
+      ],
+      safeValue: base.safeValue || GLOBAL_KEY,
+    };
+  }, [apiSlug, enabledApis, i18n]);
   const selectedTransMode = TRANS_MODES.includes(mouseHoverTransMode)
     ? mouseHoverTransMode
     : OPT_MOUSE_HOVER_TRANS_AREA;
@@ -353,7 +367,7 @@ export default function MouseHoverSetting() {
             <SettingsCard>
               <SettingsRow
                 label={i18n("trigger_trans_shortcut")}
-                description={i18n("mousehover_key_help")}
+                tooltip={i18n("mousehover_key_help")}
               >
                 <ShortcutInput
                   compact
@@ -365,7 +379,7 @@ export default function MouseHoverSetting() {
               </SettingsRow>
               <SettingsRow
                 label={i18n("mousehover_hold_key")}
-                description={i18n("mousehover_hold_key_helper")}
+                tooltip={i18n("mousehover_hold_key_helper")}
               >
                 <SettingsSwitch
                   checked={mouseHoverKeyHold}
@@ -395,7 +409,7 @@ export default function MouseHoverSetting() {
               {displayMode === OPT_MOUSE_HOVER_DISPLAY_BUBBLE && (
                 <SettingsRow
                   label={i18n("translate_service")}
-                  description={i18n("mousehover_bubble_api_helper")}
+                  tooltip={i18n("mousehover_bubble_api_helper")}
                 >
                   <SettingsSelect
                     value={selectedApiSlug}
@@ -403,16 +417,7 @@ export default function MouseHoverSetting() {
                     onChange={(value) =>
                       updateMouseHoverSetting({ apiSlug: value })
                     }
-                    options={[
-                      {
-                        value: GLOBAL_KEY,
-                        label: i18n("mousehover_follow_page_rule"),
-                      },
-                      ...enabledApis.map((api) => ({
-                        value: api.apiSlug,
-                        label: getApiDisplayName(api),
-                      })),
-                    ]}
+                    options={apiOptions}
                   />
                 </SettingsRow>
               )}
@@ -422,10 +427,7 @@ export default function MouseHoverSetting() {
           <ExpandInFlow open={Boolean(mouseHoverKeyHold || mouseHoverKey2Hold)}>
             <SettingsSection className="kt-settings-section--continued">
               <SettingsCard>
-                <SettingsRow
-                  label={i18n("mousehover_hold_delay")}
-                  description={i18n("mousehover_hold_delay_helper")}
-                >
+                <SettingsRow label={i18n("mousehover_hold_delay")}>
                   <SettingsRange
                     value={normalizedHoldDelay}
                     min={MIN_HOLD_DELAY}
@@ -490,10 +492,7 @@ export default function MouseHoverSetting() {
                     ))}
                   </div>
                 </SettingsRow>
-                <SettingsRow
-                  label={i18n("mousehover_hold_prevent_click")}
-                  description={i18n("mousehover_hold_prevent_click_helper")}
-                >
+                <SettingsRow label={i18n("mousehover_hold_prevent_click")}>
                   <SettingsSwitch
                     checked={mouseHoverPreventClick}
                     label={i18n("mousehover_hold_prevent_click")}
@@ -525,7 +524,7 @@ export default function MouseHoverSetting() {
               <SettingsRow
                 stacked
                 label={i18n("mousehover_bubble_style")}
-                description={i18n("mousehover_bubble_style_helper")}
+                tooltip={i18n("mousehover_bubble_style_helper")}
               >
                 <CodeField
                   fullWidth
@@ -543,15 +542,22 @@ export default function MouseHoverSetting() {
             )}
           </SettingsAdvanced>
 
-          <SettingsSection title={i18n("blacklist")}>
-            <DomainChipInput
-              ariaLabel={i18n("blacklist")}
-              helperText={i18n("pattern_helper")}
-              value={blacklist}
-              onChange={(nextValue) =>
-                updateMouseHoverSetting({ blacklist: nextValue })
-              }
-            />
+          <SettingsSection>
+            <SettingsCard>
+              <SettingsRow
+                stacked
+                label={i18n("blacklist")}
+                tooltip={i18n("pattern_helper")}
+              >
+                <DomainChipInput
+                  ariaLabel={i18n("blacklist")}
+                  value={blacklist}
+                  onChange={(nextValue) =>
+                    updateMouseHoverSetting({ blacklist: nextValue })
+                  }
+                />
+              </SettingsRow>
+            </SettingsCard>
           </SettingsSection>
         </Box>
       </ExpandInFlow>

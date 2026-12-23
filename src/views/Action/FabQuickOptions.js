@@ -18,10 +18,12 @@ import {
   useApiModelCatalog,
 } from "../../hooks/Api";
 import ApiKeyEmptyState from "../../components/ApiKeyEmptyState";
+import ApiProviderIcon from "../../components/ApiProviderIcon";
 import M3Select from "../../components/M3Select";
 import { configuredByokApis, isMissingRequiredApiKey } from "../../libs/apiKey";
 import { formatLanguageOptionName } from "../../libs/language";
 import { kissLog } from "../../libs/log";
+import { truncateMiddle } from "../../libs/url";
 import {
   readSiteTransOpen,
   SITE_TRANS_OPEN,
@@ -34,7 +36,7 @@ import {
 const FUN_STYLE_SET = new Set(OPT_STYLE_FUN);
 
 /**
- * 悬浮球快捷菜单选项（全部使用 Shadow-DOM 安全 M3Select 与分段控件，失败回滚提示原因）。
+ * 悬浮按钮快捷菜单选项（全部使用 Shadow-DOM 安全 M3Select 与分段控件，失败回滚提示原因）。
  */
 export default function FabQuickOptions({
   pageRule,
@@ -52,6 +54,7 @@ export default function FabQuickOptions({
   const [siteDraft, setSiteDraft] = useState(null);
   const [actionError, setActionError] = useState("");
   const modeButtonRefs = useRef([]);
+  const siteButtonRefs = useRef([]);
   const href = window.location.href;
   const sitePattern = siteRulePattern(href, rules);
   const storedSiteTransOpen = useMemo(() => {
@@ -263,6 +266,9 @@ export default function FabQuickOptions({
           {
             value: rule.apiSlug,
             label: `${activeApi ? getApiDisplayName(activeApi) : rule.apiSlug} (${i18n("unavailable_option")})`,
+            icon: activeApi ? (
+              <ApiProviderIcon apiType={activeApi.apiType} size={15} disabled />
+            ) : null,
             disabled: true,
           },
         ]
@@ -270,6 +276,7 @@ export default function FabQuickOptions({
     ...configuredApis.map((api) => ({
       value: api.apiSlug,
       label: getApiDisplayName(api),
+      icon: <ApiProviderIcon apiType={api.apiType} size={15} />,
     })),
   ];
 
@@ -279,26 +286,47 @@ export default function FabQuickOptions({
   ];
 
   const handleModeKeyDown = (event, index) => {
-    if (
-      event.key !== "ArrowLeft" &&
-      event.key !== "ArrowRight" &&
-      event.key !== "Home" &&
-      event.key !== "End"
-    ) {
+    let nextIndex;
+    if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = modeOptions.length - 1;
+    } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      nextIndex = (index + 1) % modeOptions.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      nextIndex = (index - 1 + modeOptions.length) % modeOptions.length;
+    } else {
       return;
     }
     event.preventDefault();
-    const nextIndex =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? modeOptions.length - 1
-          : (index +
-              (event.key === "ArrowRight" ? 1 : -1) +
-              modeOptions.length) %
-            modeOptions.length;
     modeButtonRefs.current[nextIndex]?.focus();
     setTranslationOnly(modeOptions[nextIndex].value);
+  };
+
+  const selectedSiteIndex = SITE_TRANS_OPEN_OPTIONS.findIndex(
+    ({ value }) => value === siteTransOpen
+  );
+  const tabbableSiteIndex = selectedSiteIndex >= 0 ? selectedSiteIndex : 0;
+
+  const handleSitePolicyKeyDown = (event, index) => {
+    if (rulesLoading || !sitePattern) return;
+    let nextIndex;
+    if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = SITE_TRANS_OPEN_OPTIONS.length - 1;
+    } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      nextIndex = (index + 1) % SITE_TRANS_OPEN_OPTIONS.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      nextIndex =
+        (index - 1 + SITE_TRANS_OPEN_OPTIONS.length) %
+        SITE_TRANS_OPEN_OPTIONS.length;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    siteButtonRefs.current[nextIndex]?.focus();
+    selectSiteTransOpen(SITE_TRANS_OPEN_OPTIONS[nextIndex].value);
   };
 
   return (
@@ -338,30 +366,44 @@ export default function FabQuickOptions({
 
       {showSite && (
         <div className="kt-content-fab-menu__row kt-content-fab-menu__row--stacked">
-          <span
-            className="kt-content-fab-menu__row-label"
-            id="kt-site-trans-open-label"
-          >
-            {i18n("site_trans_open")}
-          </span>
+          <div className="kt-content-fab-menu__row-head">
+            <span
+              className="kt-content-fab-menu__row-label"
+              id="kt-site-trans-open-label"
+            >
+              {i18n("popup_current_site")}
+            </span>
+            <span
+              className="kt-content-fab-menu__site-domain"
+              id="kt-site-trans-open-domain"
+              title={sitePattern}
+            >
+              {truncateMiddle(sitePattern, 28)}
+            </span>
+          </div>
           <div
             className="kt-fab-segmented kt-fab-segmented--3"
             role="radiogroup"
-            aria-labelledby="kt-site-trans-open-label"
+            aria-labelledby="kt-site-trans-open-label kt-site-trans-open-domain"
           >
-            {SITE_TRANS_OPEN_OPTIONS.map(({ value, labelKey }) => {
+            {SITE_TRANS_OPEN_OPTIONS.map(({ value, labelKey }, index) => {
               const checked = siteTransOpen === value;
               return (
                 <button
                   key={value}
+                  ref={(element) => {
+                    siteButtonRefs.current[index] = element;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={checked}
+                  tabIndex={index === tabbableSiteIndex ? 0 : -1}
                   disabled={rulesLoading}
                   className={`kt-fab-segmented__item${
                     checked ? " kt-fab-segmented__item--active" : ""
                   }`}
                   onClick={() => selectSiteTransOpen(value)}
+                  onKeyDown={(event) => handleSitePolicyKeyDown(event, index)}
                 >
                   {i18n(labelKey)}
                 </button>

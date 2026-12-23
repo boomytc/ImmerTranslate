@@ -89,8 +89,10 @@ export default function InputSetting() {
   } = inputRule;
   const normalizedTriggerTime = normalizeTriggerTime(triggerTime);
 
-  const { options: safeApiOptions, safeValue: safeApiSlug } =
-    buildSafeApiOptions(enabledApis, apiSlug, i18n);
+  const { options: safeApiOptions, safeValue: safeApiSlug } = useMemo(
+    () => buildSafeApiOptions(enabledApis, apiSlug, i18n),
+    [enabledApis, apiSlug, i18n]
+  );
   const safeTransSign =
     transSign === "" || OPT_INPUT_TRANS_SIGNS.includes(transSign)
       ? transSign
@@ -120,10 +122,7 @@ export default function InputSetting() {
         <Box>
           <SettingsSection className="kt-settings-section--continued">
             <SettingsCard>
-              <SettingsRow
-                label={i18n("trigger_trans_shortcut")}
-                description={i18n("trigger_trans_shortcut_help")}
-              >
+              <SettingsRow label={i18n("trigger_trans_shortcut")}>
                 <ShortcutInput
                   compact
                   value={triggerShortcut}
@@ -146,7 +145,7 @@ export default function InputSetting() {
               </SettingsRow>
               <SettingsRow
                 label={i18n("input_trans_start_sign")}
-                description={i18n("input_trans_start_sign_help")}
+                tooltip={i18n("input_trans_start_sign_help")}
               >
                 <SettingsSelect
                   value={safeTransSign}
@@ -215,15 +214,22 @@ export default function InputSetting() {
             </SettingsRow>
           </SettingsAdvanced>
 
-          <SettingsSection title={i18n("blacklist")}>
-            <DomainChipInput
-              ariaLabel={i18n("blacklist")}
-              helperText={i18n("pattern_helper")}
-              value={blacklist}
-              onChange={(nextValue) =>
-                updateInputRule({ blacklist: nextValue })
-              }
-            />
+          <SettingsSection>
+            <SettingsCard>
+              <SettingsRow
+                stacked
+                label={i18n("blacklist")}
+                tooltip={i18n("pattern_helper")}
+              >
+                <DomainChipInput
+                  ariaLabel={i18n("blacklist")}
+                  value={blacklist}
+                  onChange={(nextValue) =>
+                    updateInputRule({ blacklist: nextValue })
+                  }
+                />
+              </SettingsRow>
+            </SettingsCard>
           </SettingsSection>
         </Box>
       </ExpandInFlow>

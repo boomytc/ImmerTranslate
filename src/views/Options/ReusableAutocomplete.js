@@ -15,19 +15,30 @@ export default function ReusableAutocomplete({
   textFieldProps = {},
   ...rest
 }) {
-  const [inputValue, setInputValue] = useState(value || "");
-  const isChangeCommitted = useRef(false);
+  const initialValue = value || "";
+  const [inputValue, setInputValue] = useState(initialValue);
+  const inputValueRef = useRef(initialValue);
+  // 记录最后一次已提交值，避免 freeSolo 模式下 onInputChange 与异步更新前的 onBlur 重复触发回调。
+  const lastCommittedValueRef = useRef(initialValue);
 
   useEffect(() => {
-    setInputValue(value || "");
+    const nextValue = value || "";
+    setInputValue(nextValue);
+    inputValueRef.current = nextValue;
+    lastCommittedValueRef.current = nextValue;
   }, [value]);
 
   const triggerOnChange = (newValue) => {
+    const normalizedNext = newValue ?? "";
+    if (normalizedNext === lastCommittedValueRef.current) {
+      return;
+    }
+    lastCommittedValueRef.current = normalizedNext;
     if (onChange) {
       const syntheticEvent = {
         target: {
           name,
-          value: newValue,
+          value: normalizedNext,
         },
         preventDefault: () => {},
       };
@@ -36,23 +47,19 @@ export default function ReusableAutocomplete({
   };
 
   const handleBlur = () => {
-    if (isChangeCommitted.current) {
-      isChangeCommitted.current = false;
-      return;
-    }
-
-    if (inputValue !== (value || "")) {
-      triggerOnChange(inputValue);
-    }
+    triggerOnChange(inputValueRef.current);
   };
 
   const handleChange = (_event, newValue) => {
-    isChangeCommitted.current = true;
-    triggerOnChange(newValue ?? "");
+    const normalizedNext = newValue ?? "";
+    if (typeof normalizedNext === "string") {
+      inputValueRef.current = normalizedNext;
+    }
+    triggerOnChange(normalizedNext);
   };
 
   const handleInputChange = (_event, newInputValue, reason) => {
-    isChangeCommitted.current = false;
+    inputValueRef.current = newInputValue;
     setInputValue(newInputValue);
     if (freeSolo && (reason === "input" || reason === "clear")) {
       triggerOnChange(newInputValue);
