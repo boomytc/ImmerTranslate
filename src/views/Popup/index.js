@@ -9,11 +9,11 @@ import {
 import Button from "@mui/material/Button";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
-import PanelShimmer from "../Selection/PanelShimmer";
 import { sendBgMsg } from "../../libs/msg";
 import { useI18n } from "../../hooks/I18n";
 import Header from "./Header";
 import {
+  APP_NAME,
   MSG_OPEN_OPTIONS,
   MSG_OPEN_SEPARATE_WINDOW,
   MSG_FIT_SEPARATE_WINDOW,
@@ -35,6 +35,77 @@ import { isAutoTranslateClipboardSupported } from "../../libs/client";
 import { readClipboardTextIfAllowed } from "../../libs/clipboard";
 import { POPUP_STYLES } from "./styles";
 import { usePopupPage } from "./usePopupPage";
+
+function resolveInitialPopupTab(popupDefaultView) {
+  const urlTab = new URLSearchParams(window.location.search).get("tab");
+  if (urlTab === "text" || urlTab === "page") return urlTab;
+  return popupDefaultView === OPT_POPUP_DEFAULT_VIEW_TEXT ? "text" : "page";
+}
+
+function PopupPageSkeleton({ label }) {
+  return (
+    <div
+      className="kt-popup-skeleton kt-popup-skeleton--page"
+      role="status"
+      aria-label={label}
+    >
+      <div className="kt-popup-skeleton__hero">
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__hero-icon" />
+        <span className="kt-popup-skeleton__hero-copy">
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__line kt-popup-skeleton__line--md" />
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__line kt-popup-skeleton__line--sm" />
+        </span>
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__switch" />
+      </div>
+
+      <div className="kt-popup-skeleton__card">
+        <div className="kt-popup-skeleton__lang-row">
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__swap" />
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+        </div>
+        <div className="kt-popup-skeleton__display-row">
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+        </div>
+        <div className="kt-popup-skeleton__divider" />
+        <div className="kt-popup-skeleton__services">
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__chip" />
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__chip" />
+          <span className="kt-popup-skeleton__bone kt-popup-skeleton__chip kt-popup-skeleton__chip--sm" />
+        </div>
+      </div>
+
+      <div className="kt-popup-skeleton__card">
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+      </div>
+    </div>
+  );
+}
+
+function PopupTextSkeleton({ label }) {
+  return (
+    <div
+      className="kt-popup-skeleton kt-popup-skeleton--text"
+      role="status"
+      aria-label={label}
+    >
+      <div className="kt-popup-skeleton__toolbar">
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__control" />
+      </div>
+      <span className="kt-popup-skeleton__bone kt-popup-skeleton__textarea" />
+      <div className="kt-popup-skeleton__card">
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__line kt-popup-skeleton__line--sm" />
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__line kt-popup-skeleton__line--lg" />
+        <span className="kt-popup-skeleton__bone kt-popup-skeleton__line kt-popup-skeleton__line--md" />
+      </div>
+    </div>
+  );
+}
+
 /**
  * Fit a newly opened separate window after measuring its rendered content.
  * Extension window bounds use screen pixels, while layout sizes must be scaled
@@ -168,7 +239,7 @@ function Trantab({ isSeparate = false }) {
   const lastClipboardTextRef = useRef("");
   const textRef = useRef(text);
 
-  const separateWindowTitle = `${i18n("popup_text_translation")} · ${i18n("app_name")}`;
+  const separateWindowTitle = `${i18n("popup_text_translation")} — ${APP_NAME}`;
   useEffect(() => {
     if (!isSeparate) return undefined;
     const previousTitle = document.title;
@@ -231,7 +302,7 @@ function Trantab({ isSeparate = false }) {
     return () => window.removeEventListener("focus", translateClipboard);
   }, [isSeparate, translateClipboard]);
 
-  // Wait for settings so the fixed 260px loading state cannot shrink the window.
+  // Wait for settings so the fixed loading state cannot shrink the window.
   useFitSeparateWindow(
     isSeparate && Boolean(setting?.tranboxSetting),
     panelRef
@@ -270,23 +341,7 @@ function Trantab({ isSeparate = false }) {
   ) : null;
 
   if (!setting?.tranboxSetting) {
-    const loading = (
-      <div
-        className="kt-popup-loading"
-        style={{
-          padding: "16px",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "stretch",
-          justifyContent: "flex-start",
-        }}
-      >
-        <PanelShimmer
-          label={i18n("popup_loading")}
-          lines={["lg", "md", "sm"]}
-        />
-      </div>
-    );
+    const loading = <PopupTextSkeleton label={i18n("popup_loading")} />;
     if (!isSeparate) return loading;
     return (
       <div className="kt-popup-text-panel">
@@ -348,14 +403,34 @@ export default function Popup() {
   const previewMode =
     process.env.NODE_ENV === "development" &&
     new URLSearchParams(window.location.search).has("preview");
-  const [activeTab, setActiveTab] = useState(() =>
-    globalSetting?.popupDefaultView === OPT_POPUP_DEFAULT_VIEW_TEXT
-      ? "text"
-      : "page"
-  );
   const [isSeparate] = useState(
     () => !previewMode && window.location.hash.slice(1) === "tranbox"
   );
+  const [activeTab, setActiveTab] = useState(() =>
+    resolveInitialPopupTab(globalSetting?.popupDefaultView)
+  );
+  const [hasMountedTextTab, setHasMountedTextTab] = useState(
+    () => activeTab === "text"
+  );
+
+  const selectTab = useCallback((nextTab) => {
+    if (nextTab === "text") setHasMountedTextTab(true);
+    setActiveTab(nextTab);
+  }, []);
+
+  useEffect(() => {
+    if (isSeparate) return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("tab") !== activeTab) {
+        url.searchParams.set("tab", activeTab);
+        window.history.replaceState(null, "", url.toString());
+      }
+    } catch (error) {
+      kissLog("sync popup tab url", error);
+    }
+  }, [activeTab, isSeparate]);
+
   const previewData = useMemo(() => {
     if (!previewMode) return null;
     return {
@@ -445,17 +520,17 @@ export default function Popup() {
         <Tabs
           className="kt-popup-tabs"
           value={activeTab}
-          onChange={(_event, value) => setActiveTab(value)}
+          onChange={(_event, value) => selectTab(value)}
           aria-label={i18n("translate")}
           variant="fullWidth"
         >
-          {tabs.map((tab) => (
+          {tabs.map((item) => (
             <Tab
-              value={tab.value}
-              label={tab.label}
-              id={tab.tabId}
-              aria-controls={tab.panelId}
-              key={tab.value}
+              value={item.value}
+              label={item.label}
+              id={item.tabId}
+              aria-controls={item.panelId}
+              key={item.value}
             />
           ))}
         </Tabs>
@@ -484,32 +559,7 @@ export default function Popup() {
             setRule={setRule}
           />
         ) : isLoading ? (
-          <div
-            className="kt-popup-loading"
-            role="status"
-            aria-label={i18n("popup_loading")}
-            style={{
-              padding: "16px",
-              minHeight: 240,
-              display: "flex",
-              flexDirection: "column",
-              gap: 14,
-              alignItems: "stretch",
-              justifyContent: "flex-start",
-            }}
-          >
-            <div
-              style={{
-                height: 52,
-                borderRadius: 12,
-                background: "var(--kt-sf2)",
-              }}
-            />
-            <PanelShimmer
-              label={i18n("popup_loading")}
-              lines={["lg", "md", "sm"]}
-            />
-          </div>
+          <PopupPageSkeleton label={i18n("popup_loading")} />
         ) : (
           <div className="kt-popup-empty">
             <span>{i18n("popup_page_unavailable")}</span>
@@ -517,7 +567,7 @@ export default function Popup() {
               <Button
                 size="small"
                 variant="contained"
-                onClick={() => setActiveTab("text")}
+                onClick={() => selectTab("text")}
               >
                 {i18n("popup_use_text_translation")}
               </Button>
@@ -528,16 +578,15 @@ export default function Popup() {
           </div>
         )}
       </div>
-      {activeTab === "text" && (
-        <div
-          id="kt-popup-text-panel"
-          role="tabpanel"
-          aria-labelledby="kt-popup-text-tab"
-          className="kt-popup-scroll"
-        >
-          <Trantab />
-        </div>
-      )}
+      <div
+        id="kt-popup-text-panel"
+        role="tabpanel"
+        aria-labelledby="kt-popup-text-tab"
+        className="kt-popup-scroll"
+        hidden={activeTab !== "text"}
+      >
+        {hasMountedTextTab && <Trantab />}
+      </div>
     </main>
   );
 }

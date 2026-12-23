@@ -5,6 +5,26 @@ import { kissLog } from "../../libs/log";
 import { loadPopupData } from "./loadData";
 import { isCurrentPopupDocument } from "../../libs/popupDocument";
 
+const RESTRICTED_PROTOCOLS = new Set([
+  "chrome:",
+  "chrome-extension:",
+  "edge:",
+  "about:",
+  "devtools:",
+  "view-source:",
+  "moz-extension:",
+  "safari-extension:",
+]);
+
+function isRestrictedPopupUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  try {
+    return RESTRICTED_PROTOCOLS.has(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
+
 /** Keep page data and edits attached to the tab captured by this popup. */
 export function usePopupPage({ enabled = true, initialData = null } = {}) {
   const generationRef = useRef(0);
@@ -63,11 +83,20 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
 
     const load = async (tab, generation, retryWhileLoading = true) => {
       try {
-        const data = await loadPopupData({ tabId: tab.id });
+        const isTabLoading =
+          tab.status === "loading" || Boolean(tab.pendingUrl);
+        // Restricted browser pages never host content scripts; settle at once.
+        // Normal completed tabs get a brief grace window for late content-script
+        // initialization so unavailable state does not flash prematurely.
+        const retryDelays = isRestrictedPopupUrl(tab?.url)
+          ? []
+          : !retryWhileLoading || isTabLoading
+            ? [80]
+            : [80, 160, 260];
+        const data = await loadPopupData({ tabId: tab.id, retryDelays });
         if (!active || generation !== generationRef.current) return;
         const available = data?.rule && data?.setting && !data.error;
-        const waiting =
-          !available && retryWhileLoading && tab.status === "loading";
+        const waiting = !available && retryWhileLoading && isTabLoading;
         if (available) {
           currentDocument = data.document;
           documentGeneration = generation;

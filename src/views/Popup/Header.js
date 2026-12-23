@@ -7,8 +7,7 @@ import { useI18n } from "../../hooks/I18n";
 export default function Header({ openSeparateWindow, openSettings }) {
   const i18n = useI18n();
   const appName = i18n("app_name");
-  const openSeparateWindowLabel = i18n("popup_open_separate_window");
-  const openSeparateWindowName = `${openSeparateWindowLabel} · ${i18n("popup_text_translation")}`;
+  const openSeparateWindowName = i18n("popup_open_text_window");
 
   const handleHomepage = () => {
     window.open(

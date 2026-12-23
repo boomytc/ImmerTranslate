@@ -2,9 +2,6 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Checkbox from "@mui/material/Checkbox";
 import Button from "@mui/material/Button";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import Box from "@mui/material/Box";
@@ -14,6 +11,8 @@ import DoneRoundedIcon from "@mui/icons-material/DoneRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import ContentPasteRoundedIcon from "@mui/icons-material/ContentPasteRounded";
 import SwapHorizRoundedIcon from "@mui/icons-material/SwapHorizRounded";
+import M3Select from "../../components/M3Select";
+import ApiProviderIcon from "../../components/ApiProviderIcon";
 import { useI18n } from "../../hooks/I18n";
 import {
   OPT_LANGS_FROM_REVERSED as OPT_LANGS_FROM,
@@ -48,13 +47,11 @@ import {
   formatLanguageOptionName,
   isSameTranslationLanguage,
 } from "../../libs/language";
-import { createMenuKeyDownHandler } from "../../libs/menuFocus";
 import { isShadowHostMoving } from "../../libs/shadowHost";
+import { openOptionsApisPage } from "../../libs/optionsEntry";
 
-const getPrimaryLanguageName = (name) => {
-  const formatted = formatLanguageOptionName(name);
-  return formatted.split(" - ")[0] || formatted;
-};
+const getPrimaryLanguageName = (formattedName) =>
+  String(formattedName || "").split(" - ")[0] || formattedName;
 
 // Treat whitespace-only prompts as unconfigured.
 const hasPrompt = (value) => typeof value === "string" && Boolean(value.trim());
@@ -71,7 +68,6 @@ const resolveActiveApiSlugs = (apiSlugs, optApis) => {
 /**
  * Translation form with language and service choices, dictionaries, detection, and text input.
  */
-
 export default function TranForm({
   text,
   setText,
@@ -111,6 +107,7 @@ export default function TranForm({
   const [fromLang, setFromLang] = useState(initFromLang);
   const [toLang, setToLang] = useState(initToLang);
   const [dictTab, setDictTab] = useState("default");
+  const [visitedAiDictText, setVisitedAiDictText] = useState("");
   const hasUserChangedDictTabRef = useRef(false);
   // Bind detection results to their input and detector to ignore stale requests.
   const [detection, setDetection] = useState({
@@ -122,31 +119,6 @@ export default function TranForm({
   const formRef = useRef(null);
   const focusedTextControlRef = useRef(null);
   const previousSimpleStyleRef = useRef(simpleStyle);
-  const [isShadowMenu, setIsShadowMenu] = useState(false);
-  const setInputRef = useCallback((input) => {
-    inputRef.current = input;
-    setIsShadowMenu(Boolean(input?.getRootNode()?.host));
-  }, []);
-  const selectMenuProps = useMemo(
-    () => ({
-      container: () =>
-        formRef.current?.closest(".kt-m3-root") ||
-        inputRef.current?.closest(".kt-m3-root"),
-      disableScrollLock: true,
-      // MUI's trap sees the shadow host as active and otherwise steals focus
-      // from the selected option. Its normal focus restoration still applies.
-      disableAutoFocus: isShadowMenu,
-      disableEnforceFocus: isShadowMenu,
-      MenuListProps: {
-        onKeyDownCapture: createMenuKeyDownHandler({
-          shadowOnly: true,
-          disableListWrap: true,
-        }),
-      },
-      sx: { zIndex: 2147483647 },
-    }),
-    [isShadowMenu]
-  );
 
   const detectionKey = useMemo(
     () => `${langDetector}\u0000${text}`,
@@ -261,6 +233,7 @@ export default function TranForm({
       .map((api) => ({
         key: api.apiSlug,
         name: getApiDisplayName(api),
+        apiType: api.apiType,
       }))
       .filter((item) => {
         if (seen.has(item.key)) return false;
@@ -268,6 +241,48 @@ export default function TranForm({
         return true;
       });
   }, [transApis]);
+
+  const serviceOptions = useMemo(
+    () =>
+      optApis.map((api) => ({
+        value: api.key,
+        label: api.name,
+        icon: (
+          <ApiProviderIcon apiType={api.apiType} size={15} imageSize={13} />
+        ),
+        keywords: `${api.name} ${api.apiType || ""}`,
+      })),
+    [optApis]
+  );
+
+  const fromLangOptions = useMemo(
+    () =>
+      OPT_LANGS_FROM.map(([lang, name]) => {
+        const formatted =
+          lang === "auto"
+            ? i18n("auto_detect")
+            : formatLanguageOptionName(name);
+        return {
+          value: lang,
+          label: formatted,
+          keywords: `${lang} ${name || ""} ${formatted}`,
+        };
+      }),
+    [i18n]
+  );
+
+  const toLangOptions = useMemo(
+    () =>
+      OPT_LANGS_TO.map(([lang, name]) => {
+        const formatted = formatLanguageOptionName(name);
+        return {
+          value: lang,
+          label: formatted,
+          keywords: `${lang} ${name || ""} ${formatted}`,
+        };
+      }),
+    []
+  );
 
   const isWord = useMemo(() => isValidWord(text), [text]);
   const isAutoSource = !fromLang || fromLang === "auto";
@@ -425,10 +440,15 @@ export default function TranForm({
       onActionPointerDown={preserveSourceFocus}
     />
   ));
+
+  const shouldMountAiDict =
+    aiDictAvailable &&
+    (!defaultDictAvailable || dictTab === "ai" || visitedAiDictText === text);
+
   return (
     <Stack
       ref={formRef}
-      spacing={simpleStyle ? 1 : 2}
+      spacing={simpleStyle ? 1 : 1.5}
       onFocusCapture={(event) => {
         const control = event.target.closest?.(
           ".kt-translation-source, .kt-translation-result"
@@ -458,45 +478,59 @@ export default function TranForm({
         <Box className="kt-translation-toolbar">
           {/* Multi-select translation engines to compare results. */}
           <Box className="kt-translation-toolbar__service">
-            <Select
+            <M3Select
               multiple
-              displayEmpty
-              variant="standard"
-              disableUnderline
+              disabled={optApis.length === 0}
               className="kt-translation-toolbar__select"
               value={activeApiSlugs}
-              name="apiSlugs"
-              inputProps={{
-                "aria-label": i18n("translate_service_multiple"),
-              }}
-              MenuProps={selectMenuProps}
+              options={serviceOptions}
+              placeholder={
+                optApis.length === 0
+                  ? i18n("overview_no_service_short")
+                  : i18n("translate_service")
+              }
+              ariaLabel={i18n("translate_service_multiple")}
+              searchable={serviceOptions.length > 8}
+              searchPlaceholder={i18n("search_placeholder")}
+              emptyText={i18n("no_options_found")}
+              menuMinWidth={200}
               renderValue={(selected) => {
                 if (!selected || selected.length === 0) {
-                  return i18n("translate_service");
+                  return optApis.length === 0
+                    ? i18n("overview_no_service_short")
+                    : i18n("translate_service");
                 }
-                const names = selected.map(
-                  (slug) =>
-                    optApis.find((api) => api.key === slug)?.name || slug
+                const label = selected.map((item) => item.label).join(", ");
+                const previewIcons = selected.slice(0, 2);
+                return (
+                  <span
+                    className="kt-translation-toolbar__service-value"
+                    title={label}
+                  >
+                    <span
+                      className="kt-translation-toolbar__service-icons"
+                      aria-hidden="true"
+                    >
+                      {previewIcons.map((item) => (
+                        <span
+                          key={item.value}
+                          className="kt-translation-toolbar__service-icon"
+                        >
+                          {item.icon}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="kt-translation-toolbar__service-text">
+                      {label}
+                    </span>
+                  </span>
                 );
-                const label = names.join(", ");
-                return <span title={label}>{label}</span>;
               }}
-              onChange={(e) => {
+              onChange={(nextSlugs) => {
                 setHasUserChangedApiSlugs(true);
-                setApiSlugs(e.target.value);
+                setApiSlugs(nextSlugs);
               }}
-            >
-              {optApis.map(({ key, name }) => (
-                <MenuItem key={key} value={key} sx={{ gap: 0.75, py: 0.5 }}>
-                  <Checkbox
-                    size="small"
-                    checked={activeApiSlugs.includes(key)}
-                    sx={{ p: 0 }}
-                  />
-                  <span>{name}</span>
-                </MenuItem>
-              ))}
-            </Select>
+            />
           </Box>
           <span
             className="kt-translation-toolbar__divider"
@@ -504,43 +538,30 @@ export default function TranForm({
           />
           {/* Source and target languages with swap button. */}
           <Box className="kt-translation-toolbar__langs">
-            <Select
-              variant="standard"
-              disableUnderline
+            <M3Select
+              searchable
               className="kt-translation-toolbar__select"
-              name="fromLang"
               value={fromLang}
-              inputProps={{ "aria-label": i18n("from_lang") }}
-              MenuProps={selectMenuProps}
+              options={fromLangOptions}
+              ariaLabel={i18n("from_lang")}
+              searchPlaceholder={i18n("search_placeholder")}
+              emptyText={i18n("no_options_found")}
+              menuMinWidth={200}
               renderValue={(selected) => {
-                if (selected === "auto") {
-                  const autoLabel = i18n("auto_detect");
-                  return <span title={autoLabel}>{autoLabel}</span>;
+                if (!selected) return fromLang;
+                if (selected.value === "auto") {
+                  return <span title={selected.label}>{selected.label}</span>;
                 }
-                const entry = OPT_LANGS_FROM.find(
-                  ([lang]) => lang === selected
-                );
-                const fullName = formatLanguageOptionName(
-                  entry?.[1] || selected
-                );
                 return (
-                  <span title={fullName}>
-                    {getPrimaryLanguageName(fullName)}
+                  <span title={selected.label}>
+                    {getPrimaryLanguageName(selected.label)}
                   </span>
                 );
               }}
-              onChange={(e) => {
-                setFromLang(e.target.value);
+              onChange={(nextLang) => {
+                setFromLang(nextLang);
               }}
-            >
-              {OPT_LANGS_FROM.map(([lang, name]) => (
-                <MenuItem key={lang} value={lang}>
-                  {lang === "auto"
-                    ? i18n("auto_detect")
-                    : formatLanguageOptionName(name)}
-                </MenuItem>
-              ))}
-            </Select>
+            />
             <IconButton
               size="small"
               className="kt-translation-toolbar__swap"
@@ -551,139 +572,128 @@ export default function TranForm({
             >
               <SwapHorizRoundedIcon fontSize="small" />
             </IconButton>
-            <Select
-              variant="standard"
-              disableUnderline
+            <M3Select
+              searchable
               className="kt-translation-toolbar__select"
-              name="toLang"
               value={toLang}
-              inputProps={{ "aria-label": i18n("to_lang") }}
-              MenuProps={selectMenuProps}
+              options={toLangOptions}
+              ariaLabel={i18n("to_lang")}
+              searchPlaceholder={i18n("search_placeholder")}
+              emptyText={i18n("no_options_found")}
+              menuMinWidth={200}
               renderValue={(selected) => {
-                const entry = OPT_LANGS_TO.find(([lang]) => lang === selected);
-                const fullName = formatLanguageOptionName(
-                  entry?.[1] || selected
-                );
+                if (!selected) return toLang;
                 return (
-                  <span title={fullName}>
-                    {getPrimaryLanguageName(fullName)}
+                  <span title={selected.label}>
+                    {getPrimaryLanguageName(selected.label)}
                   </span>
                 );
               }}
-              onChange={(e) => {
-                setToLang(e.target.value);
+              onChange={(nextLang) => {
+                setToLang(nextLang);
               }}
-            >
-              {OPT_LANGS_TO.map(([lang, name]) => (
-                <MenuItem key={lang} value={lang}>
-                  {formatLanguageOptionName(name)}
-                </MenuItem>
-              ))}
-            </Select>
+            />
           </Box>
         </Box>
       )}
       {/* Hide the source input in simple mode. */}
       {!simpleStyle && (
-        <>
-          {/* Source text input. */}
-          <Box>
-            <TextField
-              className="kt-translation-source kt-resizable-text-field"
-              size="small"
-              label={i18n("original_text")}
-              fullWidth
-              multiline
-              inputRef={setInputRef}
-              minRows={2}
-              maxRows={10}
-              inputProps={{
-                className: "kt-resizable-textarea",
-                style: {
-                  resize: "vertical",
-                  boxSizing: "border-box",
-                  paddingInlineEnd: text && editText.trim() === text ? 68 : 40,
-                },
-              }}
-              sx={{
-                "& .MuiInputBase-root": {
-                  overflow: "visible",
-                },
-                '& textarea:not([aria-hidden="true"])': {
-                  resize: "vertical",
-                },
-              }}
-              value={editText}
-              onChange={(e) => {
-                setEditText(e.target.value);
-              }}
-              onFocus={() => {
-                setEditMode(true);
-              }}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                  event.preventDefault();
-                  if (!event.repeat && editText.trim()) submitTranslation();
-                }
-              }}
-              InputProps={{
-                endAdornment: (
-                  <Stack
-                    direction="row"
-                    spacing={0.25}
-                    sx={{
-                      position: "absolute",
-                      right: 4,
-                      top: 4,
-                    }}
-                  >
-                    {editMode && editText !== text ? (
-                      /* Show the submit checkmark while editing. */
-                      <IconButton
-                        size="small"
-                        onPointerDown={(e) => e.preventDefault()}
-                        onClick={submitAndBlur}
-                        title={i18n("submit")}
-                        aria-label={i18n("submit")}
-                      >
-                        <DoneRoundedIcon fontSize="inherit" />
-                      </IconButton>
-                    ) : text ? (
-                      /* Show the copy action when text is present. */
-                      <CopyBtn
-                        text={text}
-                        title={i18n("copy")}
-                        copiedLabel={i18n("copy_success", "Copied")}
-                      />
-                    ) : (
-                      /* Show the paste action when the input is empty. */
-                      <IconButton
-                        size="small"
-                        onClick={handlePaste}
-                        title={i18n("paste")}
-                        aria-label={i18n("paste")}
-                      >
-                        <ContentPasteRoundedIcon fontSize="inherit" />
-                      </IconButton>
-                    )}
-                    {text && editText.trim() === text && (
-                      <IconButton
-                        size="small"
-                        onPointerDown={(event) => event.preventDefault()}
-                        onClick={submitAndBlur}
-                        title={i18n("translate")}
-                        aria-label={i18n("translate")}
-                      >
-                        <ReplayRoundedIcon fontSize="inherit" />
-                      </IconButton>
-                    )}
-                  </Stack>
-                ),
-              }}
-            />
-          </Box>
-        </>
+        <Box>
+          <TextField
+            className="kt-translation-source kt-resizable-text-field"
+            size="small"
+            label={i18n("original_text")}
+            fullWidth
+            multiline
+            inputRef={inputRef}
+            minRows={2}
+            maxRows={10}
+            inputProps={{
+              className: "kt-resizable-textarea",
+              style: {
+                resize: "vertical",
+                boxSizing: "border-box",
+                paddingInlineEnd: 68,
+              },
+            }}
+            sx={{
+              "& .MuiInputBase-root": {
+                overflow: "visible",
+              },
+              '& textarea:not([aria-hidden="true"])': {
+                resize: "vertical",
+              },
+            }}
+            value={editText}
+            onChange={(e) => {
+              setEditText(e.target.value);
+            }}
+            onFocus={() => {
+              setEditMode(true);
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                event.preventDefault();
+                if (!event.repeat && editText.trim()) submitTranslation();
+              }
+            }}
+            InputProps={{
+              endAdornment: (
+                <Stack
+                  direction="row"
+                  spacing={0.25}
+                  sx={{
+                    position: "absolute",
+                    right: 4,
+                    top: 4,
+                  }}
+                >
+                  {editMode && editText !== text ? (
+                    /* Show the translate checkmark while editing. */
+                    <IconButton
+                      size="small"
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={submitAndBlur}
+                      title={i18n("translate")}
+                      aria-label={i18n("translate")}
+                    >
+                      <DoneRoundedIcon fontSize="inherit" />
+                    </IconButton>
+                  ) : text ? (
+                    /* Show the copy action when text is present. */
+                    <CopyBtn
+                      text={text}
+                      title={i18n("copy")}
+                      copiedLabel={i18n("copy_success", "Copied")}
+                    />
+                  ) : (
+                    /* Show the paste action when the input is empty. */
+                    <IconButton
+                      size="small"
+                      onClick={handlePaste}
+                      title={i18n("paste")}
+                      aria-label={i18n("paste")}
+                    >
+                      <ContentPasteRoundedIcon fontSize="inherit" />
+                    </IconButton>
+                  )}
+                  {text && editText.trim() === text && (
+                    <IconButton
+                      size="small"
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={submitAndBlur}
+                      title={i18n("translate")}
+                      aria-label={i18n("translate")}
+                    >
+                      <ReplayRoundedIcon fontSize="inherit" />
+                    </IconButton>
+                  )}
+                </Stack>
+              ),
+            }}
+          />
+        </Box>
       )}
 
       {/* 查单词且词典可用时，词典卡升格首屏首位，整句译文折叠按需展开 */}
@@ -704,6 +714,9 @@ export default function TranForm({
                     value={dictTab}
                     onChange={(_, value) => {
                       hasUserChangedDictTabRef.current = true;
+                      if (dictTab === "ai" || value === "ai") {
+                        setVisitedAiDictText(text);
+                      }
                       setDictTab(value);
                     }}
                     variant="scrollable"
@@ -730,11 +743,12 @@ export default function TranForm({
                     {i18n("ai_dict")}
                   </div>
                 )}
-                {defaultDictAvailable && dictTab === "default" && (
+                {defaultDictAvailable && (
                   <Box
                     id={defaultDictionaryPanelId}
                     role="tabpanel"
                     aria-labelledby={defaultDictionaryTabId}
+                    hidden={dictTab !== "default"}
                   >
                     {isWord && OPT_DICT_MAP.has(enDict) && (
                       <DictCont text={text} enDict={enDict} />
@@ -742,13 +756,14 @@ export default function TranForm({
                     {isSingleChineseChar(text) && <Zdic text={text} />}
                   </Box>
                 )}
-                {(!defaultDictAvailable || dictTab === "ai") && (
+                {shouldMountAiDict && (
                   <Box
                     id={aiDictionaryPanelId}
                     role={defaultDictAvailable ? "tabpanel" : undefined}
                     aria-labelledby={
                       defaultDictAvailable ? aiDictionaryTabId : undefined
                     }
+                    hidden={defaultDictAvailable && dictTab !== "ai"}
                   >
                     <AiDictCont
                       text={text}
@@ -777,6 +792,23 @@ export default function TranForm({
         );
 
         if (emptyNoService) {
+          if (optApis.length === 0) {
+            return (
+              <div className="kt-api-key-empty" role="status">
+                <p>{i18n("apis_filter_empty")}</p>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openOptionsApisPage();
+                  }}
+                >
+                  {i18n("open_service_settings")}
+                </button>
+              </div>
+            );
+          }
           return (
             <Box
               sx={{
@@ -818,7 +850,9 @@ export default function TranForm({
                     {i18n("sentence_translation")}
                   </Button>
                   <ExpandInFlow open={wordTransExpanded}>
-                    {translationResults}
+                    <Stack spacing={1} sx={{ mt: 0.5 }}>
+                      {translationResults}
+                    </Stack>
                   </ExpandInFlow>
                 </Box>
               )}

@@ -4,11 +4,14 @@ import Divider from "@mui/material/Divider";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import { apiBaiduSuggest, apiYoudaoSuggest } from "../../apis";
 import { OPT_SUG_BAIDU, OPT_SUG_YOUDAO } from "../../config";
 import { useAsyncNow } from "../../hooks/Fetch";
 import { useI18n } from "../../hooks/I18n";
 import PanelShimmer from "./PanelShimmer";
+
+const DEFAULT_VISIBLE_SUGGESTIONS = 6;
 
 const SUG_PROVIDERS = {
   [OPT_SUG_BAIDU]: {
@@ -21,41 +24,60 @@ const SUG_PROVIDERS = {
   },
 };
 
-function SugList({ items, onSelectWord }) {
+function SugList({ items, onSelectWord, i18n }) {
+  const [expanded, setExpanded] = useState(false);
+
   if (!items || items.length === 0) return null;
 
+  const hasMore = items.length > DEFAULT_VISIBLE_SUGGESTIONS;
+  const visibleItems =
+    hasMore && !expanded ? items.slice(0, DEFAULT_VISIBLE_SUGGESTIONS) : items;
+
   return (
-    <ul className="kt-sug-list">
-      {items.map(({ term, desc }) => (
-        <li className="kt-sug-list__item" key={term} style={{ padding: 0 }}>
-          {onSelectWord ? (
-            <button
-              type="button"
-              onClick={() => onSelectWord(term)}
-              style={{
-                width: "100%",
-                padding: "6px 8px",
-                border: 0,
-                borderRadius: "8px",
-                background: "transparent",
-                color: "inherit",
-                textAlign: "left",
-                cursor: "pointer",
-                font: "inherit",
-              }}
-            >
-              <div className="kt-sug-list__term">{term}</div>
-              {desc && <div className="kt-sug-list__desc">{desc}</div>}
-            </button>
-          ) : (
-            <div style={{ padding: "6px 8px" }}>
-              <div className="kt-sug-list__term">{term}</div>
-              {desc && <div className="kt-sug-list__desc">{desc}</div>}
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div>
+      <ul className="kt-sug-list">
+        {visibleItems.map(({ term, desc }) => (
+          <li className="kt-sug-list__item" key={term}>
+            {onSelectWord ? (
+              <button
+                type="button"
+                className="kt-sug-list__btn"
+                onClick={() => onSelectWord(term)}
+              >
+                <div className="kt-sug-list__copy">
+                  <div className="kt-sug-list__term">{term}</div>
+                  {desc && <div className="kt-sug-list__desc">{desc}</div>}
+                </div>
+                <ChevronRightRoundedIcon
+                  className="kt-sug-list__arrow"
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <div className="kt-sug-list__static">
+                <div className="kt-sug-list__term">{term}</div>
+                {desc && <div className="kt-sug-list__desc">{desc}</div>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {hasMore && (
+        <button
+          type="button"
+          className="kt-list-toggle-btn"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+        >
+          {expanded
+            ? i18n("show_less_items")
+            : i18n("show_more_items").replace(
+                "{count}",
+                String(items.length - DEFAULT_VISIBLE_SUGGESTIONS)
+              )}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -63,7 +85,7 @@ function SugProvider({ text, provider, i18n, onSelectWord, onRetry }) {
   const { loading, error, data } = useAsyncNow(provider.apiFn, text);
 
   if (loading) {
-    return <PanelShimmer label={i18n("popup_loading")} lines={["md", "sm"]} />;
+    return <PanelShimmer variant="list" label={i18n("popup_loading")} />;
   }
 
   if (error) {
@@ -86,7 +108,11 @@ function SugProvider({ text, provider, i18n, onSelectWord, onRetry }) {
   }
 
   return (
-    <SugList items={data.map(provider.mapItem)} onSelectWord={onSelectWord} />
+    <SugList
+      items={data.map(provider.mapItem)}
+      onSelectWord={onSelectWord}
+      i18n={i18n}
+    />
   );
 }
 

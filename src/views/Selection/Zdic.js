@@ -7,6 +7,42 @@ import { AudioBtn } from "./AudioBtn";
 import CopyBtn from "./CopyBtn";
 import PanelShimmer from "./PanelShimmer";
 
+const DEFAULT_VISIBLE_DEFS = 5;
+
+function ZdicDefinitions({ definitions, i18n }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasMore = definitions.length > DEFAULT_VISIBLE_DEFS;
+  const visibleDefs =
+    hasMore && !expanded
+      ? definitions.slice(0, DEFAULT_VISIBLE_DEFS)
+      : definitions;
+
+  return (
+    <>
+      <ol className="kt-dict-list">
+        {visibleDefs.map((def, i) => (
+          <li key={i}>{def}</li>
+        ))}
+      </ol>
+      {hasMore && (
+        <button
+          type="button"
+          className="kt-list-toggle-btn"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+        >
+          {expanded
+            ? i18n("show_less_items")
+            : i18n("show_more_items").replace(
+                "{count}",
+                String(definitions.length - DEFAULT_VISIBLE_DEFS)
+              )}
+        </button>
+      )}
+    </>
+  );
+}
+
 /**
  * 汉典释义渲染组件（共享词头带复制按钮，失败支持就地重试）。
  */
@@ -100,7 +136,7 @@ export default function Zdic({ text }) {
       <Divider />
 
       {loading ? (
-        <PanelShimmer label={i18n("popup_loading")} />
+        <PanelShimmer variant="dict" label={i18n("popup_loading")} />
       ) : failed ? (
         <Alert
           severity="error"
@@ -159,11 +195,11 @@ export default function Zdic({ text }) {
                     {res.audioUrl && <AudioBtn src={res.audioUrl} />}
                   </Stack>
                   {res.definitions && res.definitions.length > 0 && (
-                    <ol className="kt-dict-list">
-                      {res.definitions.map((def, i) => (
-                        <li key={i}>{def}</li>
-                      ))}
-                    </ol>
+                    <ZdicDefinitions
+                      key={`${text}-${idx}`}
+                      definitions={res.definitions}
+                      i18n={i18n}
+                    />
                   )}
                 </Box>
               ))}

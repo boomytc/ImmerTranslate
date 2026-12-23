@@ -837,12 +837,16 @@ export const I18N = {
     en: `No API key yet, so nothing is translated`,
   },
   missing_api_key_empty: {
-    zh: `当前翻译服务需要密钥，页面还没有译出。填写密钥后请刷新页面再翻译。`,
-    en: `This translation service needs an API key, so the page has not been translated. Add a key, then refresh the page and translate again.`,
+    zh: `当前服务未填写密钥。配置密钥后刷新页面再翻译。`,
+    en: `This service requires an API key. Add a key, then refresh the page to translate.`,
   },
   missing_api_key_action: {
     zh: `打开接口设置`,
     en: `Open API settings`,
+  },
+  open_service_settings: {
+    zh: `打开翻译服务设置`,
+    en: `Open service settings`,
   },
   fab_no_keyed_provider: {
     zh: `没有可用的翻译服务。请到接口设置启用服务，或填写密钥。`,
@@ -1205,8 +1209,8 @@ export const I18N = {
     en: `Loading…`,
   },
   popup_page_unavailable: {
-    zh: `当前页面暂时无法使用网页翻译，可能是浏览器特殊页面、扩展页面，或扩展没有访问此页面的权限。你仍可使用文本翻译。`,
-    en: `Page translation is currently unavailable. This may be a special browser page, an extension page, or a page the extension does not have permission to access. You can still use text translation.`,
+    zh: `此页面不支持网页翻译，请改用文本翻译。`,
+    en: `Page translation is unavailable on this page. Use text translation instead.`,
   },
   popup_action_failed: {
     zh: `当前页面未能应用更改，请重试。`,
@@ -1224,9 +1228,49 @@ export const I18N = {
     zh: `文本翻译`,
     en: `Text translation`,
   },
-  popup_open_separate_window: {
-    zh: `打开独立窗`,
-    en: `Open separate window`,
+  popup_open_text_window: {
+    zh: `在独立窗口打开文本翻译`,
+    en: `Open text translation in separate window`,
+  },
+  popup_site_blocked_title: {
+    zh: `当前网站已屏蔽`,
+    en: `This site is blocked`,
+  },
+  popup_reenable_selection: {
+    zh: `恢复本站划词翻译`,
+    en: `Re-enable selection translation`,
+  },
+  popup_reenable_input: {
+    zh: `恢复本站输入框翻译`,
+    en: `Re-enable input translation`,
+  },
+  popup_fab_hide_site: {
+    zh: `在此网站隐藏悬浮按钮`,
+    en: `Hide floating button on this site`,
+  },
+  popup_fab_show_site: {
+    zh: `在此网站显示悬浮按钮`,
+    en: `Show floating button on this site`,
+  },
+  popup_rich_text_tooltip: {
+    zh: `尽量保留译文中的链接、加粗等行内格式；部分复杂排版页面关闭后更稳定。`,
+    en: `Preserve inline links and emphasis in translations. Turn off if complex layouts break.`,
+  },
+  popup_scan_all_tooltip: {
+    zh: `尝试翻译隐藏、折叠或动态插入的节点；仅在页面部分文字漏翻时开启。`,
+    en: `Include hidden, collapsed, or dynamically inserted nodes. Enable only if some text is skipped.`,
+  },
+  popup_plain_text_tooltip: {
+    zh: `仅提取纯文本发送给翻译服务，不带格式标签；遇到排版错乱或标签外露时可开启。`,
+    en: `Send plain text without formatting tags. Enable if formatting breaks or raw tags appear.`,
+  },
+  popup_auto_scan_tooltip: {
+    zh: `自动识别正文区域并忽略固定选择器；遇到整页漏翻或规则未命中时可开启。`,
+    en: `Automatically detect main content instead of using fixed selectors. Enable when page content is missed.`,
+  },
+  translation_same_as_source: {
+    zh: `与原文相同，无需翻译`,
+    en: `Same as source text`,
   },
   popup_translating: {
     zh: `正在翻译…`,
@@ -2249,8 +2293,8 @@ export const I18N = {
     en: `Copied`,
   },
   page_error_summary: {
-    zh: `{service} · {reason} · {count} 段未译`,
-    en: `{service} · {reason} · {count} failed`,
+    zh: `{service}：{reason}（{count} 段未译）`,
+    en: `{service}: {reason} ({count} failed)`,
   },
 };
 

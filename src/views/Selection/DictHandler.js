@@ -6,6 +6,12 @@ import { AudioBtn, BaiduAudioBtn } from "./AudioBtn";
 import { OPT_DICT_BING, OPT_DICT_YOUDAO } from "../../config";
 import { apiMicrosoftDict, apiYoudaoDict } from "../../apis";
 
+const DEFAULT_VISIBLE_ITEMS = 5;
+
+function formatShowMoreLabel(i18n, hiddenCount) {
+  return i18n("show_more_items").replace("{count}", String(hiddenCount));
+}
+
 function renderHighlightedSentence(sentence, word) {
   if (!sentence || !word) return sentence;
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -18,6 +24,46 @@ function renderHighlightedSentence(sentence, word) {
     ) : (
       <span key={index}>{part}</span>
     )
+  );
+}
+
+function ListToggleButton({ expanded, hiddenCount, onToggle, i18n }) {
+  return (
+    <button
+      type="button"
+      className="kt-list-toggle-btn"
+      aria-expanded={expanded}
+      onClick={onToggle}
+    >
+      {expanded
+        ? i18n("show_less_items")
+        : formatShowMoreLabel(i18n, hiddenCount)}
+    </button>
+  );
+}
+
+function CollapsibleBilingualList({ items, i18n }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasMore = items.length > DEFAULT_VISIBLE_ITEMS;
+  const visibleItems =
+    hasMore && !expanded ? items.slice(0, DEFAULT_VISIBLE_ITEMS) : items;
+
+  return (
+    <>
+      <ul className="kt-dict-list">
+        {visibleItems.map((item, idx) => (
+          <li key={idx}>{item}</li>
+        ))}
+      </ul>
+      {hasMore && (
+        <ListToggleButton
+          expanded={expanded}
+          hiddenCount={items.length - DEFAULT_VISIBLE_ITEMS}
+          onToggle={() => setExpanded((prev) => !prev)}
+          i18n={i18n}
+        />
+      )}
+    </>
   );
 }
 
@@ -47,14 +93,166 @@ function BingBilingualSection({ ecs, i18n }) {
         {ecs.map(({ pos, lis }) => (
           <div key={pos} style={{ marginTop: "6px" }}>
             <div className="kt-dict-pos">{pos}</div>
-            <ul className="kt-dict-list">
-              {lis.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
+            <CollapsibleBilingualList items={lis || []} i18n={i18n} />
           </div>
         ))}
       </ExpandInFlow>
+    </div>
+  );
+}
+
+function BingTransContent({ data, i18n }) {
+  const [defsExpanded, setDefsExpanded] = useState(false);
+  const [sentsExpanded, setSentsExpanded] = useState(false);
+
+  if (!data) return null;
+
+  const definitions = data.trs || [];
+  const hasMoreDefs = definitions.length > DEFAULT_VISIBLE_ITEMS;
+  const visibleDefs =
+    hasMoreDefs && !defsExpanded
+      ? definitions.slice(0, DEFAULT_VISIBLE_ITEMS)
+      : definitions;
+
+  const sentences = data.sentences || [];
+  const hasMoreSents = sentences.length > DEFAULT_VISIBLE_ITEMS;
+  const visibleSents =
+    hasMoreSents && !sentsExpanded
+      ? sentences.slice(0, DEFAULT_VISIBLE_ITEMS)
+      : sentences;
+
+  return (
+    <div>
+      {definitions.length > 0 && (
+        <>
+          <ul className="kt-dict-list">
+            {visibleDefs.map(({ pos, def }, idx) => (
+              <li key={idx}>
+                {pos && <span className="kt-dict-pos">{pos}</span>}
+                <span>{def}</span>
+              </li>
+            ))}
+          </ul>
+          {hasMoreDefs && (
+            <ListToggleButton
+              expanded={defsExpanded}
+              hiddenCount={definitions.length - DEFAULT_VISIBLE_ITEMS}
+              onToggle={() => setDefsExpanded((prev) => !prev)}
+              i18n={i18n}
+            />
+          )}
+        </>
+      )}
+
+      {data.presents?.length > 0 && (
+        <div className="kt-dict-forms">
+          <span className="kt-dict-meta-label">{i18n("dict_word_forms")}</span>
+          <div className="kt-dict-forms__list">
+            {data.presents.map((form, idx) => (
+              <span className="kt-dict-forms__item" key={`${form}-${idx}`}>
+                {form}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {sentences.length > 0 && (
+        <div style={{ marginTop: "12px" }}>
+          <div className="kt-dict-section-title">{i18n("dict_examples")}</div>
+          {visibleSents.map((sentence, idx) => (
+            <div className="kt-dict-example" key={idx}>
+              <div>{renderHighlightedSentence(sentence.eng, data.word)}</div>
+              <div className="kt-dict-example__trans">{sentence.chs}</div>
+            </div>
+          ))}
+          {hasMoreSents && (
+            <ListToggleButton
+              expanded={sentsExpanded}
+              hiddenCount={sentences.length - DEFAULT_VISIBLE_ITEMS}
+              onToggle={() => setSentsExpanded((prev) => !prev)}
+              i18n={i18n}
+            />
+          )}
+        </div>
+      )}
+
+      {data.ecs?.length > 0 && (
+        <BingBilingualSection ecs={data.ecs} i18n={i18n} />
+      )}
+    </div>
+  );
+}
+
+function YoudaoTransContent({ data, i18n }) {
+  const [defsExpanded, setDefsExpanded] = useState(false);
+  const [sentsExpanded, setSentsExpanded] = useState(false);
+
+  if (!data) return null;
+
+  const definitions = data.ec?.word?.trs || [];
+  const hasMoreDefs = definitions.length > DEFAULT_VISIBLE_ITEMS;
+  const visibleDefs =
+    hasMoreDefs && !defsExpanded
+      ? definitions.slice(0, DEFAULT_VISIBLE_ITEMS)
+      : definitions;
+
+  const sentences = data.blng_sents_part?.["sentence-pair"] || [];
+  const hasMoreSents = sentences.length > DEFAULT_VISIBLE_ITEMS;
+  const visibleSents =
+    hasMoreSents && !sentsExpanded
+      ? sentences.slice(0, DEFAULT_VISIBLE_ITEMS)
+      : sentences;
+
+  return (
+    <div>
+      {definitions.length > 0 && (
+        <>
+          <ul className="kt-dict-list">
+            {visibleDefs.map(({ pos, tran }, idx) => (
+              <li key={idx}>
+                {pos && <span className="kt-dict-pos">{pos}</span>}
+                <span>{tran}</span>
+              </li>
+            ))}
+          </ul>
+          {hasMoreDefs && (
+            <ListToggleButton
+              expanded={defsExpanded}
+              hiddenCount={definitions.length - DEFAULT_VISIBLE_ITEMS}
+              onToggle={() => setDefsExpanded((prev) => !prev)}
+              i18n={i18n}
+            />
+          )}
+        </>
+      )}
+
+      {sentences.length > 0 && (
+        <div style={{ marginTop: "12px" }}>
+          <div className="kt-dict-section-title">{i18n("dict_examples")}</div>
+          {visibleSents.map((sentence, idx) => (
+            <div className="kt-dict-example" key={idx}>
+              <div>
+                {renderHighlightedSentence(
+                  sentence.sentence,
+                  data.ec?.word?.["return-phrase"]
+                )}
+              </div>
+              <div className="kt-dict-example__trans">
+                {sentence["sentence-translation"]}
+              </div>
+            </div>
+          ))}
+          {hasMoreSents && (
+            <ListToggleButton
+              expanded={sentsExpanded}
+              hiddenCount={sentences.length - DEFAULT_VISIBLE_ITEMS}
+              onToggle={() => setSentsExpanded((prev) => !prev)}
+              i18n={i18n}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -82,65 +280,7 @@ export const dictHandlers = {
         ))}
       </div>
     ),
-    uiTrans: (data, i18n) => (
-      <div>
-        <ul className="kt-dict-list">
-          {data?.trs?.map(({ pos, def }, idx) => (
-            <li key={idx}>
-              {pos && <span className="kt-dict-pos">{pos}</span>}
-              <span>{def}</span>
-            </li>
-          ))}
-        </ul>
-
-        {data?.presents?.length > 0 && (
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "6px",
-              marginTop: "10px",
-            }}
-          >
-            <span className="kt-dict-meta-label">
-              {i18n("dict_word_forms")}
-            </span>
-            {data.presents.map((form) => (
-              <span
-                key={form}
-                style={{
-                  padding: "2px 7px",
-                  borderRadius: "6px",
-                  background: "var(--kt-sf2)",
-                  color: "var(--kt-onv)",
-                  fontSize: "12px",
-                  lineHeight: 1.4,
-                }}
-              >
-                {form}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {data?.sentences?.length > 0 && (
-          <div style={{ marginTop: "12px" }}>
-            <div className="kt-dict-section-title">{i18n("dict_examples")}</div>
-            {data.sentences.slice(0, 2).map((sentence, idx) => (
-              <div className="kt-dict-example" key={idx}>
-                <div>{renderHighlightedSentence(sentence.eng, data.word)}</div>
-                <div className="kt-dict-example__trans">{sentence.chs}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {data?.ecs?.length > 0 && (
-          <BingBilingualSection ecs={data.ecs} i18n={i18n} />
-        )}
-      </div>
-    ),
+    uiTrans: (data, i18n) => <BingTransContent data={data} i18n={i18n} />,
   },
 
   // ------------------ 有道词典 (Youdao Dictionary) ------------------
@@ -179,38 +319,6 @@ export const dictHandlers = {
         </div>
       );
     },
-    uiTrans: (data, i18n) => (
-      <div>
-        <ul className="kt-dict-list">
-          {data?.ec?.word?.trs?.map(({ pos, tran }, idx) => (
-            <li key={idx}>
-              {pos && <span className="kt-dict-pos">{pos}</span>}
-              <span>{tran}</span>
-            </li>
-          ))}
-        </ul>
-
-        {data?.blng_sents_part?.["sentence-pair"]?.length > 0 && (
-          <div style={{ marginTop: "12px" }}>
-            <div className="kt-dict-section-title">{i18n("dict_examples")}</div>
-            {data.blng_sents_part["sentence-pair"]
-              .slice(0, 2)
-              .map((sentence, idx) => (
-                <div className="kt-dict-example" key={idx}>
-                  <div>
-                    {renderHighlightedSentence(
-                      sentence.sentence,
-                      data.ec?.word?.["return-phrase"]
-                    )}
-                  </div>
-                  <div className="kt-dict-example__trans">
-                    {sentence["sentence-translation"]}
-                  </div>
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
-    ),
+    uiTrans: (data, i18n) => <YoudaoTransContent data={data} i18n={i18n} />,
   },
 };

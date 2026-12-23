@@ -3,6 +3,8 @@ import { sendTabMsg, sendTopFrameMsg } from "../../libs/msg";
 import { isCurrentPopupDocument } from "../../libs/popupDocument";
 import { sleep } from "../../libs/utils";
 
+const DEFAULT_RETRY_DELAYS = [80, 160, 260];
+
 const hasPopupData = (response) =>
   !!response && !response.error && !!response.rule && !!response.setting;
 
@@ -62,6 +64,7 @@ export async function loadPopupData({
   sendMessage = () => sendQuery(tabId, true),
   sendFallbackMessage = () => sendQuery(tabId, false),
   wait = sleep,
+  retryDelays = DEFAULT_RETRY_DELAYS,
 } = {}) {
   const verify = async (response) => {
     if (!hasPopupData(response)) return response;
@@ -69,11 +72,18 @@ export async function loadPopupData({
       ? response
       : undefined;
   };
+
   let response = await verify(await trySend(sendMessage));
   if (hasPopupData(response)) return withFrameSource(response, true);
+  if (response?.error) return response;
 
-  await wait(80);
-  response = await verify(await trySend(sendMessage));
+  for (const delay of retryDelays) {
+    await wait(delay);
+    response = await verify(await trySend(sendMessage));
+    if (hasPopupData(response)) return withFrameSource(response, true);
+    if (response?.error) return response;
+  }
+
   return resolvePopupData(response, async () =>
     verify(await sendFallbackMessage())
   );

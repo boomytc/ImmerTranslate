@@ -4,6 +4,7 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiTranslate } from "../../apis";
+import ApiProviderIcon from "../../components/ApiProviderIcon";
 import {
   API_SPE_TYPES,
   OPT_TRANS_BUILTINAI,
@@ -166,6 +167,7 @@ export default function TranCont({
 }) {
   const i18n = useI18n();
   const [trText, setTrText] = useState("");
+  const [isSameResult, setIsSameResult] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState(null);
   const [attemptRevision, setAttemptRevision] = useState(requestRevision);
@@ -196,6 +198,7 @@ export default function TranCont({
     requestPendingRef.current = false;
     if (!text?.trim() || !apiSetting) {
       setTrText("");
+      setIsSameResult(false);
       setLoading(false);
       setFailure(null);
       return;
@@ -204,6 +207,7 @@ export default function TranCont({
     if (waitForBuiltinDetection) {
       requestPendingRef.current = true;
       setTrText("");
+      setIsSameResult(false);
       setLoading(true);
       setFailure(null);
       return;
@@ -235,6 +239,7 @@ export default function TranCont({
             parseLatex
           );
           if (nextText) {
+            setIsSameResult(false);
             setTrText(nextText);
           }
         }
@@ -244,6 +249,7 @@ export default function TranCont({
       try {
         setLoading(true);
         setTrText("");
+        setIsSameResult(false);
         setFailure(null);
 
         const translate = (requestText, requestFromLang = fromLang) =>
@@ -258,7 +264,7 @@ export default function TranCont({
             // Pass cancellation through so stale requests stop using the network and updating the UI.
             signal: controller.signal,
           });
-        const { trText, isSame } =
+        const { trText: nextTrText, isSame } =
           apiSetting.apiType === OPT_TRANS_BUILTINAI
             ? await translateBuiltinText(
                 text,
@@ -269,16 +275,20 @@ export default function TranCont({
             : await translate(text);
 
         if (active) {
-          setTrText(
-            isSame
-              ? ""
-              : normalizeTranslationText(
-                  trText,
-                  apiSetting.apiType,
-                  text,
-                  parseLatex
-                )
-          );
+          if (isSame) {
+            setTrText("");
+            setIsSameResult(true);
+          } else {
+            setIsSameResult(false);
+            setTrText(
+              normalizeTranslationText(
+                nextTrText,
+                apiSetting.apiType,
+                text,
+                parseLatex
+              )
+            );
+          }
         }
       } catch (err) {
         if (err?.name === "AbortError") {
@@ -363,9 +373,15 @@ export default function TranCont({
           </Stack>
         ) : loading ? (
           <PanelShimmer
+            variant="translation"
+            compact
+            showBar={false}
             label={i18n("popup_translating")}
-            lines={["lg", "md"]}
           />
+        ) : isSameResult ? (
+          <p className="kt-translation-result__placeholder">
+            {i18n("translation_same_as_source")}
+          </p>
         ) : null}
       </Box>
     );
@@ -377,12 +393,16 @@ export default function TranCont({
       ? getApiDisplayName(apiSetting)
       : apiSetting.apiName || apiSetting.apiSlug;
 
-  const resultLabel = `${i18n("translated_text")} · ${displayName}`;
+  const resultLabel = `${i18n("translated_text")} (${displayName})`;
   const hasCopyBtn = Boolean(trText);
   const hasTtsBtn = Boolean(trText?.trim() && canSpeak());
   const hasActions = hasCopyBtn || hasTtsBtn;
   const showHeaderBar = showServiceLabel;
   const isStreamingText = loading && Boolean(trText);
+  const announcementText =
+    errorText ||
+    trText ||
+    (isSameResult ? i18n("translation_same_as_source") : "");
 
   return (
     <Box
@@ -407,7 +427,16 @@ export default function TranCont({
             </Button>
           }
         >
-          {showServiceLabel ? `${displayName} · ${errorText}` : errorText}
+          {showServiceLabel ? (
+            <>
+              <strong className="kt-translation-result__error-service">
+                {displayName}
+              </strong>
+              <span>{errorText}</span>
+            </>
+          ) : (
+            errorText
+          )}
         </Alert>
       ) : (
         <>
@@ -415,8 +444,15 @@ export default function TranCont({
             <div className="kt-translation-result__bar">
               <span className="kt-translation-result__meta">
                 {showHeaderBar && (
-                  <span className="kt-translation-result__label">
-                    {displayName}
+                  <span className="kt-translation-result__service">
+                    <ApiProviderIcon
+                      apiType={apiSetting.apiType}
+                      size={15}
+                      imageSize={13}
+                    />
+                    <span className="kt-translation-result__label">
+                      {displayName}
+                    </span>
                   </span>
                 )}
                 {isStreamingText && (
@@ -477,12 +513,16 @@ export default function TranCont({
               {trText}
             </div>
           ) : loading ? (
-            <PanelShimmer label={i18n("popup_translating")} />
-          ) : !text?.trim() ? null : (
+            <PanelShimmer
+              variant="translation"
+              showBar={!showHeaderBar}
+              label={i18n("popup_translating")}
+            />
+          ) : isSameResult ? (
             <p className="kt-translation-result__placeholder">
-              {i18n("translated_text")}
+              {i18n("translation_same_as_source")}
             </p>
-          )}
+          ) : null}
         </>
       )}
       {/* Announce completed results without repeating every streaming chunk. */}
@@ -492,8 +532,8 @@ export default function TranCont({
         aria-atomic="true"
         sx={VISUALLY_HIDDEN_STYLE}
       >
-        {!loading && (errorText || trText)
-          ? `${resultLabel}: ${errorText || trText}`
+        {!loading && announcementText
+          ? `${resultLabel}: ${announcementText}`
           : ""}
       </Box>
     </Box>

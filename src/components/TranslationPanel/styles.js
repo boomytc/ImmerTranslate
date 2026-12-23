@@ -196,7 +196,7 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   min-height: 52px;
 }
 
-/* Flat 36px config toolbar separated from content by a 1px hairline. */
+/* Light-surface toolbar controls separated from content by a subtle hairline. */
 .kt-translation-toolbar {
   display: flex;
   align-items: center;
@@ -206,8 +206,8 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   border-bottom: 1px solid var(--kt-linev);
 }
 .kt-translation-toolbar__service {
-  flex: 0.85 1 108px;
-  min-width: 0;
+  flex: 0.85 1 116px;
+  min-width: 96px;
 }
 .kt-translation-toolbar__divider {
   width: 1px;
@@ -216,49 +216,65 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   background: var(--kt-linev);
 }
 .kt-translation-toolbar__langs {
-  flex: 1.65 1 224px;
+  flex: 1.55 1 210px;
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
   align-items: center;
   gap: 4px;
 }
-.kt-translation-toolbar__select.MuiInputBase-root {
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  border: 1px solid var(--kt-line);
-  border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf0);
+.kt-translation-toolbar__select .kt-m3-select__trigger {
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border-color: transparent;
+  background: var(--kt-sf1);
   color: var(--kt-on);
-  font-size: var(--kt-text-sm, 13px);
   font-weight: 500;
-  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
 @media (hover: hover) {
-  .kt-translation-toolbar__select.MuiInputBase-root:hover {
-    border-color: var(--kt-on);
+  .kt-translation-toolbar__select .kt-m3-select__trigger:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--kt-sf2);
+  }
+}
+.kt-translation-toolbar__select .kt-m3-select__trigger:focus-visible,
+.kt-translation-toolbar__select[data-open="true"] .kt-m3-select__trigger {
+  border-color: var(--kt-pri);
+  background: var(--kt-sf0);
+}
+.kt-translation-panel--embedded .kt-translation-toolbar__select .kt-m3-select__trigger {
+  background: var(--kt-sf0);
+}
+@media (hover: hover) {
+  .kt-translation-panel--embedded .kt-translation-toolbar__select .kt-m3-select__trigger:hover:not(:disabled) {
     background: var(--kt-sf1);
   }
 }
-.kt-translation-toolbar__select.MuiInputBase-root.Mui-focused {
-  border-color: var(--kt-pri);
-  background: var(--kt-sf0);
-  box-shadow: 0 0 0 1px var(--kt-pri);
+.kt-translation-toolbar__service-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
-.kt-translation-toolbar__select .MuiSelect-select.MuiInputBase-input {
-  min-height: 0;
-  padding: 6px 26px 6px 10px;
-  font-size: var(--kt-text-sm, 13px);
-  font-weight: 500;
-  line-height: 1.4;
+.kt-translation-toolbar__service-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.kt-translation-toolbar__service-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 1;
+}
+.kt-translation-toolbar__service-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.kt-translation-toolbar__select .MuiSelect-icon {
-  right: 4px;
-  color: var(--kt-onv);
 }
 .kt-translation-toolbar__swap.MuiIconButton-root {
   width: 32px;
@@ -271,32 +287,52 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   opacity: 0.65;
 }
 
-@container kt-translation-content (width < 460px) {
+/* Narrow panels (<380px content width, incl. 300px TranBox & 396px Popup) wrap cleanly into 2 rows. */
+@container kt-translation-content (width < 380px) {
   .kt-translation-toolbar {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
   }
   .kt-translation-toolbar__service {
-    flex: 0 1 112px;
-    min-width: 82px;
+    flex: 1 1 100%;
+    min-width: 0;
   }
   .kt-translation-toolbar__divider {
     display: none;
   }
   .kt-translation-toolbar__langs {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
     min-width: 0;
   }
-  .kt-translation-toolbar__select.MuiInputBase-root {
+  .kt-translation-toolbar__select .kt-m3-select__trigger {
     height: 32px;
-  }
-  .kt-translation-toolbar__select .MuiSelect-select.MuiInputBase-input {
-    padding: 5px 22px 5px 8px;
+    padding: 0 6px 0 8px;
   }
 }
 
+/* Borderless light-surface source input; outer panel owns elevation and edge. */
+.kt-translation-source .MuiFilledInput-root {
+  border-color: transparent;
+  border-radius: var(--kt-radius-surface, 12px);
+  background: var(--kt-sf1);
+}
+.kt-translation-source .MuiFilledInput-root:not(.Mui-disabled, .Mui-focused, .Mui-error):hover {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--kt-sf2) 55%, var(--kt-sf1));
+}
+.kt-translation-source .MuiFilledInput-root.Mui-focused {
+  border-color: var(--kt-pri);
+  background: var(--kt-sf0);
+}
+.kt-translation-panel--embedded .kt-translation-source .MuiFilledInput-root {
+  background: var(--kt-sf0);
+}
+.kt-translation-panel--embedded .kt-translation-source .MuiFilledInput-root:not(.Mui-disabled, .Mui-focused, .Mui-error):hover {
+  border-color: var(--kt-linev);
+  background: var(--kt-sf0);
+}
 .kt-translation-panel__body .MuiFilledInput-root {
-  border-radius: var(--kt-radius-control, 10px);
+  border-radius: var(--kt-radius-surface, 12px);
 }
 .kt-translation-panel__body .MuiInputBase-input {
   font-size: var(--kt-text-body, 14px);
@@ -312,26 +348,29 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   color: var(--kt-pri);
 }
 
-/* Editorial selectable reading block — shared surface, hairline separation. */
+/* Borderless surface result blocks without inner double borders. */
 .kt-translation-result {
   position: relative;
   display: flow-root;
   min-width: 0;
-  padding: 10px 2px;
+  padding: 10px 12px;
   border: 0;
-  border-top: 1px solid var(--kt-linev);
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--kt-radius-surface, 12px);
+  background: var(--kt-sf1);
   color: var(--kt-on);
 }
-.kt-translation-result:first-of-type {
-  border-top: 0;
-  padding-top: 4px;
+.kt-translation-panel--embedded .kt-translation-result {
+  background: var(--kt-sf0);
 }
-.kt-translation-result--error {
+.kt-translation-result--error,
+.kt-translation-panel--embedded .kt-translation-result--error {
   padding: 0;
   border: 0;
   background: transparent;
+}
+.kt-translation-result__error-service {
+  font-weight: 600;
+  margin-inline-end: 6px;
 }
 .kt-translation-result__bar {
   display: flex;
@@ -345,6 +384,12 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+.kt-translation-result__service {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 .kt-translation-result__label {
@@ -402,6 +447,10 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   width: fit-content;
   max-width: 100%;
 }
+.kt-translation-dict__tabs .MuiTab-root,
+.kt-translation-dict__tabs .MuiTab-root.Mui-selected {
+  font-weight: 500;
+}
 .kt-translation-dict__heading {
   margin: 0 0 8px;
   color: var(--kt-onv);
@@ -432,6 +481,25 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   font-size: var(--kt-text-sm, 13px);
   font-weight: 600;
   margin-inline-end: 6px;
+}
+.kt-dict-forms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 10px;
+  font-size: var(--kt-text-sm, 13px);
+  line-height: 1.5;
+}
+.kt-dict-forms__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--kt-on);
+}
+.kt-dict-forms__item {
+  color: var(--kt-on);
+  font-weight: 400;
 }
 .kt-dict-example {
   font-size: var(--kt-text-body, 14px);
@@ -467,18 +535,78 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   color: var(--kt-on);
   font-weight: 500;
 }
+.kt-list-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--kt-radius-sm, 6px);
+  background: transparent;
+  color: var(--kt-pri);
+  font: inherit;
+  font-size: var(--kt-text-sm, 13px);
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+@media (hover: hover) {
+  .kt-list-toggle-btn:hover {
+    background: color-mix(in oklab, var(--kt-pri) 10%, transparent);
+  }
+}
+.kt-list-toggle-btn:focus-visible {
+  outline: 2px solid var(--kt-pri);
+  outline-offset: 2px;
+}
+
 .kt-sug-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .kt-sug-list__item {
-  padding: 6px 0;
+  padding: 2px 0;
   border-bottom: 1px solid var(--kt-linev);
 }
 .kt-sug-list__item:last-child {
   border-bottom: 0;
   padding-bottom: 0;
+}
+.kt-sug-list__btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--kt-radius-control, 10px);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+@media (hover: hover) {
+  .kt-sug-list__btn:hover {
+    background: var(--kt-sf1);
+    background: color-mix(in oklab, var(--kt-on) 5%, transparent);
+  }
+}
+.kt-sug-list__btn:focus-visible {
+  outline: 2px solid var(--kt-pri);
+  outline-offset: -2px;
+  background: color-mix(in oklab, var(--kt-pri) 8%, transparent);
+}
+.kt-sug-list__static {
+  padding: 6px 8px;
+}
+.kt-sug-list__copy {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .kt-sug-list__term {
   color: var(--kt-on);
@@ -491,5 +619,44 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   color: var(--kt-onv);
   font-size: var(--kt-text-sm, 13px);
   line-height: 1.5;
+}
+.kt-sug-list__arrow {
+  flex: none;
+  font-size: 18px;
+  color: var(--kt-onv);
+  opacity: 0.6;
+  transition: opacity var(--kt-dur, 150ms) var(--kt-ease, ease-out),
+    color var(--kt-dur, 150ms) var(--kt-ease, ease-out),
+    transform var(--kt-dur, 150ms) var(--kt-ease, ease-out);
+}
+@media (hover: hover) {
+  .kt-sug-list__btn:hover .kt-sug-list__arrow {
+    opacity: 1;
+    color: var(--kt-on);
+  }
+}
+.kt-sug-list__btn:focus-visible .kt-sug-list__arrow {
+  opacity: 1;
+  color: var(--kt-pri);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) {
+    .kt-sug-list__btn:hover .kt-sug-list__arrow {
+      transform: translateX(2px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-sug-list__btn,
+  .kt-sug-list__arrow,
+  .kt-list-toggle-btn {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .kt-translation-toolbar__select .kt-m3-select__trigger,
+  .kt-translation-source .MuiFilledInput-root {
+    border-color: CanvasText;
+  }
 }
 `;

@@ -179,7 +179,11 @@ export default function AiDictCont({
   if (loading && !markdown) {
     return (
       <Box>
-        <PanelShimmer label={i18n("popup_translating")} />
+        <PanelShimmer
+          variant="dict"
+          showHeadword
+          label={i18n("popup_translating")}
+        />
         <Box sx={{ mt: 0.75, display: "flex", justifyContent: "flex-end" }}>
           <Button size="small" variant="text" onClick={handleStop}>
             {i18n("stop_generating")}

@@ -48,8 +48,10 @@ export default function FloatingPanel({
   width,
   viewport,
   bodySx,
+  scrollResetKey,
 }) {
   const panel = useRef(null);
+  const bodyRef = useRef(null);
   const origin = useRef(null);
   const lastMove = useRef(null);
   const keyMovePending = useRef(false);
@@ -105,6 +107,10 @@ export default function FloatingPanel({
   }, []);
 
   useEffect(() => () => flushKeyMove(), [flushKeyMove]);
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [scrollResetKey]);
 
   const move = (x, y) => {
     const next = {
@@ -263,7 +269,9 @@ export default function FloatingPanel({
           {actions}
         </Box>
         <Box
+          ref={bodyRef}
           sx={{
+            flex: "1 1 auto",
             overflowY: "auto",
             overscrollBehavior: "contain",
             scrollbarWidth: "auto",

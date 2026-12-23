@@ -40,7 +40,7 @@ function DictBody({ text, setCopyText, setRealWord, dict, i18n, onRetry }) {
   const uiTrans = useMemo(() => dict.uiTrans(data, i18n), [data, dict, i18n]);
 
   if (loading) {
-    return <PanelShimmer label={i18n("popup_loading")} />;
+    return <PanelShimmer variant="dict" label={i18n("popup_loading")} />;
   }
 
   if (error) {
