@@ -746,15 +746,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
         [name]: value,
       };
 
-      if (name === "batchPromptSlug" && prompt) {
-        newData.systemPrompt = prompt.systemPrompt;
-      }
-
-      if (name === "nobatchPromptSlug" && prompt) {
-        newData.nobatchPrompt = prompt.systemPrompt;
-        newData.nobatchUserPrompt = prompt.userPrompt;
-      }
-
       if (name === "subtitlePromptSlug" && prompt) {
         newData.subtitlePrompt = prompt.systemPrompt;
       }
@@ -1255,13 +1246,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     url,
   ]);
 
-  const effectiveKeyHelper = useMemo(() => {
-    const parts = [];
-    if (requiresKey && isKeyEmpty) parts.push(i18n("api_key_missing_tip"));
-    if (keyHelper) parts.push(keyHelper);
-    return parts.join(" ");
-  }, [i18n, isKeyEmpty, keyHelper, requiresKey]);
-
   const headerMetaParts = [apiType, getApiCategoryLabel(apiType, i18n)];
   if (API_SPE_TYPES.sponsors.has(apiType)) {
     headerMetaParts.push(i18n("api_sponsor"));
@@ -1464,7 +1448,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                   ? { "aria-label": i18n("api_key") }
                   : undefined
               }
-              helperText={effectiveKeyHelper || undefined}
+              helperText={keyHelper || undefined}
             />
           </Box>
         </Box>
@@ -2042,6 +2026,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                 size="small"
                 label={i18n("custom_header")}
                 name="customHeader"
+                validateMode="json"
                 value={customHeader}
                 onChange={handleChange}
                 maxRows={10}
@@ -2051,6 +2036,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                 size="small"
                 label={i18n("custom_body")}
                 name="customBody"
+                validateMode="json"
                 value={customBody}
                 onChange={handleChange}
                 maxRows={10}

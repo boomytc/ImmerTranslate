@@ -102,11 +102,9 @@ function SyncStatusBar({ open, onSkip }) {
             bgcolor: "var(--kt-sf0)",
             color: "var(--kt-on)",
             fontSize: "var(--kt-text-sm, 13px)",
-            boxShadow:
-              "0 6px 20px color-mix(in oklab, var(--kt-on) 12%, transparent)",
+            boxShadow: "var(--kt-shadow-card)",
           }}
         >
-          <span className="kt-ai-pulse-dot" aria-hidden="true" />
           <span>{i18n("syncing_required_data")}</span>
           <Button
             size="small"

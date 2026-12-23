@@ -335,14 +335,29 @@ export default function TranCont({
         {errorText ? (
           <Alert severity="error">{errorText}</Alert>
         ) : trText ? (
-          <Stack direction="row" spacing={1} alignItems="flex-start">
+          <Stack spacing={0.5}>
             {loading && (
-              <span
-                className="kt-ai-pulse-dot"
-                role="status"
-                aria-label={i18n("popup_translating")}
-                style={{ marginTop: "0.45em" }}
-              />
+              <div className="kt-translation-result__bar">
+                <span
+                  className="kt-translation-result__streaming"
+                  role="status"
+                >
+                  {i18n("ai_streaming_status")}
+                </span>
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={handleStopStreaming}
+                  sx={{
+                    minWidth: "auto",
+                    px: 0.75,
+                    minHeight: 26,
+                    fontSize: 12,
+                  }}
+                >
+                  {i18n("stop_generating")}
+                </Button>
+              </div>
             )}
             <div className="kt-translation-result__text">{trText}</div>
           </Stack>
@@ -397,37 +412,22 @@ export default function TranCont({
       ) : (
         <>
           {(showHeaderBar || hasActions || isStreamingText) && (
-            <div
-              className={`kt-translation-result__bar${
-                !showHeaderBar ? " kt-translation-result__bar--floating" : ""
-              }`}
-            >
-              {showHeaderBar ? (
-                <span className="kt-translation-result__meta">
+            <div className="kt-translation-result__bar">
+              <span className="kt-translation-result__meta">
+                {showHeaderBar && (
                   <span className="kt-translation-result__label">
                     {displayName}
                   </span>
-                  {isStreamingText && (
-                    <span
-                      className="kt-translation-result__streaming"
-                      role="status"
-                    >
-                      <span className="kt-ai-pulse-dot" aria-hidden="true" />
-                      {i18n("ai_streaming_status")}
-                    </span>
-                  )}
-                </span>
-              ) : (
-                isStreamingText && (
+                )}
+                {isStreamingText && (
                   <span
                     className="kt-translation-result__streaming"
                     role="status"
                   >
-                    <span className="kt-ai-pulse-dot" aria-hidden="true" />
                     {i18n("ai_streaming_status")}
                   </span>
-                )
-              )}
+                )}
+              </span>
               {(hasActions || isStreamingText) && (
                 <Stack
                   className="kt-translation-result__actions"

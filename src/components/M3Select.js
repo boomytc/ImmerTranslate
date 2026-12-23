@@ -66,6 +66,14 @@ const M3_SELECT_CSS = String.raw`
   cursor: not-allowed;
 }
 
+.kt-m3-select__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
 .kt-m3-select__label {
   flex: 1 1 auto;
   min-width: 0;
@@ -100,7 +108,7 @@ const M3_SELECT_CSS = String.raw`
   border: 1px solid var(--kt-line);
   background: var(--kt-sf0);
   color: var(--kt-on);
-  box-shadow: 0 12px 28px color-mix(in oklab, var(--kt-on) 14%, transparent);
+  box-shadow: var(--kt-shadow-menu);
   transform-origin: top center;
   animation: kt-m3-select-in 140ms var(--kt-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
@@ -162,6 +170,7 @@ const M3_SELECT_CSS = String.raw`
   padding: 5px 8px;
   border-radius: 7px;
   font-size: var(--kt-text-sm, 13px);
+  font-weight: 500;
   line-height: 1.35;
   color: var(--kt-on);
   cursor: pointer;
@@ -176,7 +185,6 @@ const M3_SELECT_CSS = String.raw`
 .kt-m3-select__option[aria-selected="true"] {
   background: var(--kt-pric);
   color: var(--kt-onpric);
-  font-weight: 500;
 }
 
 .kt-m3-select__option[aria-disabled="true"] {
@@ -223,6 +231,7 @@ function normalizeOptions(options = []) {
       ? {
           value: option.value,
           label: option.label ?? String(option.value ?? ""),
+          icon: option.icon ?? null,
           group: option.group || "",
           disabled: Boolean(option.disabled),
           keywords: option.keywords || "",
@@ -230,6 +239,7 @@ function normalizeOptions(options = []) {
       : {
           value: option,
           label: String(option),
+          icon: null,
           group: "",
           disabled: false,
           keywords: "",
@@ -531,6 +541,11 @@ export default function M3Select({
                     }}
                     onClick={() => commitOption(option)}
                   >
+                    {option.icon && (
+                      <span className="kt-m3-select__icon" aria-hidden="true">
+                        {option.icon}
+                      </span>
+                    )}
                     <span className="kt-m3-select__option-copy">
                       {option.label}
                     </span>
@@ -574,6 +589,11 @@ export default function M3Select({
         }}
         onKeyDown={handleKeyDown}
       >
+        {selectedOption?.icon && (
+          <span className="kt-m3-select__icon" aria-hidden="true">
+            {selectedOption.icon}
+          </span>
+        )}
         <span
           className={`kt-m3-select__label ${
             !selectedOption && placeholder

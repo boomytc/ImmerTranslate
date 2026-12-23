@@ -37,7 +37,12 @@ export default function EditorSelect({ sx, ...props }) {
       size="small"
       variant="filled"
       sx={[
-        { "& .MuiFilledInput-root": { minHeight: 40 } },
+        {
+          "& .MuiFilledInput-root": {
+            minHeight: 40,
+            fontFamily: "var(--kt-font-sans)",
+          },
+        },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
       SelectProps={{
@@ -60,13 +65,14 @@ export default function EditorSelect({ sx, ...props }) {
               "& .MuiMenuItem-root": {
                 minHeight: 36,
                 borderRadius: "var(--kt-radius-sm, 6px)",
+                fontFamily: "var(--kt-font-sans)",
                 fontSize: "var(--kt-text-body, 14px)",
+                fontWeight: 500,
                 whiteSpace: "normal",
                 overflowWrap: "anywhere",
                 "&.Mui-selected": {
                   bgcolor: "var(--kt-pric)",
                   color: "var(--kt-onpric)",
-                  fontWeight: 600,
                 },
                 "&.Mui-selected:hover": {
                   bgcolor: "var(--kt-pric)",

@@ -12,7 +12,6 @@ const FloatingButton = forwardRef(function FloatingButton(
     opensMenu = true,
     open = false,
     translated = false,
-    translating = false,
     className = "",
     style,
     ...props
@@ -26,8 +25,7 @@ const FloatingButton = forwardRef(function FloatingButton(
       {...props}
       ref={ref}
       data-translated={translated ? "true" : "false"}
-      data-translating={translating ? "true" : "false"}
-      className={`kt-content-fab ${translating ? "kt-border-beam" : ""} ${
+      className={`kt-content-fab ${
         translated ? "kt-content-fab--translated" : ""
       } ${className}`.trim()}
       style={{

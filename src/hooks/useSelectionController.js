@@ -25,7 +25,7 @@ import {
 import { DEFAULT_FAB, normalizeFabAppearance } from "../config/fab";
 
 // Keep in sync with .KT-tranbtn width/height in views/Selection/styles.js.
-export const TRANBTN_SIZE = DEFAULT_FAB.size;
+const TRANBTN_SIZE = DEFAULT_FAB.size;
 // Leaves room for the ring and drop shadow so the button is not flush-cut at the viewport edge.
 const TRANBTN_VIEWPORT_INSET = 8;
 const TRANBTN_MOUSE_GAP = 12;

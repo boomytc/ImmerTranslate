@@ -153,7 +153,7 @@ export default function InputSetting() {
                   label={i18n("input_trans_start_sign")}
                   onChange={(value) => updateInputRule({ transSign: value })}
                   options={[
-                    { value: "", label: i18n("style_none") },
+                    { value: "", label: i18n("none") },
                     ...OPT_INPUT_TRANS_SIGNS.map((value) => ({
                       value,
                       label: value,

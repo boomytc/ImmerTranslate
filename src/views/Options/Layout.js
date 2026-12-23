@@ -152,6 +152,18 @@ export default function Layout() {
   useEffect(() => {
     const handleGlobalKeyDown = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        const activeModals = Array.from(
+          document.querySelectorAll(
+            '[role="dialog"][aria-modal="true"], .MuiDialog-root [role="dialog"]'
+          )
+        );
+        const hasOtherModal = activeModals.some(
+          (node) =>
+            !node.classList.contains("kt-cmdk-dialog") &&
+            node.getAttribute("aria-hidden") !== "true" &&
+            !node.closest('[aria-hidden="true"]')
+        );
+        if (hasOtherModal) return;
         event.preventDefault();
         setPaletteOpen((prev) => !prev);
       }

@@ -3,16 +3,16 @@ import TextField from "@mui/material/TextField";
 import { useI18n } from "../../hooks/I18n";
 import { SETTINGS_FONT_SIZE } from "./typography";
 
-// 等宽字体集常数，便于排版格式化代码
-const MONO_FONT =
-  'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
-
 function validateCodeText(text, mode, i18n) {
   const trimmed = String(text || "").trim();
   if (!trimmed || !mode) return "";
   if (mode === "json") {
     try {
-      JSON.parse(trimmed);
+      const candidate = trimmed.startsWith("{") ? trimmed : `{${trimmed}}`;
+      const parsed = JSON.parse(candidate);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return i18n("code_invalid_json");
+      }
       return "";
     } catch {
       return i18n("code_invalid_json");
@@ -113,7 +113,7 @@ export default function CodeField({
       InputProps={{
         ...InputProps,
         sx: {
-          fontFamily: MONO_FONT,
+          fontFamily: "var(--kt-font-mono)",
           fontSize: SETTINGS_FONT_SIZE,
           ...(InputProps?.sx || {}),
         },

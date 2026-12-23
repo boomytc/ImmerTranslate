@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Dialog from "@mui/material/Dialog";
 import ApiRoundedIcon from "@mui/icons-material/ApiRounded";
 import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRounded";
 import CloudSyncRoundedIcon from "@mui/icons-material/CloudSyncRounded";
@@ -46,24 +47,13 @@ export default function CommandPalette({ open, onClose }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
-  const lastFocusedRef = useRef(null);
 
   useEffect(() => {
-    if (open) {
-      lastFocusedRef.current = document.activeElement;
-      setQuery("");
-      setActiveIndex(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-      return undefined;
-    }
-    if (
-      lastFocusedRef.current &&
-      typeof lastFocusedRef.current.focus === "function"
-    ) {
-      lastFocusedRef.current.focus({ preventScroll: true });
-      lastFocusedRef.current = null;
-    }
-    return undefined;
+    if (!open) return undefined;
+    setQuery("");
+    setActiveIndex(0);
+    const frameId = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frameId);
   }, [open]);
 
   const groups = useMemo(() => {
@@ -345,8 +335,6 @@ export default function CommandPalette({ open, onClose }) {
     node?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex, open]);
 
-  if (!open) return null;
-
   const runItem = (item) => {
     if (!item) return;
     onClose();
@@ -354,11 +342,6 @@ export default function CommandPalette({ open, onClose }) {
   };
 
   const handleKeyDown = (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-      return;
-    }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (flatItems.length > 0) {
@@ -384,82 +367,103 @@ export default function CommandPalette({ open, onClose }) {
   let cursor = 0;
 
   return (
-    <div
-      className="kt-cmdk-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth={false}
+      scroll="paper"
+      onKeyDown={handleKeyDown}
+      slotProps={{
+        backdrop: {
+          sx: {
+            backgroundColor: "color-mix(in oklab, #000 32%, transparent)",
+            backdropFilter: "blur(4px)",
+          },
+        },
+      }}
+      sx={{
+        "& .MuiDialog-container": {
+          alignItems: "flex-start",
+          padding: "min(12vh, 96px) 16px 24px",
+        },
+      }}
+      PaperProps={{
+        className: "kt-cmdk-dialog",
+        "aria-modal": "true",
+        "aria-label": i18n("cmdk_placeholder"),
+        sx: {
+          m: 0,
+          width: "min(580px, 100%)",
+          maxWidth: "none",
+          maxHeight: "min(72vh, 540px)",
+          borderRadius: "16px",
+          backgroundImage: "none",
+        },
       }}
     >
-      <div
-        className="kt-cmdk-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={i18n("cmdk_placeholder")}
-        onKeyDown={handleKeyDown}
-      >
-        <div className="kt-cmdk-input-row">
-          <SearchRoundedIcon aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="search"
-            className="kt-cmdk-input"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={i18n("cmdk_placeholder")}
-            aria-label={i18n("cmdk_placeholder")}
-          />
-        </div>
-        <div className="kt-cmdk-list" ref={listRef}>
-          {flatItems.length === 0 ? (
-            <div className="kt-cmdk-empty">{i18n("options_no_results")}</div>
-          ) : (
-            filteredGroups.map((group) => (
-              <div key={group.id}>
-                <div className="kt-cmdk-group-label">{group.label}</div>
-                {group.items.map((item) => {
-                  const itemIndex = cursor;
-                  cursor += 1;
-                  const active = itemIndex === activeIndex;
-                  const Icon = item.Icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-cmdk-index={itemIndex}
-                      className={`kt-cmdk-item ${
-                        active ? "kt-cmdk-item--active" : ""
-                      }`.trim()}
-                      onMouseEnter={() => setActiveIndex(itemIndex)}
-                      onClick={() => runItem(item)}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{item.label}</span>
-                      {item.meta && (
-                        <span className="kt-cmdk-item__meta">{item.meta}</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))
-          )}
-        </div>
-        <div className="kt-cmdk-footer">
-          <span>
-            <kbd>↑↓</kbd>
-            {i18n("cmdk_hint_navigate")}
-          </span>
-          <span>
-            <kbd>↵</kbd>
-            {i18n("cmdk_hint_open")}
-          </span>
-          <span>
-            <kbd>Esc</kbd>
-            {i18n("cmdk_hint_close")}
-          </span>
-        </div>
+      <div className="kt-cmdk-input-row">
+        <SearchRoundedIcon aria-hidden="true" />
+        <input
+          ref={inputRef}
+          type="search"
+          autoFocus
+          className="kt-cmdk-input"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={i18n("cmdk_placeholder")}
+          aria-label={i18n("cmdk_placeholder")}
+        />
       </div>
-    </div>
+      <div className="kt-cmdk-list" ref={listRef}>
+        {flatItems.length === 0 ? (
+          <div className="kt-cmdk-empty">{i18n("options_no_results")}</div>
+        ) : (
+          filteredGroups.map((group) => (
+            <div key={group.id}>
+              <div className="kt-cmdk-group-label">{group.label}</div>
+              {group.items.map((item) => {
+                const itemIndex = cursor;
+                cursor += 1;
+                const active = itemIndex === activeIndex;
+                const Icon = item.Icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-cmdk-index={itemIndex}
+                    className={`kt-cmdk-item ${
+                      active ? "kt-cmdk-item--active" : ""
+                    }`.trim()}
+                    onMouseEnter={() => setActiveIndex(itemIndex)}
+                    onClick={() => runItem(item)}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span>{item.label}</span>
+                    {item.meta && (
+                      <span className="kt-cmdk-item__meta">{item.meta}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
+      <div className="kt-cmdk-footer">
+        <span>
+          <kbd>↑↓</kbd>
+          {i18n("cmdk_hint_navigate")}
+        </span>
+        <span>
+          <kbd>↵</kbd>
+          {i18n("cmdk_hint_open")}
+        </span>
+        <span>
+          <kbd>Esc</kbd>
+          {i18n("cmdk_hint_close")}
+        </span>
+      </div>
+    </Dialog>
   );
 }

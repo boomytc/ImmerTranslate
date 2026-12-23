@@ -505,10 +505,7 @@ export default function MouseHoverSetting() {
           </ExpandInFlow>
 
           <SettingsAdvanced rows label={i18n("settings_detailed_controls")}>
-            <SettingsRow
-              label={`${i18n("trigger_trans_shortcut")} 2`}
-              description={i18n("mousehover_key_help")}
-            >
+            <SettingsRow label={`${i18n("trigger_trans_shortcut")} 2`}>
               <ShortcutInput
                 compact
                 value={mouseHoverKey2}
@@ -517,10 +514,7 @@ export default function MouseHoverSetting() {
                 label={`${i18n("trigger_trans_shortcut")} 2`}
               />
             </SettingsRow>
-            <SettingsRow
-              label={`${i18n("mousehover_hold_key")} 2`}
-              description={i18n("mousehover_hold_key_helper")}
-            >
+            <SettingsRow label={`${i18n("mousehover_hold_key")} 2`}>
               <SettingsSwitch
                 checked={mouseHoverKey2Hold}
                 label={`${i18n("mousehover_hold_key")} 2`}

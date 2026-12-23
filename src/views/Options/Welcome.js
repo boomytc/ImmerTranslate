@@ -65,7 +65,6 @@ export default function Welcome() {
   const { allTextStyles = [] } = useAllTextStyles();
 
   const [step, setStep] = useState(0);
-  const [sweepKey, setSweepKey] = useState(0);
   const [lookupOpen, setLookupOpen] = useState(true);
   const [lookupMode, setLookupMode] = useState("word");
   const [providerType, setProviderType] = useState(OPT_TRANS_OPENAI);
@@ -106,7 +105,6 @@ export default function Welcome() {
   );
 
   const handleSelectStyle = async (slug) => {
-    setSweepKey((prev) => prev + 1);
     try {
       await rules.put(GLOBAL_KEY, { textStyle: slug });
     } catch (err) {
@@ -222,12 +220,7 @@ export default function Welcome() {
                     {i18n("style_stage_source")}
                   </p>
                   <p className="kt-style-stage__translation">
-                    <span
-                      key={sweepKey}
-                      className={`${previewClass || ""} ${
-                        sweepKey > 0 ? "kt-glyph-sweep" : ""
-                      }`.trim()}
-                    >
+                    <span className={previewClass}>
                       {i18n("style_stage_translation")}
                     </span>
                   </p>
@@ -352,20 +345,26 @@ export default function Welcome() {
                 </h1>
                 <p className="kt-welcome-desc">{i18n("welcome_step_3_desc")}</p>
               </div>
-              <section className="kt-overview-strip" style={{ margin: 0 }}>
-                <div className="kt-overview-strip__status">
-                  <span className="kt-overview-strip__dot" aria-hidden="true" />
-                  <span className="kt-overview-strip__title">
-                    {i18n("welcome_free_ready")}
-                  </span>
-                  <span className="kt-overview-strip__meta">
-                    {i18n("overview_ready_count").replace(
-                      "{count}",
-                      String(usableApis.length)
-                    )}
-                  </span>
-                </div>
-              </section>
+              {usableApis.length === 0 && (
+                <section
+                  className="kt-overview-strip kt-overview-strip--warn"
+                  style={{ margin: 0 }}
+                  role="status"
+                >
+                  <div className="kt-overview-strip__status">
+                    <span
+                      className="kt-overview-strip__dot"
+                      aria-hidden="true"
+                    />
+                    <span className="kt-overview-strip__title">
+                      {i18n("overview_setup_needed")}
+                    </span>
+                    <span className="kt-overview-strip__meta">
+                      {i18n("fab_no_keyed_provider")}
+                    </span>
+                  </div>
+                </section>
+              )}
               <Stack spacing={1.5}>
                 <strong style={{ fontSize: "0.9rem" }}>
                   {i18n("welcome_byok_title")}

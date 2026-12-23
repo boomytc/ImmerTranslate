@@ -131,6 +131,10 @@ export const SETTINGS_I18N = {
     zh: `项目主页`,
     en: `Homepage`,
   },
+  view_github_repo: {
+    zh: `查看 GitHub 仓库`,
+    en: `View GitHub repository`,
+  },
   quick_toggles: {
     zh: `快捷开关`,
     en: `Quick toggles`,
@@ -271,10 +275,6 @@ export const SETTINGS_I18N = {
     zh: `立即清空本机已缓存的翻译结果，后续翻译将重新请求接口`,
     en: `Remove all locally cached translations immediately`,
   },
-  rules_selectors_section: {
-    zh: `CSS 选择器与节点匹配`,
-    en: `CSS selectors & DOM matching`,
-  },
   rules_personal_empty_title: {
     zh: `还没有个人网站规则`,
     en: `No personal rules yet`,
@@ -351,10 +351,6 @@ export const SETTINGS_I18N = {
     zh: `划词`,
     en: `Select`,
   },
-  tranbox_empty_hint: {
-    zh: `输入或粘贴文本开始翻译，按 Ctrl/⌘ + Enter 立即提交`,
-    en: `Type or paste text to translate. Press Ctrl/⌘ + Enter to submit.`,
-  },
   ai_streaming_status: {
     zh: `正在生成…`,
     en: `Generating…`,
@@ -362,10 +358,6 @@ export const SETTINGS_I18N = {
   domain_chip_placeholder: {
     zh: `输入域名或规则，回车添加`,
     en: `Enter a domain or pattern, then press Enter`,
-  },
-  domain_chip_add: {
-    zh: `添加`,
-    en: `Add`,
   },
   domain_chip_remove: {
     zh: `移除 {name}`,
@@ -386,14 +378,6 @@ export const SETTINGS_I18N = {
   domain_chip_undo: {
     zh: `撤销`,
     en: `Undo`,
-  },
-  domain_chip_wildcard: {
-    zh: `通配`,
-    en: `Wildcard`,
-  },
-  domain_chip_exact: {
-    zh: `域名`,
-    en: `Domain`,
   },
   shortcut_listening_hint: {
     zh: `请按下组合键，Esc 取消`,
@@ -530,10 +514,6 @@ export const SETTINGS_I18N = {
   sync_encrypt_key_set: {
     zh: `已设置`,
     en: `Set`,
-  },
-  sync_encrypt_key_unset: {
-    zh: `未设置`,
-    en: `Not set`,
   },
   export_share_code: {
     zh: `导出配置分享码`,
@@ -706,10 +686,6 @@ export const SETTINGS_I18N = {
   welcome_step_3_desc: {
     zh: `免钥翻译开箱即用，也可在这里快速填入自己的 AI Key。`,
     en: `Free translation works out of the box, or add your own AI API key below.`,
-  },
-  welcome_free_ready: {
-    zh: `免钥翻译已就绪`,
-    en: `Free translation ready`,
   },
   welcome_byok_title: {
     zh: `快速接入 AI 翻译（可选）`,

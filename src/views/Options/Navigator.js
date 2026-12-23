@@ -159,48 +159,42 @@ export default function Navigator({
         <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <nav className="kt-options-nav" aria-label={i18n("setting")}>
-        {visibleGroups.length ? (
-          visibleGroups.map((group) => {
-            const groupLabelId = group.label
-              ? `kt-options-nav-group-${group.id}`
-              : undefined;
-            return (
-              <div className="kt-options-nav__group" key={group.id}>
-                {group.label && (
-                  <div
-                    id={groupLabelId}
-                    className="kt-options-nav__label"
-                    role="presentation"
-                  >
-                    {group.label}
-                  </div>
-                )}
-                <ul
-                  className="kt-options-nav__list"
-                  aria-labelledby={groupLabelId}
+        {visibleGroups.map((group) => {
+          const groupLabelId = group.label
+            ? `kt-options-nav-group-${group.id}`
+            : undefined;
+          return (
+            <div className="kt-options-nav__group" key={group.id}>
+              {group.label && (
+                <div
+                  id={groupLabelId}
+                  className="kt-options-nav__label"
+                  role="presentation"
                 >
-                  {group.items.map(([id, label, path, Icon]) => (
-                    <li key={id}>
-                      <NavLink
-                        className="kt-options-nav__link"
-                        to={path}
-                        end={path === "/"}
-                        onClick={compact ? () => onClose?.(false) : undefined}
-                      >
-                        <Icon aria-hidden="true" />
-                        <span>{label}</span>
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })
-        ) : (
-          <div className="kt-options-nav__empty">
-            {i18n("options_no_results")}
-          </div>
-        )}
+                  {group.label}
+                </div>
+              )}
+              <ul
+                className="kt-options-nav__list"
+                aria-labelledby={groupLabelId}
+              >
+                {group.items.map(([id, label, path, Icon]) => (
+                  <li key={id}>
+                    <NavLink
+                      className="kt-options-nav__link"
+                      to={path}
+                      end={path === "/"}
+                      onClick={compact ? () => onClose?.(false) : undefined}
+                    >
+                      <Icon aria-hidden="true" />
+                      <span>{label}</span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </nav>
       <footer className="kt-options-sidebar__footer">
         <NavLink

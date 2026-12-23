@@ -199,7 +199,6 @@ const MENU_CSS = String.raw`
 .yt-kt-option[aria-checked="true"] {
   background: rgba(114, 190, 248, 0.16);
   color: #D6ECFE;
-  font-weight: 500;
 }
 
 .yt-kt-check {

@@ -4,11 +4,6 @@ const M3_COLORS = {
     onPrimary: "#FFFFFF",
     primaryContainer: "#E3F0FC",
     onPrimaryContainer: "#093257",
-    // Keep secondaryContainer aliased to primaryContainer to avoid competing active accents.
-    secondaryContainer: "#E3F0FC",
-    onSecondaryContainer: "#093257",
-    tertiaryContainer: "#DCFCE7",
-    onTertiaryContainer: "#14532D",
     error: "#B42318",
     errorContainer: "#FEE4E2",
     onErrorContainer: "#7A271A",
@@ -38,10 +33,6 @@ const M3_COLORS = {
     onPrimary: "#08243D",
     primaryContainer: "#133A5C",
     onPrimaryContainer: "#D6ECFE",
-    secondaryContainer: "#133A5C",
-    onSecondaryContainer: "#D6ECFE",
-    tertiaryContainer: "#123826",
-    onTertiaryContainer: "#C6F6D5",
     error: "#F8A39D",
     errorContainer: "#531B18",
     onErrorContainer: "#FEE4E2",
@@ -84,10 +75,6 @@ export function createM3CssVariables(colors) {
     "--kt-onpri": colors.onPrimary,
     "--kt-pric": colors.primaryContainer,
     "--kt-onpric": colors.onPrimaryContainer,
-    "--kt-secc": colors.secondaryContainer,
-    "--kt-onsecc": colors.onSecondaryContainer,
-    "--kt-terc": colors.tertiaryContainer,
-    "--kt-onterc": colors.onTertiaryContainer,
     "--kt-grn": colors.success,
     "--kt-grnc": colors.successContainer,
     "--kt-ongrnc": colors.onSuccessContainer,
@@ -341,8 +328,7 @@ export const M3_GLOBAL_CSS = String.raw`
   align-items: flex-start;
   gap: var(--kt-space-xs, 8px);
   padding: var(--kt-space-sm, 12px) var(--kt-space-md, 16px);
-  border: 1px solid var(--kt-linev);
-  border-inline-start: 3px solid var(--kt-warn);
+  border: 1px solid color-mix(in oklab, var(--kt-warn) 18%, transparent);
   border-radius: var(--kt-radius-surface, 12px);
   background: var(--kt-warnc);
   color: var(--kt-onwarnc);
@@ -350,7 +336,6 @@ export const M3_GLOBAL_CSS = String.raw`
 
 .kt-api-key-empty p {
   margin: 0;
-  max-width: 65ch;
   color: inherit;
   font-size: var(--kt-text-sm, 13px);
   font-weight: 500;
@@ -409,20 +394,6 @@ export const M3_GLOBAL_CSS = String.raw`
   100% { background-position: -100% 0; }
 }
 
-@keyframes kt-ai-pulse {
-  0%, 100% { opacity: 0.4; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1); }
-}
-
-@keyframes kt-beam-spin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes kt-glyph-sweep-once {
-  0% { background-position: 140% 0; }
-  100% { background-position: -40% 0; }
-}
-
 @keyframes kt-toast-countdown {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
@@ -446,43 +417,6 @@ export const M3_GLOBAL_CSS = String.raw`
   overflow: hidden;
 }
 
-/* Single-hue cerulean border beam reserved for active translation state. */
-.kt-border-beam {
-  position: relative;
-  overflow: hidden;
-}
-
-.kt-border-beam::before {
-  content: "";
-  position: absolute;
-  inset: -45%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg 260deg,
-    var(--kt-pri) 320deg,
-    transparent 360deg
-  );
-  animation: kt-beam-spin 1.6s linear infinite;
-  pointer-events: none;
-}
-
-/* One-shot subtle shimmer reserved for onboarding first translation reveal. */
-.kt-glyph-sweep {
-  background-image: linear-gradient(
-    110deg,
-    var(--kt-on) 0%,
-    var(--kt-on) 38%,
-    var(--kt-pri) 50%,
-    var(--kt-on) 62%,
-    var(--kt-on) 100%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: kt-glyph-sweep-once 900ms var(--kt-ease, ease-out) 1 both;
-}
-
 .kt-sonner-toast {
   position: relative;
   overflow: hidden;
@@ -494,7 +428,7 @@ export const M3_GLOBAL_CSS = String.raw`
   border: 1px solid var(--kt-linev);
   background: var(--kt-sf0);
   color: var(--kt-on);
-  box-shadow: 0 8px 24px color-mix(in oklab, var(--kt-on) 12%, transparent);
+  box-shadow: var(--kt-shadow-menu);
   font-size: var(--kt-text-sm, 13px);
   line-height: 1.45;
 }
@@ -538,22 +472,9 @@ export const M3_GLOBAL_CSS = String.raw`
 .kt-shimmer-line--md { width: 76%; }
 .kt-shimmer-line--sm { width: 52%; }
 
-.kt-ai-pulse-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--kt-pri);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .kt-shimmer-line {
     animation: kt-shimmer-bg 1.4s linear infinite;
-  }
-
-  .kt-ai-pulse-dot {
-    animation: kt-ai-pulse 1.2s var(--kt-ease, ease-out) infinite;
   }
 }
 
@@ -565,20 +486,6 @@ export const M3_GLOBAL_CSS = String.raw`
 
   .kt-expand-inflow {
     transition: none;
-  }
-
-  .kt-border-beam::before {
-    animation: none;
-    background: var(--kt-pri);
-    opacity: 0.35;
-  }
-
-  .kt-glyph-sweep {
-    animation: none;
-    background-image: none;
-    color: var(--kt-on);
-    -webkit-background-clip: border-box;
-    background-clip: border-box;
   }
 
   .kt-sonner-toast__track {

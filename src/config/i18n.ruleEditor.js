@@ -2,10 +2,6 @@ const messages = {
   title: ["网站规则编辑器", "Site rule editor"],
   open: ["编辑网站规则", "Edit site rules"],
   move: ["拖动主面板（方向键可移动）", "Move editor (or use arrow keys)"],
-  moveInspector: [
-    "拖动副面板（方向键可移动）",
-    "Move selector panel (or use arrow keys)",
-  ],
   closeInspector: ["关闭副面板", "Close selector panel"],
   editSelector: ["编辑定位", "Edit selector"],
   manualAdd: ["手动添加", "Add manually"],

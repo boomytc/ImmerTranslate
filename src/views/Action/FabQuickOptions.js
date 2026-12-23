@@ -373,18 +373,14 @@ export default function FabQuickOptions({
 
       {rule && (
         <div className="kt-content-fab-menu__service-field">
-          <div className="kt-content-fab-menu__row">
-            <span
-              className="kt-content-fab-menu__row-label"
-              id="kt-fab-service-label"
-            >
-              {i18n("translate_service")}
-            </span>
-            {configuredApis.length === 0 ? (
-              <span className="kt-content-fab-menu__row-empty">
-                {i18n("fab_no_keyed_provider")}
+          {configuredApis.length > 0 ? (
+            <div className="kt-content-fab-menu__row">
+              <span
+                className="kt-content-fab-menu__row-label"
+                id="kt-fab-service-label"
+              >
+                {i18n("translate_service")}
               </span>
-            ) : (
               <M3Select
                 compact
                 ariaLabelledBy="kt-fab-service-label"
@@ -393,8 +389,15 @@ export default function FabQuickOptions({
                 options={serviceOptions}
                 onChange={applyService}
               />
-            )}
-          </div>
+            </div>
+          ) : (
+            <span
+              className="kt-content-fab-menu__row-label"
+              id="kt-fab-service-label"
+            >
+              {i18n("translate_service")}
+            </span>
+          )}
           {configuredApis.length === 0 ? (
             <ApiKeyEmptyState
               className="kt-content-fab-menu__empty"

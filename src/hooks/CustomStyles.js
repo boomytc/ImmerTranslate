@@ -9,13 +9,6 @@ const STYLE_SOURCE_BUILTIN = "builtin";
 const STYLE_SOURCE_CUSTOM = "custom";
 const EMPTY_CUSTOM_STYLES = [];
 
-export function getCompactStylePreviewCode(style) {
-  if (style?.source !== STYLE_SOURCE_BUILTIN || style?.isBuiltin !== true) {
-    return "";
-  }
-  return style.styleCode || "";
-}
-
 export function toPersistedCustomStyle(style = {}) {
   return {
     styleSlug: style.styleSlug,

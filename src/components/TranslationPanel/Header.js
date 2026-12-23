@@ -23,7 +23,6 @@ import {
 import { useI18n } from "../../hooks/I18n";
 import { useDarkMode } from "../../hooks/ColorMode";
 import { createMenuKeyDownHandler } from "../../libs/menuFocus";
-import Logo from "../Logo";
 
 function getOverflowMenuPosition(anchor, menu, viewport) {
   const margin = 8;
@@ -159,14 +158,6 @@ export default function TranslationPanelHeader({
       {draggable && (
         <span className="kt-tranbox-header__drag" aria-hidden="true">
           <DragIndicatorRoundedIcon />
-        </span>
-      )}
-
-      {/* Left: logo and brand title (omitted on compact/in-page draggable panels). */}
-      {!compact && !draggable && (
-        <span className="kt-tranbox-header__brand">
-          <Logo size={18} className="kt-tranbox-header__logo" />
-          <span className="kt-tranbox-header__title">{i18n("app_name")}</span>
         </span>
       )}
 

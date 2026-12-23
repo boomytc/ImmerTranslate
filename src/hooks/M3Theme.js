@@ -481,7 +481,6 @@ export default function M3Theme({
               "&.Mui-selected": {
                 backgroundColor: "var(--kt-seg-active, var(--kt-sf0))",
                 color: color.onSurface,
-                fontWeight: 600,
                 boxShadow:
                   "0 0 0 1px var(--kt-seg-active-border, transparent), var(--kt-seg-active-shadow, var(--kt-shadow-card))",
               },
@@ -496,6 +495,7 @@ export default function M3Theme({
               borderRadius: M3_RADIUS_SM,
               color: color.onSurface,
               fontSize: bodySize,
+              fontWeight: 500,
               transition: stateMotion,
               "&:hover": {
                 backgroundColor: color.surfaceLow,
@@ -503,7 +503,6 @@ export default function M3Theme({
               "&.Mui-selected": {
                 backgroundColor: color.primaryContainer,
                 color: color.onPrimaryContainer,
-                fontWeight: 600,
               },
               "&.Mui-selected:hover": {
                 backgroundColor: color.primaryContainer,
@@ -538,7 +537,6 @@ export default function M3Theme({
               "&.Mui-selected": {
                 backgroundColor: color.primaryContainer,
                 color: color.onPrimaryContainer,
-                fontWeight: 600,
               },
               "&.Mui-selected:hover": {
                 backgroundColor: color.primaryContainer,

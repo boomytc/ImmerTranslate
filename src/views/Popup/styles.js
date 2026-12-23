@@ -165,7 +165,6 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-tabs .MuiTab-root.Mui-selected {
   background: var(--kt-seg-active, var(--kt-sf0));
   color: var(--kt-on);
-  font-weight: 600;
   box-shadow: 0 0 0 1px var(--kt-seg-active-border, transparent), var(--kt-seg-active-shadow, var(--kt-shadow-card));
 }
 
@@ -182,10 +181,6 @@ export const POPUP_STYLES = String.raw`
   display: grid;
   place-items: center;
   color: var(--kt-onv);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .kt-popup-loading svg { animation: kt-m3-spin 0.8s linear infinite; }
 }
 
 .kt-popup-hero {
@@ -425,13 +420,13 @@ export const POPUP_STYLES = String.raw`
   border-radius: var(--kt-radius-sm, 6px);
   color: var(--kt-on);
   font-size: var(--kt-text-body, 0.875rem);
+  font-weight: 500;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .kt-popup-language-menu .MuiMenuItem-root.Mui-selected {
   background: var(--kt-pric);
   color: var(--kt-onpric);
-  font-weight: 600;
 }
 @media (hover: hover) {
   .kt-popup-language-menu .MuiMenuItem-root:hover { background: var(--kt-sf1); }
@@ -508,13 +503,11 @@ export const POPUP_STYLES = String.raw`
   display: grid;
   flex: none;
   place-items: center;
-  border: 1px solid var(--kt-linev);
   border-radius: 50%;
   background: var(--kt-sf1);
 }
 .kt-m3-root[data-theme="dark"] .kt-service-logo {
   background: #F4F6FA;
-  border-color: rgb(255 255 255 / 0.16);
 }
 .kt-service-logo img { width: 14px; height: 14px; object-fit: contain; }
 
@@ -536,79 +529,18 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-more-service[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 .kt-popup-model-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   margin-top: 8px;
-  padding: 2px 10px;
-  min-height: 36px;
-  border: 1px solid var(--kt-line);
-  border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf0);
-  cursor: pointer;
-  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-}
-@media (hover: hover) {
-  .kt-popup-model-row:hover {
-    border-color: var(--kt-on);
-    background: var(--kt-sf1);
-  }
-}
-.kt-popup-model-row:focus-within {
-  border-color: var(--kt-pri);
-  background: var(--kt-sf0);
-  box-shadow: 0 0 0 1px var(--kt-pri);
-}
-@media (forced-colors: active) {
-  .kt-popup-model-row:focus-within {
-    outline: 2px solid Highlight;
-    outline-offset: 1px;
-  }
+  min-height: 32px;
 }
 .kt-popup-model-label {
   flex: none;
   font-size: var(--kt-text-sm, 0.8125rem);
   font-weight: 500;
   color: var(--kt-onv);
-}
-.kt-popup-model-select-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  color: var(--kt-on);
-}
-.kt-popup-model-select {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  height: 30px;
-  padding: 0 24px 0 4px;
-  border: 0;
-  border-radius: var(--kt-radius-sm, 6px);
-  background: transparent;
-  color: var(--kt-on);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  font-weight: 600;
-  cursor: pointer;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-  appearance: none;
-  -webkit-appearance: none;
-}
-.kt-m3-root .kt-popup-model-select:focus { outline: none; }
-@supports selector(:focus-visible) {
-  .kt-m3-root .kt-popup-model-select:focus-visible { outline: none; }
-}
-.kt-popup-model-chevron {
-  position: absolute;
-  right: 0;
-  width: 18px;
-  height: 18px;
-  color: var(--kt-onv);
-  pointer-events: none;
 }
 
 .kt-popup-site {
@@ -622,59 +554,6 @@ export const POPUP_STYLES = String.raw`
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.kt-popup-site__select-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  color: var(--kt-on);
-}
-.kt-popup-site__select {
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  padding: 4px 30px 4px 10px;
-  border: 1px solid var(--kt-line);
-  border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf0);
-  color: var(--kt-on);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  font-weight: 600;
-  line-height: 1.4;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  appearance: none;
-  -webkit-appearance: none;
-  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-}
-@media (hover: hover) {
-  .kt-popup-site__select:hover {
-    border-color: var(--kt-on);
-    background: var(--kt-sf1);
-  }
-}
-.kt-popup-site__select:focus-visible {
-  outline: none;
-  border-color: var(--kt-pri);
-  box-shadow: 0 0 0 1px var(--kt-pri);
-}
-@media (forced-colors: active) {
-  .kt-popup-site__select:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 1px;
-  }
-}
-.kt-popup-site__chevron {
-  position: absolute;
-  right: 8px;
-  width: 18px;
-  height: 18px;
-  color: var(--kt-onv);
-  pointer-events: none;
 }
 .kt-popup-site__status {
   flex: none;
@@ -723,10 +602,6 @@ export const POPUP_STYLES = String.raw`
   font-size: var(--kt-text-sm, 0.8125rem);
 }
 
-.kt-popup-site-policy {
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--kt-linev);
-}
 .kt-popup-site-policy__error {
   margin: 0 0 8px;
   padding: 6px 10px;
@@ -776,7 +651,6 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-policy-mode[aria-pressed="true"] {
   background: var(--kt-seg-active, var(--kt-sf0));
   color: var(--kt-on);
-  font-weight: 600;
   box-shadow: 0 0 0 1px var(--kt-seg-active-border, transparent), var(--kt-seg-active-shadow, var(--kt-shadow-card));
 }
 @media (hover: hover) {
@@ -868,11 +742,6 @@ export const POPUP_STYLES = String.raw`
   opacity: 0.5;
   cursor: default;
 }
-.kt-popup-toggle-row__meta {
-  color: var(--kt-onv);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  font-weight: 500;
-}
 
 .kt-popup-disclosure-row { display: flex; align-items: center; }
 .kt-popup-disclosure {
@@ -932,79 +801,6 @@ export const POPUP_STYLES = String.raw`
 .kt-popup-advanced-tools .MuiButton-startIcon { flex: none; }
 .kt-popup-advanced-tools .MuiButton-root:last-child { color: var(--kt-onv); }
 
-.kt-popup-style-chips {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.kt-popup-style-chip {
-  min-width: 0;
-  min-height: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 10px;
-  border: 1px solid var(--kt-line);
-  border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf0);
-  color: var(--kt-on);
-  cursor: pointer;
-  font-size: var(--kt-text-body, 0.875rem);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-}
-@media (hover: hover) {
-  .kt-popup-style-chip:hover {
-    background: var(--kt-sf1);
-    border-color: var(--kt-on);
-  }
-}
-.kt-popup-style-chip[aria-pressed="true"] {
-  border-color: var(--kt-pri);
-  background: var(--kt-pric);
-  color: var(--kt-onpric);
-}
-.kt-popup-style-chip > span {
-  max-width: 100%;
-  font-size: var(--kt-text-body, 0.875rem);
-  line-height: 1.35;
-}
-.kt-popup-style-chip > small {
-  max-width: 100%;
-  color: var(--kt-onv);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  line-height: 1.3;
-}
-.kt-popup-style-chip[aria-pressed="true"] > small { color: inherit; }
-
-.kt-popup-style-more {
-  min-height: 48px;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px 10px;
-  border-color: var(--kt-line);
-  background: var(--kt-sf1);
-  color: var(--kt-pri);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-@media (hover: hover) {
-  .kt-popup-style-more:hover { background: var(--kt-sf2); border-color: var(--kt-on); }
-}
-.kt-popup-style-more svg { width: 18px; height: 18px; flex: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .kt-popup-style-more svg {
-    transition: transform var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-  }
-}
-.kt-popup-style-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-
 .kt-popup-advanced-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -1036,21 +832,24 @@ export const POPUP_STYLES = String.raw`
 
 .kt-popup-display-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
 .kt-popup-display-modes {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
   padding: 2px;
   border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf2);
+  background: var(--kt-seg-track, var(--kt-sf2));
   gap: 2px;
 }
 .kt-popup-display-mode {
+  min-width: 0;
   border: 0;
   border-radius: 7px;
-  padding: 0 9px;
+  padding: 0 8px;
   height: 30px;
   background: transparent;
   color: var(--kt-onv);
@@ -1059,14 +858,17 @@ export const POPUP_STYLES = String.raw`
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
   transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out),
     color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
 .kt-popup-display-mode[aria-pressed="true"] {
-  background: var(--kt-sf0);
+  background: var(--kt-seg-active, var(--kt-sf0));
   color: var(--kt-on);
-  font-weight: 600;
-  box-shadow: var(--kt-shadow-card, 0 1px 2px rgba(20, 24, 31, 0.08));
+  box-shadow: 0 0 0 1px var(--kt-seg-active-border, transparent),
+    var(--kt-seg-active-shadow, var(--kt-shadow-card, 0 1px 2px rgba(20, 24, 31, 0.08)));
 }
 .kt-popup-site__restore-row {
   display: flex;
@@ -1121,12 +923,6 @@ export const POPUP_STYLES = String.raw`
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
-}
-.kt-popup-footer__spacer { flex: 1; }
-.kt-popup-footer .MuiButton-root {
-  min-height: 32px;
-  padding-inline: 10px;
-  font-size: var(--kt-text-sm, 0.8125rem);
 }
 
 .kt-popup-text-panel { padding: 0; }

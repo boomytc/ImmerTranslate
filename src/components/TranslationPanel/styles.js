@@ -67,29 +67,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   cursor: move;
 }
 .kt-tranbox-header__drag svg { width: 18px; height: 18px; }
-.kt-tranbox-header__brand {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow: hidden;
-}
-.kt-tranbox-header__logo {
-  flex: none;
-  border-radius: var(--kt-radius-sm, 6px);
-}
-.kt-tranbox-header__title {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--kt-on);
-  font-size: var(--kt-text-body, 14px);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .kt-tranbox-header__actions {
   display: flex;
   flex: none;
@@ -173,7 +150,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 .kt-tranbox-header__menu button[aria-checked="true"] {
   background: var(--kt-pric);
   color: var(--kt-onpric);
-  font-weight: 600;
 }
 .kt-tranbox-header__menu button:disabled { opacity: 0.5; cursor: default; }
 @media (hover: hover) {
@@ -365,17 +341,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   min-height: 28px;
   margin-bottom: 6px;
 }
-.kt-translation-result__bar--floating {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 0;
-  justify-content: flex-end;
-  float: right;
-  margin-inline-start: 8px;
-  margin-top: -4px;
-  margin-inline-end: -6px;
-}
 .kt-translation-result__meta {
   display: inline-flex;
   align-items: center;
@@ -396,10 +361,10 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   flex: none;
   align-items: center;
   gap: 2px;
+  margin-inline-start: auto;
 }
 .kt-translation-result__text {
   margin: 0;
-  max-width: 65ch;
   color: var(--kt-on);
   font-size: var(--kt-text-body, 14px);
   line-height: 1.6;
@@ -413,12 +378,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   color: var(--kt-onv);
   font-size: var(--kt-text-sm, 13px);
   line-height: 1.5;
-}
-.kt-translation-result__hint {
-  margin: 4px 0 0;
-  color: var(--kt-onv);
-  font-size: var(--kt-text-sm, 13px);
-  line-height: 1.45;
 }
 .kt-translation-result__streaming {
   display: inline-flex;
@@ -464,7 +423,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   padding-inline-start: 18px;
   font-size: var(--kt-text-body, 14px);
   line-height: 1.6;
-  max-width: 65ch;
 }
 .kt-dict-list li + li {
   margin-top: 4px;
@@ -476,7 +434,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
   margin-inline-end: 6px;
 }
 .kt-dict-example {
-  max-width: 65ch;
   font-size: var(--kt-text-body, 14px);
   line-height: 1.6;
 }
@@ -531,7 +488,6 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 }
 .kt-sug-list__desc {
   margin-top: 2px;
-  max-width: 65ch;
   color: var(--kt-onv);
   font-size: var(--kt-text-sm, 13px);
   line-height: 1.5;

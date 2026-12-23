@@ -1,4 +1,5 @@
 import Button from "@mui/material/Button";
+import GitHubIcon from "@mui/icons-material/GitHub";
 import Logo from "../../components/Logo";
 import { useI18n } from "../../hooks/I18n";
 
@@ -44,12 +45,13 @@ export default function About() {
       <div className="kt-about__actions">
         <Button
           component="a"
-          variant="contained"
+          variant="outlined"
+          startIcon={<GitHubIcon fontSize="small" />}
           href={process.env.REACT_APP_HOMEPAGE}
           target="_blank"
           rel="noopener noreferrer"
         >
-          GitHub
+          {i18n("view_github_repo")}
         </Button>
       </div>
     </section>

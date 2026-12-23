@@ -52,6 +52,10 @@ export const I18N = {
   },
   ...SETTINGS_I18N,
   ...RULE_EDITOR_I18N,
+  none: {
+    zh: `无`,
+    en: `None`,
+  },
   app_name: {
     zh: `ImmerTranslate`,
     en: `ImmerTranslate`,
@@ -528,14 +532,6 @@ export const I18N = {
     zh: `需要翻译的目标元素（遵循 CSS 选择器语法；开启自动扫描页面后本项不生效）。`,
     en: `Target elements to translate using CSS selector syntax (ignored when auto page scanning is enabled).`,
   },
-  default_enabled: {
-    zh: `默认开启`,
-    en: `Enabled`,
-  },
-  default_disabled: {
-    zh: `默认关闭`,
-    en: `Disabled`,
-  },
   target_selector: {
     zh: `需翻译节点选择器`,
     en: `Target element selector`,
@@ -948,10 +944,6 @@ export const I18N = {
     zh: `全局隐藏时显示的网站`,
     en: `Sites shown while the button is hidden globally`,
   },
-  selection_translate_site_blocked: {
-    zh: `此站已禁用`,
-    en: `Disabled on this site`,
-  },
   input_dot_switch: {
     zh: `输入框翻译图标`,
     en: `Input translation icon`,
@@ -1191,14 +1183,6 @@ export const I18N = {
   popup_advanced_options: {
     zh: `高级选项`,
     en: `Advanced options`,
-  },
-  popup_all_settings: {
-    zh: `全部设置`,
-    en: `All settings`,
-  },
-  popup_all_styles: {
-    zh: `全部样式`,
-    en: `All styles`,
   },
   popup_collapse: {
     zh: `收起`,
@@ -1540,10 +1524,6 @@ export const I18N = {
     zh: `需要密钥`,
     en: `Key required`,
   },
-  api_key_missing_tip: {
-    zh: `此服务需要配置 API Key 才能使用，请前往对应服务商控制台获取后填入。`,
-    en: `This service requires an API key. Obtain one from the provider console and enter it above.`,
-  },
   service_category_ai: {
     zh: `AI 模型`,
     en: `AI model`,
@@ -1636,10 +1616,6 @@ export const I18N = {
     zh: `启用鼠标悬停翻译`,
     en: `Enable hover translation`,
   },
-  use_mousehover_translation_helper: {
-    zh: `开启后，按当前快捷键或按住方式悬停，会显示译文气泡或双语结果。关闭后不再出现悬停入口。`,
-    en: `When on, hovering with the current shortcut or hold gesture shows a translation bubble or bilingual result. When off, that hover entry stays hidden.`,
-  },
   mousehover_key_help: {
     zh: `快捷键留空时，鼠标悬停即可直接翻译`,
     en: `Leave the shortcut empty to translate directly on hover`,
@@ -1676,10 +1652,6 @@ export const I18N = {
     zh: `翻译整篇文章`,
     en: `Translate the whole article`,
   },
-  mousehover_hold_scope_helper: {
-    zh: `“只翻译当前段”只处理光标所在段落；“翻译最近区域”从鼠标所在位置向上定位到最近的、包含多个文字块的容器；“翻译整篇文章”优先定位到文章或邮件正文，从上到下翻译其中全部内容。`,
-    en: `"Current paragraph only" translates the paragraph under the cursor. "Nearest region" locates the closest container with multiple text blocks above the cursor. "Whole article" prefers the article or mail body and translates all of its content from top to bottom.`,
-  },
   mousehover_hold_display: {
     zh: `按住左键译文显示方式`,
     en: `Hold translation display mode`,
@@ -1691,10 +1663,6 @@ export const I18N = {
   mousehover_hold_display_block: {
     zh: `独立成块`,
     en: `Independent block`,
-  },
-  mousehover_hold_display_helper: {
-    zh: `“独立成块”会把译文显示在原文下方并留出间距，适合邮件、长文对照阅读；“跟随原文行内”与普通悬停翻译一致。`,
-    en: `"Independent block" shows the translation below the original with spacing, ideal for mail and long-form reading. "Inline with original" behaves like the regular hover translation.`,
   },
   mousehover_hold_prevent_click: {
     zh: `按住链接/按钮翻译后，松开不触发点击跳转`,
@@ -1759,10 +1727,6 @@ export const I18N = {
   confirm_action: {
     zh: `确定`,
     en: `Confirm`,
-  },
-  pls_press_shortcut: {
-    zh: `请按下快捷键组合`,
-    en: `Press a shortcut combination`,
   },
   translation_style: {
     zh: `翻译风格`,
@@ -1955,10 +1919,6 @@ export const I18N = {
   custom_styles: {
     zh: `自定义样式`,
     en: `Custom styles`,
-  },
-  builtin_styles: {
-    zh: `内置样式`,
-    en: `Built-in styles`,
   },
   style_preview_translation: {
     zh: `你好，世界`,

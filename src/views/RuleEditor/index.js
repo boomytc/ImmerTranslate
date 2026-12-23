@@ -134,10 +134,9 @@ function CandidateList({ session, state, t }) {
           onChange={(event) =>
             session.selectElement(state.ancestors[Number(event.target.value)])
           }
-          inputProps={{ style: codeStyle }}
         >
           {state.ancestors.map((element, index) => (
-            <MenuItem key={index} value={index} sx={codeStyle}>
+            <MenuItem key={index} value={index}>
               {describeElement(element)}
             </MenuItem>
           ))}
@@ -390,7 +389,6 @@ function Editor({ session }) {
                       bgcolor: "var(--kt-pric)",
                       borderColor: "var(--kt-pri)",
                       color: "var(--kt-onpric)",
-                      fontWeight: 600,
                     },
                     "&.Mui-selected:hover": {
                       bgcolor: "var(--kt-pric)",
@@ -490,11 +488,11 @@ function Editor({ session }) {
                     minHeight: 36,
                     borderRadius: "var(--kt-radius-sm, 6px)",
                     fontSize: "var(--kt-text-body, 14px)",
+                    fontWeight: 500,
                     "&.Mui-focused": { bgcolor: "var(--kt-sf1)" },
                     '&[aria-selected="true"]': {
                       bgcolor: "var(--kt-pric)",
                       color: "var(--kt-onpric)",
-                      fontWeight: 600,
                     },
                     '&[aria-selected="true"].Mui-focused': {
                       bgcolor: "var(--kt-pric)",
@@ -630,12 +628,29 @@ function Editor({ session }) {
                 </EditorSelect>
                 <Stack direction="row" gap={1}>
                   <Button
-                    variant="contained"
-                    color="secondary"
+                    variant="outlined"
+                    color="primary"
                     startIcon={<AdsClickRoundedIcon />}
+                    aria-pressed={!!state.picking}
                     disabled={busy}
                     onClick={() => session.pick()}
-                    sx={{ flex: 1, minWidth: 0 }}
+                    sx={{
+                      flex: 1,
+                      minWidth: 0,
+                      ...(state.picking
+                        ? {
+                            bgcolor: "var(--kt-pric)",
+                            borderColor: "var(--kt-pri)",
+                            color: "var(--kt-onpric)",
+                            "@media (hover: hover)": {
+                              "&:hover": {
+                                bgcolor: "var(--kt-pric)",
+                                borderColor: "var(--kt-pri)",
+                              },
+                            },
+                          }
+                        : {}),
+                    }}
                   >
                     {t("pick")}
                   </Button>
@@ -840,11 +855,26 @@ function Editor({ session }) {
                     />
                     <Button
                       fullWidth
-                      variant="contained"
+                      variant="outlined"
+                      color="primary"
                       disabled={
                         busy || !state.input.trim() || !!state.validation
                       }
                       onClick={() => session.commitInput()}
+                      sx={{
+                        "&:not(.Mui-disabled)": {
+                          bgcolor: "var(--kt-pric)",
+                          borderColor: "var(--kt-pri)",
+                          color: "var(--kt-onpric)",
+                          "@media (hover: hover)": {
+                            "&:hover": {
+                              bgcolor:
+                                "color-mix(in oklab, var(--kt-pri) 16%, var(--kt-pric))",
+                              borderColor: "var(--kt-pri)",
+                            },
+                          },
+                        },
+                      }}
                     >
                       {t(state.editing ? "update" : "add")}
                     </Button>

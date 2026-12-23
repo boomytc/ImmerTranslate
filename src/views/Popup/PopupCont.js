@@ -1110,10 +1110,10 @@ export default function PopupCont({
             {i18n("popup_translate_page")}
           </span>
           <span className="kt-popup-hero__subtitle">
-            {missingApiKey
-              ? i18n("missing_api_key_status")
-              : !canTranslatePage
-                ? i18n("popup_unavailable")
+            {!canTranslatePage
+              ? i18n("popup_unavailable")
+              : missingApiKey
+                ? i18n("popup_disabled")
                 : translationBusy
                   ? i18n("popup_translating")
                   : translationEnabled

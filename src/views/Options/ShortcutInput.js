@@ -19,7 +19,6 @@ export default function ShortcutInput({
   value: keys = [],
   onChange,
   label,
-  helperText,
   compact = false,
   conflictKeys = [],
 }) {
@@ -138,9 +137,7 @@ export default function ShortcutInput({
       }`.trim()}
     >
       <Stack
-        className={`kt-shortcut-input ${
-          compact ? "kt-shortcut-input--compact" : ""
-        } ${isEditing ? "kt-shortcut-input--editing" : "kt-shortcut-input--idle"}`.trim()}
+        className="kt-shortcut-input"
         direction="row"
         alignItems="center"
         spacing={0.5}
@@ -223,13 +220,10 @@ export default function ShortcutInput({
           </IconButton>
         )}
       </Stack>
-      {conflictLabel ? (
+      {conflictLabel && (
         <span className="kt-shortcut-conflict" role="alert">
           {i18n("shortcut_conflict_warning").replace("{name}", conflictLabel)}
         </span>
-      ) : (
-        !compact &&
-        helperText && <span className="kt-shortcut-helper">{helperText}</span>
       )}
     </div>
   );

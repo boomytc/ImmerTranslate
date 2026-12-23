@@ -208,8 +208,8 @@ export default function AiDictCont({
           mt: 1.25,
           mb: 0.75,
         },
-        "& p": { my: 0.75, maxWidth: "65ch" },
-        "& ul, & ol": { pl: 2.5, my: 0.75, maxWidth: "65ch" },
+        "& p": { my: 0.75 },
+        "& ul, & ol": { pl: 2.5, my: 0.75 },
         "& li + li": { mt: 0.35 },
         "& blockquote": {
           m: 0,
@@ -217,7 +217,6 @@ export default function AiDictCont({
           pl: 1.5,
           borderLeft: "2px solid var(--kt-line)",
           color: "var(--kt-onv)",
-          maxWidth: "65ch",
         },
         "& code": {
           px: 0.5,
@@ -242,7 +241,6 @@ export default function AiDictCont({
         <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
           {loading && (
             <span className="kt-translation-result__streaming" role="status">
-              <span className="kt-ai-pulse-dot" aria-hidden="true" />
               {i18n("ai_streaming_status")}
             </span>
           )}

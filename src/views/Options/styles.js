@@ -103,21 +103,6 @@ export const OPTIONS_STYLES = String.raw`
   .kt-options-search:focus-within { outline: 2px solid Highlight; outline-offset: 1px; }
 }
 .kt-options-search svg { width: 18px; height: 18px; flex: none; color: var(--kt-onv); }
-.kt-options-search input {
-  width: 100%;
-  min-height: 34px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--kt-on);
-  font-size: var(--kt-text-body, 0.875rem);
-  line-height: 1.4;
-}
-.kt-options-search input::placeholder { color: var(--kt-onv); opacity: 1; }
-.kt-m3-root .kt-options-search input:focus { outline: none; }
-@supports selector(:focus-visible) {
-  .kt-m3-root .kt-options-search input:focus-visible { outline: none; }
-}
 .kt-options-nav { flex: 1; overflow-y: auto; padding: 4px 10px 16px; }
 .kt-options-nav__group { margin-top: 16px; }
 .kt-options-nav__group:first-child { margin-top: 0; }
@@ -157,15 +142,8 @@ export const OPTIONS_STYLES = String.raw`
 .kt-options-nav__link.active {
   background: var(--kt-pric);
   color: var(--kt-onpric);
-  font-weight: 600;
 }
 .kt-options-nav__link svg { width: 18px; height: 18px; flex: none; }
-.kt-options-nav__empty {
-  padding: 24px 14px;
-  color: var(--kt-onv);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  text-align: center;
-}
 .kt-options-sidebar__footer {
   flex: none;
   display: flex;
@@ -222,13 +200,6 @@ export const OPTIONS_STYLES = String.raw`
   line-height: 1.2;
 }
 .kt-options-page-header h1:lang(zh) { letter-spacing: -0.01em; }
-.kt-options-page-header p {
-  margin: 6px 0 0;
-  max-width: 65ch;
-  color: var(--kt-onv);
-  font-size: var(--kt-text-body, 0.875rem);
-  line-height: 1.5;
-}
 .kt-options-page { min-width: 0; }
 
 .kt-options-page .MuiAlert-root {
@@ -377,7 +348,6 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-settings-row__desc {
   display: block;
   margin-top: 3px;
-  max-width: 60ch;
   color: var(--kt-onv);
   font-size: var(--kt-settings-helper-font-size);
   line-height: 1.45;
@@ -436,7 +406,7 @@ label.kt-settings-row__label { cursor: pointer; }
   z-index: 1;
   min-width: 0;
   min-height: 30px;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   overflow: hidden;
   padding: 4px 10px;
   border: 0;
@@ -458,7 +428,6 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-settings-segmented > button.Mui-selected {
   background: var(--kt-seg-active, var(--kt-sf0));
   color: var(--kt-on);
-  font-weight: 600;
   box-shadow: 0 0 0 1px var(--kt-seg-active-border, transparent), var(--kt-seg-active-shadow, var(--kt-shadow-card));
 }
 @media (hover: hover) {
@@ -527,7 +496,7 @@ label.kt-settings-row__label { cursor: pointer; }
   border-radius: var(--kt-radius-sm, 6px);
   background: var(--kt-sf0);
   color: var(--kt-on);
-  font-family: var(--kt-font-sans);
+  font-family: var(--kt-font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--kt-text-sm, 0.8125rem);
   font-weight: 600;
@@ -582,7 +551,6 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-settings-disclosure__content {
   margin-top: 8px;
   padding: 12px 16px;
-  max-width: 65ch;
   border-inline-start: 2px solid var(--kt-line);
   border-radius: 0 var(--kt-radius-control, 10px) var(--kt-radius-control, 10px) 0;
   background: var(--kt-sf1);
@@ -640,33 +608,6 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-settings-card .MuiSwitch-root { margin-inline: 2px; }
 
 .kt-shortcut-input { width: 100%; min-width: 0; align-items: center; }
-.kt-shortcut-input .MuiTextField-root { min-width: 0; }
-.kt-shortcut-input .MuiFilledInput-root {
-  min-height: 38px;
-  border-radius: var(--kt-radius-control, 10px);
-  background: var(--kt-sf0);
-}
-.kt-shortcut-input--idle .MuiFilledInput-root {
-  border-color: var(--kt-line);
-  cursor: pointer;
-}
-.kt-shortcut-input--idle .MuiFilledInput-input {
-  color: var(--kt-on);
-  cursor: pointer;
-}
-.kt-shortcut-input--editing .MuiFilledInput-root {
-  border-color: var(--kt-pri);
-  box-shadow: 0 0 0 1px var(--kt-pri);
-}
-.kt-shortcut-input .MuiFilledInput-input {
-  font-family: var(--kt-font-sans);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--kt-settings-font-size);
-  font-weight: 600;
-}
-.kt-shortcut-input--compact .MuiFilledInput-input {
-  padding-block: 8px;
-}
 .kt-shortcut-input .MuiIconButton-root { width: 34px; height: 34px; flex: none; }
 
 /* Numeric inputs use tabular numerals in body sans so values stay aligned while editing. */
@@ -768,7 +709,6 @@ label.kt-settings-row__label { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 190px;
 }
 .kt-overview-strip__action { flex: none; margin-inline-start: auto; }
 .kt-overview-strip__link {
@@ -1068,7 +1008,6 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-style-stage__source,
 .kt-style-stage__translation {
   margin: 0;
-  max-width: 65ch;
   font-size: var(--kt-text-heading, 0.9375rem);
   line-height: 1.65;
 }
@@ -1126,10 +1065,10 @@ label.kt-settings-row__label { cursor: pointer; }
   overflow: hidden;
 }
 .kt-subtitle-stage__canvas--dark {
-  background: linear-gradient(180deg, #1b212b 0%, #11151c 100%);
+  background: #161b22;
 }
 .kt-subtitle-stage__canvas--light {
-  background: linear-gradient(180deg, #eff2f6 0%, #dde3ec 100%);
+  background: #eaeef4;
 }
 .kt-subtitle-controls {
   margin-top: 20px;
@@ -1322,12 +1261,6 @@ label.kt-settings-row__label { cursor: pointer; }
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.kt-fab-appearance-refresh {
-  margin: 12px 0 0;
-  color: var(--kt-onv);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  line-height: 1.45;
-}
 
 /* Prompts compact variable insert header */
 .kt-prompt-field-header {
@@ -1383,7 +1316,6 @@ label.kt-settings-row__label { cursor: pointer; }
 }
 .kt-empty-state__desc {
   margin: 0;
-  max-width: 46ch;
   color: var(--kt-onv);
   font-size: var(--kt-text-sm, 0.8125rem);
   line-height: 1.5;
@@ -1522,16 +1454,6 @@ label.kt-settings-row__label { cursor: pointer; }
   font-weight: 600;
   line-height: 1.4;
 }
-.kt-test-connection {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--kt-radius-control, 10px);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  font-weight: 600;
-  line-height: 1.45;
-}
-.kt-test-connection--ok { color: var(--kt-ongrnc); background: var(--kt-grnc); }
-.kt-test-connection--fail { color: var(--kt-onerrc); background: var(--kt-errc); }
 
 .kt-sync-methods {
   display: grid;
@@ -1584,7 +1506,6 @@ label.kt-settings-row__label { cursor: pointer; }
 
 /* Left-aligned editorial spec sheet for About page. */
 .kt-about {
-  max-width: 640px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -1609,7 +1530,6 @@ label.kt-settings-row__label { cursor: pointer; }
 }
 .kt-about__copy p {
   margin: 6px 0 0;
-  max-width: 65ch;
   color: var(--kt-onv);
   font-size: var(--kt-text-body, 0.875rem);
   line-height: 1.55;
@@ -1790,12 +1710,6 @@ label.kt-settings-row__label { cursor: pointer; }
   font-family: var(--kt-font-mono);
   line-height: 1.3;
 }
-.kt-domain-chip__kind {
-  color: var(--kt-onv);
-  font-weight: 700;
-  font-size: 11px;
-}
-.kt-domain-chip__kind--wild { color: var(--kt-pri); }
 .kt-domain-chip__text { overflow-wrap: anywhere; }
 .kt-domain-chip__remove {
   display: inline-grid;
@@ -1824,12 +1738,12 @@ label.kt-settings-row__label { cursor: pointer; }
 }
 .kt-m3-root .kt-domain-chips__input:focus,
 .kt-m3-root .kt-domain-chips__input:focus-visible,
-.kt-m3-root .kt-cmdk-input:focus,
-.kt-m3-root .kt-cmdk-input:focus-visible {
+.kt-cmdk-input:focus,
+.kt-cmdk-input:focus-visible {
   outline: none;
 }
 .kt-domain-chips__input::placeholder {
-  font-family: inherit;
+  font-family: var(--kt-font-sans);
   color: var(--kt-onv);
   opacity: 0.8;
 }
@@ -1878,7 +1792,6 @@ label.kt-settings-row__label { cursor: pointer; }
   color: var(--kt-warn);
   font-weight: 500;
 }
-.kt-shortcut-helper { font-size: var(--kt-settings-helper-font-size); color: var(--kt-onv); }
 
 /* Visual wireframe radio cards */
 .kt-visual-radio-grid {
@@ -1958,17 +1871,14 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-rule-tri-state button[data-tri="inherit"][aria-checked="true"] {
   background: var(--kt-sf2);
   color: var(--kt-on);
-  font-weight: 600;
 }
 .kt-rule-tri-state button[data-tri="true"][aria-checked="true"] {
   background: var(--kt-pri);
   color: var(--kt-onpri);
-  font-weight: 600;
 }
 .kt-rule-tri-state button[data-tri="false"][aria-checked="true"] {
   background: var(--kt-on);
   color: var(--kt-bg);
-  font-weight: 600;
 }
 
 /* Command palette search trigger in Navigator */
@@ -2000,18 +1910,8 @@ label.kt-settings-row__label { cursor: pointer; }
 }
 
 /* Command Palette Modal */
-.kt-cmdk-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1400;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: min(12vh, 96px) 16px 24px;
-  background: color-mix(in oklab, #000 32%, transparent);
-  backdrop-filter: blur(4px);
-}
 .kt-cmdk-dialog {
+  box-sizing: border-box;
   width: min(580px, 100%);
   max-height: min(72vh, 540px);
   display: flex;
@@ -2020,8 +1920,18 @@ label.kt-settings-row__label { cursor: pointer; }
   border-radius: 16px;
   background: var(--kt-sf0);
   color: var(--kt-on);
+  font-family: var(--kt-font-sans);
   box-shadow: var(--kt-shadow-menu);
   overflow: hidden;
+}
+.kt-cmdk-dialog *,
+.kt-cmdk-dialog *::before,
+.kt-cmdk-dialog *::after {
+  box-sizing: border-box;
+}
+.kt-cmdk-dialog input,
+.kt-cmdk-dialog button {
+  font-family: var(--kt-font-sans);
 }
 .kt-cmdk-input-row {
   display: flex;
@@ -2110,8 +2020,8 @@ label.kt-settings-row__label { cursor: pointer; }
 
 /* Setting highlight pulse for CommandPalette jumps */
 @keyframes kt-setting-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--kt-pri) 45%, transparent); background-color: color-mix(in oklab, var(--kt-pric) 55%, transparent); }
-  100% { box-shadow: 0 0 0 6px transparent; background-color: transparent; }
+  0% { background-color: var(--kt-pric); }
+  100% { background-color: transparent; }
 }
 .kt-setting-highlight {
   border-radius: var(--kt-radius-surface, 12px);
@@ -2282,9 +2192,6 @@ label.kt-settings-row__label { cursor: pointer; }
   .kt-overview-strip__fact + .kt-overview-strip__fact {
     padding-inline-start: 0;
     border-inline-start: 0;
-  }
-  .kt-overview-strip__fact dd {
-    max-width: none;
   }
 }
 
