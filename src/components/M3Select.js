@@ -11,220 +11,6 @@ import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownR
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 
-const M3_SELECT_CSS = String.raw`
-.kt-m3-select {
-  position: relative;
-  display: inline-flex;
-  min-width: 0;
-  width: 100%;
-  font-family: var(--kt-font-sans);
-}
-
-.kt-m3-select__trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: var(--kt-radius-control, 10px);
-  border: 1px solid var(--kt-line);
-  background: var(--kt-sf0);
-  color: var(--kt-on);
-  font: inherit;
-  font-size: var(--kt-text-sm, 13px);
-  line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--kt-dur, 150ms) var(--kt-ease, ease-out),
-    background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out),
-    box-shadow var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-}
-
-.kt-m3-select--compact .kt-m3-select__trigger {
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 8px;
-}
-
-.kt-m3-select__trigger:hover:not(:disabled) {
-  border-color: var(--kt-line);
-  background: var(--kt-sf1);
-}
-
-.kt-m3-select__trigger:focus-visible,
-.kt-m3-select[data-open="true"] .kt-m3-select__trigger {
-  outline: none;
-  border-color: var(--kt-pri);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--kt-pri) 18%, transparent);
-}
-
-.kt-m3-select__trigger:disabled {
-  opacity: 0.52;
-  cursor: not-allowed;
-}
-
-.kt-m3-select__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  line-height: 1;
-}
-
-.kt-m3-select__label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kt-m3-select__label--placeholder {
-  color: var(--kt-onv);
-}
-
-.kt-m3-select__chevron {
-  flex: none;
-  color: var(--kt-onv);
-  font-size: 18px;
-  transition: transform var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-}
-
-.kt-m3-select[data-open="true"] .kt-m3-select__chevron {
-  transform: rotate(180deg);
-}
-
-.kt-m3-select__menu {
-  position: fixed;
-  z-index: 2147483647;
-  display: flex;
-  flex-direction: column;
-  min-width: 140px;
-  padding: 4px;
-  border-radius: var(--kt-radius-surface, 12px);
-  border: 1px solid var(--kt-line);
-  background: var(--kt-sf0);
-  color: var(--kt-on);
-  box-shadow: var(--kt-shadow-menu);
-  transform-origin: top center;
-  animation: kt-m3-select-in 140ms var(--kt-ease, cubic-bezier(0.22, 1, 0.36, 1));
-}
-
-.kt-m3-select__menu[data-placement="top"] {
-  transform-origin: bottom center;
-}
-
-@keyframes kt-m3-select-in {
-  from { opacity: 0; transform: scale(0.97) translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
-
-.kt-m3-select__search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--kt-linev);
-  color: var(--kt-onv);
-}
-
-.kt-m3-select__search input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--kt-on);
-  font: inherit;
-  font-size: var(--kt-text-sm, 13px);
-}
-
-.kt-m3-select__list {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.kt-m3-select__group {
-  padding: 6px 8px 3px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--kt-onv);
-}
-
-.kt-m3-select__option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 32px;
-  padding: 5px 8px;
-  border-radius: 7px;
-  font-size: var(--kt-text-sm, 13px);
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--kt-on);
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 110ms var(--kt-ease, ease-out);
-}
-
-.kt-m3-select__option[data-active="true"] {
-  background: var(--kt-sf1);
-}
-
-.kt-m3-select__option[aria-selected="true"] {
-  background: var(--kt-pric);
-  color: var(--kt-onpric);
-}
-
-.kt-m3-select__option[aria-disabled="true"] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.kt-m3-select__option-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kt-m3-select__option-check {
-  flex: none;
-  font-size: 15px;
-  color: var(--kt-pri);
-}
-
-.kt-m3-select__empty {
-  padding: 12px 8px;
-  text-align: center;
-  font-size: var(--kt-text-sm, 13px);
-  color: var(--kt-onv);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kt-m3-select__menu {
-    animation: none;
-  }
-  .kt-m3-select__trigger,
-  .kt-m3-select__chevron,
-  .kt-m3-select__option {
-    transition: none;
-  }
-}
-`;
-
 function normalizeOptions(options = []) {
   return options.map((option) =>
     typeof option === "object" && option !== null
@@ -432,13 +218,29 @@ export default function M3Select({
   }, [open]);
 
   useEffect(() => {
+    if (!open) return;
+    setActiveIndex((prev) => {
+      if (filtered.length === 0) return -1;
+      if (prev >= 0 && prev < filtered.length && !filtered[prev].disabled) {
+        return prev;
+      }
+      return filtered.findIndex((item) => !item.disabled);
+    });
+  }, [filtered, open]);
+
+  useEffect(() => {
     if (!open || activeIndex < 0) return;
     optionRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
   }, [activeIndex, open]);
 
   const moveActive = (step) => {
     if (!filtered.length) return;
-    let next = activeIndex;
+    let next =
+      activeIndex < 0 || activeIndex >= filtered.length
+        ? step > 0
+          ? -1
+          : filtered.length
+        : activeIndex;
     for (let i = 0; i < filtered.length; i += 1) {
       next = (next + step + filtered.length) % filtered.length;
       if (!filtered[next].disabled) {
@@ -507,6 +309,14 @@ export default function M3Select({
       ? rootRef.current?.closest?.(".kt-m3-root") || document.body
       : null;
 
+  const activeOptionId =
+    open &&
+    activeIndex >= 0 &&
+    activeIndex < filtered.length &&
+    !filtered[activeIndex]?.disabled
+      ? `${listboxId}-option-${activeIndex}`
+      : undefined;
+
   const menuNode = open ? (
     <div
       ref={menuRef}
@@ -515,19 +325,35 @@ export default function M3Select({
       style={menuStyle}
       onWheel={(event) => event.stopPropagation()}
     >
-      <style>{M3_SELECT_CSS}</style>
       {searchable && (
         <div className="kt-m3-select__search">
           <SearchRoundedIcon fontSize="small" aria-hidden="true" />
           <input
             ref={searchInputRef}
             type="text"
+            role="combobox"
             value={query}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
+            aria-expanded={open}
+            aria-autocomplete="list"
+            aria-controls={listboxId}
+            aria-activedescendant={activeOptionId}
             onChange={(event) => {
-              setQuery(event.target.value);
-              setActiveIndex(0);
+              const nextQuery = event.target.value;
+              setQuery(nextQuery);
+              const trimmed = nextQuery.trim().toLowerCase();
+              const nextFiltered = trimmed
+                ? normalized.filter(
+                    (item) =>
+                      item.label.toLowerCase().includes(trimmed) ||
+                      String(item.value ?? "")
+                        .toLowerCase()
+                        .includes(trimmed) ||
+                      item.keywords.toLowerCase().includes(trimmed)
+                  )
+                : normalized;
+              setActiveIndex(nextFiltered.findIndex((item) => !item.disabled));
             }}
             onKeyDown={handleKeyDown}
           />
@@ -562,6 +388,7 @@ export default function M3Select({
                 return (
                   <div
                     key={String(option.value)}
+                    id={`${listboxId}-option-${flatIndex}`}
                     ref={(el) => {
                       optionRefs.current[flatIndex] = el;
                     }}
@@ -605,7 +432,6 @@ export default function M3Select({
       className={`kt-m3-select ${compact ? "kt-m3-select--compact" : ""} ${className}`.trim()}
       data-open={open ? "true" : "false"}
     >
-      <style>{M3_SELECT_CSS}</style>
       <button
         id={id}
         ref={triggerRef}
@@ -615,6 +441,7 @@ export default function M3Select({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={!searchable ? activeOptionId : undefined}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}

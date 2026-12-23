@@ -7,8 +7,15 @@
  * @param {React.ReactNode} props.children 内容节点
  * @param {string} [props.className] 附加样式类名
  * @param {string} [props.id] 供 aria-controls 关联的节点 ID
+ * @param {boolean} [props.unmountOnClose=false] 折叠态是否卸载子节点，避免后台请求
  */
-export default function ExpandInFlow({ open, children, className = "", id }) {
+export default function ExpandInFlow({
+  open,
+  children,
+  className = "",
+  id,
+  unmountOnClose = false,
+}) {
   return (
     <div
       id={id}
@@ -17,7 +24,9 @@ export default function ExpandInFlow({ open, children, className = "", id }) {
       aria-hidden={!open}
       inert={!open ? "" : undefined}
     >
-      <div className="kt-expand-inflow__inner">{children}</div>
+      <div className="kt-expand-inflow__inner">
+        {!unmountOnClose || open ? children : null}
+      </div>
     </div>
   );
 }

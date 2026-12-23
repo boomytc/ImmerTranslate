@@ -1125,11 +1125,12 @@ class YouTubeCaptionProvider {
         // 由渲染管理器按 timeupdate/seeked 上报播放窗口，provider 再决定是否触发后续 AI chunk。
         onSubtitleTimeWindow: ({ currentTimeMs, preTrans }) =>
           this.#scheduleAiChunks(currentTimeMs, preTrans),
-        onSubtitleError: () => this.#playerUi.setErrorIndicator(true),
+        onSubtitleError: (error) =>
+          this.#playerUi.setErrorIndicator(true, error),
       },
     });
 
-    this.#playerUi.setErrorIndicator(false);
+    this.#playerUi.setErrorIndicator(false, "");
     this.#managerInstance.start();
     this.#playerUi.showNotification(this.#i18n("subtitle_load_succeed"));
     this.#playerUi.hideYtCaption();
@@ -1142,6 +1143,7 @@ class YouTubeCaptionProvider {
    * @returns {void}
    */
   #destroyManager() {
+    this.#playerUi.setErrorIndicator(false, "");
     this.#playerUi.showYtCaption();
 
     if (!this.#managerInstance) {

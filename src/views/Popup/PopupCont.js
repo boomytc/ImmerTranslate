@@ -1217,7 +1217,7 @@ export default function PopupCont({
               <li key={`${entry}-${index}`}>
                 <span className="kt-popup-blacklist__entry">{entry}</span>
                 <Button
-                  variant="contained"
+                  variant={index === 0 ? "contained" : "outlined"}
                   color="primary"
                   size="small"
                   onClick={() => void handleRemoveBlacklistEntry(entry)}

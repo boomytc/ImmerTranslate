@@ -167,12 +167,14 @@ export default function FabQuickOptions({
     const previous = selectedModel;
     setModelOverride(model);
     void (async () => {
+      let pageUpdated = false;
       try {
         const response = await processActions?.({
           action: MSG_TRANS_SET_MODEL,
           args: { apiSlug: activeApi.apiSlug, model },
         });
         if (response?.error) throw new Error(response.error);
+        pageUpdated = true;
         await updateSetting?.((prev) => ({
           ...prev,
           transApis: (prev?.transApis || []).map((api) =>
@@ -181,6 +183,14 @@ export default function FabQuickOptions({
         }));
       } catch (error) {
         setModelOverride(previous);
+        if (pageUpdated && previous) {
+          void Promise.resolve(
+            processActions?.({
+              action: MSG_TRANS_SET_MODEL,
+              args: { apiSlug: activeApi.apiSlug, model: previous },
+            })
+          ).catch(() => {});
+        }
         reportFailure(error);
       }
     })();

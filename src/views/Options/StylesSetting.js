@@ -31,7 +31,7 @@ import {
   resolveM3Colors,
   resolveM3ThemeMode,
 } from "../../styles/m3";
-import CodeField from "./CodeField";
+import CodeField, { isValidCssText } from "./CodeField";
 import {
   colorToHex,
   hexToRgb,
@@ -49,20 +49,6 @@ const FUN_STYLE_SET = new Set(OPT_STYLE_FUN);
 const UNDERLINE_OPTIONS = ["none", "solid", "dashed", "dotted", "wavy"];
 const AUTO_SAVE_DELAY_MS = 400;
 const DEFAULT_NEW_STYLE_CODE = "color: #2B82D9;";
-
-function isValidCssCode(text) {
-  const trimmed = String(text || "").trim();
-  if (!trimmed) return true;
-  let depth = 0;
-  for (let i = 0; i < trimmed.length; i += 1) {
-    if (trimmed[i] === "{") depth += 1;
-    else if (trimmed[i] === "}") depth -= 1;
-    if (depth < 0) return false;
-  }
-  if (depth !== 0) return false;
-  if (!trimmed.includes("{") && !trimmed.includes(":")) return false;
-  return true;
-}
 
 function VisualStyleBuilder({
   styleCode = "",
@@ -372,6 +358,7 @@ export default function StylesSetting() {
   const lastSyncedSnapshotRef = useRef("");
   const prevUrlSlugRef = useRef(urlStyleSlug);
   const saveTimerRef = useRef(null);
+  const inFlightSaveCountRef = useRef(0);
   const pendingSelectNewRef = useRef(false);
   const shouldFocusNameRef = useRef(false);
   const prevCustomCountRef = useRef(customStyles.length);
@@ -414,7 +401,7 @@ export default function StylesSetting() {
       return;
     }
     const trimmedName = String(candidate.styleName || "").trim();
-    if (!trimmedName || !isValidCssCode(candidate.styleCode)) {
+    if (!trimmedName || !isValidCssText(candidate.styleCode)) {
       return;
     }
     const nextPersisted = toPersistedCustomStyle({
@@ -425,13 +412,24 @@ export default function StylesSetting() {
     if (JSON.stringify(nextPersisted) === JSON.stringify(prevPersisted)) {
       return;
     }
-    persistedRef.current = { ...candidate, styleName: trimmedName };
-    Promise.resolve(
-      updateStyleRef.current(candidate.styleSlug, nextPersisted)
-    ).catch((error) => {
-      kissLog("save custom style", error);
-      alertRef.current.error(i18nRef.current("error_got_some_wrong"));
-    });
+    const nextPersistedDraft = { ...candidate, styleName: trimmedName };
+    inFlightSaveCountRef.current += 1;
+    Promise.resolve(updateStyleRef.current(candidate.styleSlug, nextPersisted))
+      .then(() => {
+        if (draftRef.current?.styleSlug === candidate.styleSlug) {
+          persistedRef.current = nextPersistedDraft;
+        }
+      })
+      .catch((error) => {
+        kissLog("save custom style", error);
+        alertRef.current.error(i18nRef.current("error_got_some_wrong"));
+      })
+      .finally(() => {
+        inFlightSaveCountRef.current = Math.max(
+          0,
+          inFlightSaveCountRef.current - 1
+        );
+      });
   }, []);
 
   const flushPendingSave = useCallback(() => {
@@ -550,15 +548,33 @@ export default function StylesSetting() {
     }
     const switchedSlug =
       draftRef.current?.styleSlug !== selectedStyle.styleSlug;
-    if (
-      switchedSlug ||
-      (selectedSnapshot !== lastSyncedSnapshotRef.current &&
-        !saveTimerRef.current)
-    ) {
+    if (switchedSlug) {
       lastSyncedSnapshotRef.current = selectedSnapshot;
       const next = { ...selectedStyle };
       draftRef.current = next;
       persistedRef.current = next;
+      setDraftStyle(next);
+      setNameError("");
+      setCssError("");
+      return;
+    }
+    if (
+      selectedSnapshot !== lastSyncedSnapshotRef.current &&
+      !saveTimerRef.current &&
+      inFlightSaveCountRef.current === 0
+    ) {
+      lastSyncedSnapshotRef.current = selectedSnapshot;
+      const next = { ...selectedStyle };
+      persistedRef.current = next;
+      const currentDraft = draftRef.current;
+      const hasInvalidDraft =
+        currentDraft &&
+        (!String(currentDraft.styleName || "").trim() ||
+          !isValidCssText(currentDraft.styleCode));
+      if (hasInvalidDraft) {
+        return;
+      }
+      draftRef.current = next;
       setDraftStyle(next);
       setNameError("");
       setCssError("");
@@ -630,7 +646,7 @@ export default function StylesSetting() {
 
   const handleCodeChange = (event) => {
     const value = event.target.value;
-    if (cssError && isValidCssCode(value)) {
+    if (cssError && isValidCssText(value)) {
       setCssError("");
     }
     applyDraftPatch({ styleCode: value }, "debounced");
@@ -638,7 +654,7 @@ export default function StylesSetting() {
 
   const handleCodeBlur = () => {
     const value = String(draftRef.current?.styleCode || "");
-    if (!isValidCssCode(value)) {
+    if (!isValidCssText(value)) {
       setCssError(i18n("code_invalid_css"));
       return;
     }
@@ -656,9 +672,16 @@ export default function StylesSetting() {
     flushPendingSave();
     pendingSelectNewRef.current = true;
     shouldFocusNameRef.current = true;
-    addStyle({
-      styleName: i18n("new_style"),
-      styleCode: DEFAULT_NEW_STYLE_CODE,
+    Promise.resolve(
+      addStyle({
+        styleName: i18n("new_style"),
+        styleCode: DEFAULT_NEW_STYLE_CODE,
+      })
+    ).catch((error) => {
+      pendingSelectNewRef.current = false;
+      shouldFocusNameRef.current = false;
+      kissLog("add custom style", error);
+      alert.error(i18n("error_got_some_wrong"));
     });
   };
 
@@ -667,9 +690,16 @@ export default function StylesSetting() {
     flushPendingSave();
     pendingSelectNewRef.current = true;
     shouldFocusNameRef.current = true;
-    addStyle({
-      styleName: activeDraft.styleName || selectedStyle.styleName,
-      styleCode: activeDraft.styleCode ?? selectedStyle.styleCode ?? "",
+    Promise.resolve(
+      addStyle({
+        styleName: activeDraft.styleName || selectedStyle.styleName,
+        styleCode: activeDraft.styleCode ?? selectedStyle.styleCode ?? "",
+      })
+    ).catch((error) => {
+      pendingSelectNewRef.current = false;
+      shouldFocusNameRef.current = false;
+      kissLog("duplicate custom style", error);
+      alert.error(i18n("error_got_some_wrong"));
     });
   };
 
@@ -691,9 +721,14 @@ export default function StylesSetting() {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
-      draftRef.current = null;
-      persistedRef.current = null;
-      deleteStyle(selectedStyle.styleSlug);
+      try {
+        await deleteStyle(selectedStyle.styleSlug);
+        draftRef.current = null;
+        persistedRef.current = null;
+      } catch (error) {
+        kissLog("delete custom style", error);
+        alert.error(i18n("error_got_some_wrong"));
+      }
     }
   };
 

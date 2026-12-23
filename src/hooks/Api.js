@@ -396,15 +396,26 @@ export function useApiItem(apiSlug) {
     [transApis, apiSlug]
   );
 
-  // 更新当前 API 项的某些属性数据，并防止 Slug 被意外更改
+  // 更新当前 API 项的某些属性数据，并防止 Slug 被意外更改；显式传入 undefined 时移除对应键
   const update = useCallback(
     (updateData) => {
       const patch = cloneStorageValue(updateData);
+      const keysToDelete =
+        updateData && typeof updateData === "object"
+          ? Object.keys(updateData).filter(
+              (key) => key !== "apiSlug" && updateData[key] === undefined
+            )
+          : [];
       return updateSetting((prev) => ({
         ...prev,
-        transApis: (prev?.transApis || []).map((item) =>
-          item.apiSlug === apiSlug ? { ...item, ...patch, apiSlug } : item
-        ),
+        transApis: (prev?.transApis || []).map((item) => {
+          if (item.apiSlug !== apiSlug) return item;
+          const nextItem = { ...item, ...patch, apiSlug };
+          keysToDelete.forEach((key) => {
+            delete nextItem[key];
+          });
+          return nextItem;
+        }),
       }));
     },
     [apiSlug, updateSetting]

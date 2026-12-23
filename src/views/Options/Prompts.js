@@ -282,6 +282,7 @@ export default function Prompts() {
   const lastSyncedSnapshotRef = useRef("");
   const prevUrlSlugRef = useRef(urlPromptSlug);
   const saveTimerRef = useRef(null);
+  const inFlightSaveCountRef = useRef(0);
   const updatePromptRef = useRef(updatePrompt);
   const alertRef = useRef(alert);
   const i18nRef = useRef(i18n);
@@ -359,13 +360,23 @@ export default function Prompts() {
         return;
       }
 
-      persistedRef.current = payload;
-      Promise.resolve(updatePromptRef.current(payload.slug, payload)).catch(
-        (error) => {
+      inFlightSaveCountRef.current += 1;
+      Promise.resolve(updatePromptRef.current(payload.slug, payload))
+        .then(() => {
+          if (draftRef.current?.slug === payload.slug) {
+            persistedRef.current = payload;
+          }
+        })
+        .catch((error) => {
           kissLog("save prompt", error);
           alertRef.current.error(i18nRef.current("error_got_some_wrong"));
-        }
-      );
+        })
+        .finally(() => {
+          inFlightSaveCountRef.current = Math.max(
+            0,
+            inFlightSaveCountRef.current - 1
+          );
+        });
     },
     [isPresetPromptSlug]
   );
@@ -499,14 +510,37 @@ export default function Prompts() {
     }
     const normalized = normalizePrompt(selectedPrompt);
     const switchedSlug = draftRef.current?.slug !== normalized.slug;
-    if (
-      switchedSlug ||
-      (selectedSnapshot !== lastSyncedSnapshotRef.current &&
-        !saveTimerRef.current)
-    ) {
+    if (switchedSlug) {
       lastSyncedSnapshotRef.current = selectedSnapshot;
       draftRef.current = normalized;
       persistedRef.current = normalized;
+      selectionRangesRef.current = {};
+      setDraftPrompt(normalized);
+      setNameError("");
+      setContentError("");
+      return;
+    }
+    if (
+      selectedSnapshot !== lastSyncedSnapshotRef.current &&
+      !saveTimerRef.current &&
+      inFlightSaveCountRef.current === 0
+    ) {
+      lastSyncedSnapshotRef.current = selectedSnapshot;
+      persistedRef.current = normalized;
+      const currentDraft = draftRef.current;
+      const hasInvalidDraft =
+        currentDraft &&
+        (!String(currentDraft.name || "").trim() ||
+          (hasUserPromptField(currentDraft.category)
+            ? !(
+                String(currentDraft.systemPrompt || "").trim() ||
+                String(currentDraft.userPrompt || "").trim()
+              )
+            : !String(currentDraft.systemPrompt || "").trim()));
+      if (hasInvalidDraft) {
+        return;
+      }
+      draftRef.current = normalized;
       selectionRangesRef.current = {};
       setDraftPrompt(normalized);
       setNameError("");
@@ -677,34 +711,48 @@ export default function Prompts() {
     setSelectedSlugWithUrl(promptSlug);
   };
 
-  const handleNewPrompt = () => {
+  const handleNewPrompt = async () => {
     flushPendingSave();
     const defaultTemplate =
       prompts.find(
         (item) => normalizePrompt(item).slug === DEFAULT_NOBATCH_PROMPT_SLUG
       ) || presetPrompts[0];
     const template = defaultTemplate ? normalizePrompt(defaultTemplate) : {};
-    const newSlug = addPrompt(
-      {
-        category: PROMPT_CATEGORY_USER,
-        systemPrompt: template.systemPrompt || "",
-        userPrompt: template.userPrompt || "",
-      },
-      i18n("new_prompt")
-    );
-    pendingSlugRef.current = newSlug;
     shouldFocusNameRef.current = true;
-    setSelectedSlugWithUrl(newSlug);
+    try {
+      const newSlug = await addPrompt(
+        {
+          category: PROMPT_CATEGORY_USER,
+          systemPrompt: template.systemPrompt || "",
+          userPrompt: template.userPrompt || "",
+        },
+        i18n("new_prompt")
+      );
+      pendingSlugRef.current = newSlug;
+      setSelectedSlugWithUrl(newSlug);
+    } catch (error) {
+      pendingSlugRef.current = "";
+      shouldFocusNameRef.current = false;
+      kissLog("add prompt", error);
+      alert.error(i18n("error_got_some_wrong"));
+    }
   };
 
-  const handleCreateFromCurrent = () => {
+  const handleCreateFromCurrent = async () => {
     if (!activeDraft) return;
     flushPendingSave();
     const baseName = getPromptDisplayName(activeDraft, i18n);
-    const newSlug = copyPrompt(activeDraft, baseName);
-    pendingSlugRef.current = newSlug;
     shouldFocusNameRef.current = true;
-    setSelectedSlugWithUrl(newSlug);
+    try {
+      const newSlug = await copyPrompt(activeDraft, baseName);
+      pendingSlugRef.current = newSlug;
+      setSelectedSlugWithUrl(newSlug);
+    } catch (error) {
+      pendingSlugRef.current = "";
+      shouldFocusNameRef.current = false;
+      kissLog("copy prompt", error);
+      alert.error(i18n("error_got_some_wrong"));
+    }
   };
 
   const handleDeletePrompt = async () => {
@@ -725,10 +773,15 @@ export default function Prompts() {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
-      draftRef.current = null;
-      persistedRef.current = null;
-      pendingSlugRef.current = "";
-      deletePrompt(activeDraft.slug);
+      try {
+        await deletePrompt(activeDraft.slug);
+        draftRef.current = null;
+        persistedRef.current = null;
+        pendingSlugRef.current = "";
+      } catch (error) {
+        kissLog("delete prompt", error);
+        alert.error(i18n("error_got_some_wrong"));
+      }
     }
   };
 
@@ -743,9 +796,6 @@ export default function Prompts() {
 
   const promptDisplayName = activeDraft
     ? getPromptDisplayName(activeDraft, i18n)
-    : "";
-  const categoryDisplayName = activeDraft
-    ? getPromptCategoryDisplayName(activeDraft.category, i18n)
     : "";
 
   return (
@@ -839,9 +889,6 @@ export default function Prompts() {
             <div className="kt-detail-header">
               <div className="kt-detail-header__copy">
                 <h2 className="kt-detail-header__title">{promptDisplayName}</h2>
-                <span className="kt-detail-header__badge">
-                  {categoryDisplayName}
-                </span>
                 {isPreset && (
                   <p className="kt-detail-header__meta">
                     {i18n("prompt_preset_readonly_note")}

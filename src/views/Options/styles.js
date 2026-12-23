@@ -5,8 +5,7 @@ const NARROW_OPTIONS_MAIN_STYLES = String.raw`
   .kt-overview-strip__status { flex: 0 1 auto; flex-wrap: wrap; gap: 2px 8px; }
   .kt-overview-strip__action { width: 100%; margin-inline-start: 0; }
   .kt-sync-methods { grid-template-columns: 1fr; }
-  .kt-form-grid,
-  .kt-form-grid--3 { grid-template-columns: 1fr; }
+  .kt-form-grid { grid-template-columns: 1fr; }
   .kt-fab-appearance-layout { grid-template-columns: 1fr; gap: 18px; }
   .kt-settings-row { align-items: flex-start; flex-direction: column; gap: 10px; padding: 12px 14px; }
   .kt-settings-row__control,
@@ -611,12 +610,6 @@ label.kt-settings-row__label { cursor: pointer; }
   gap: 16px;
   min-width: 0;
 }
-.kt-form-grid--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.kt-form-grid__full {
-  grid-column: 1 / -1;
-}
 .kt-settings-card .MuiButton-root { padding-inline: 14px; }
 .kt-settings-card .MuiSwitch-root { margin-inline: 2px; }
 
@@ -835,8 +828,7 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-master-detail-pane .kt-settings-advanced.MuiAccordion-root,
 .kt-master-detail-pane .kt-settings-advanced.MuiAccordion-root.Mui-expanded,
 .kt-master-detail-pane .kt-style-builder,
-.kt-master-detail-pane .kt-api-diagnostic,
-.kt-master-detail-pane .kt-empty-state {
+.kt-master-detail-pane .kt-api-diagnostic {
   border: 0;
   background: var(--kt-sf1);
 }
@@ -872,10 +864,6 @@ label.kt-settings-row__label { cursor: pointer; }
   width: 42%;
   height: 20px;
 }
-.kt-master-skeleton__bar--subtitle {
-  width: 65%;
-  height: 12px;
-}
 .kt-master-skeleton__bar--short {
   width: 34%;
   height: 12px;
@@ -906,17 +894,6 @@ label.kt-settings-row__label { cursor: pointer; }
   font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.35;
-}
-.kt-detail-header__badge {
-  display: inline-block;
-  margin-top: 5px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--kt-sf1);
-  color: var(--kt-onv);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.4;
 }
 .kt-detail-header__meta {
   margin: 6px 0 0;
@@ -975,7 +952,6 @@ label.kt-settings-row__label { cursor: pointer; }
   font-weight: 600;
   line-height: 1.4;
 }
-.kt-inline-status--ok { color: var(--kt-grn); }
 .kt-inline-status--warn { color: var(--kt-warn); }
 .kt-inline-status--err { color: var(--kt-err); }
 .kt-preview-stage {
@@ -1030,14 +1006,6 @@ label.kt-settings-row__label { cursor: pointer; }
 .kt-style-preview__toggle {
   width: auto;
   min-width: 168px;
-}
-.kt-style-stage__canvas {
-  padding: 20px 22px;
-  border: 0;
-  border-radius: 0;
-  background: var(--kt-sf0);
-  color: var(--kt-on);
-  transition: background-color var(--kt-dur, 150ms) var(--kt-ease, ease-out), color var(--kt-dur, 150ms) var(--kt-ease, ease-out);
 }
 .kt-style-stage__source,
 .kt-style-stage__translation {
@@ -1326,56 +1294,6 @@ label.kt-settings-row__label { cursor: pointer; }
   max-height: 360px;
   overflow-y: auto;
 }
-.kt-readonly-field .MuiInputBase-input.Mui-disabled,
-.kt-readonly-field .MuiSelect-select.Mui-disabled {
-  -webkit-text-fill-color: var(--kt-onv);
-  color: var(--kt-onv);
-  opacity: 1;
-}
-.kt-readonly-field .MuiInputBase-input.Mui-disabled::placeholder {
-  -webkit-text-fill-color: var(--kt-onv);
-  opacity: 0.78;
-}
-.kt-readonly-field .MuiInputLabel-root.Mui-disabled {
-  color: var(--kt-onv);
-}
-
-.kt-empty-state {
-  min-height: 136px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 28px 24px;
-  border: 0;
-  border-radius: var(--kt-radius-surface, 12px);
-  background: var(--kt-sf0);
-  color: var(--kt-onv);
-  text-align: center;
-  font-size: var(--kt-text-body, 0.875rem);
-}
-.kt-empty-state__title {
-  margin: 0;
-  color: var(--kt-on);
-  font-size: var(--kt-text-heading, 0.9375rem);
-  font-weight: 600;
-  line-height: 1.35;
-}
-.kt-empty-state__desc {
-  margin: 0;
-  color: var(--kt-onv);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  line-height: 1.5;
-}
-.kt-empty-state__actions {
-  margin-top: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
 
 .kt-api-master-detail { min-width: 0; }
 .kt-api-list { margin: 0; padding: 0; list-style: none; scrollbar-gutter: stable; }
@@ -1436,11 +1354,6 @@ label.kt-settings-row__label { cursor: pointer; }
 }
 .kt-api-diagnostic--ok .kt-api-diagnostic__status { color: var(--kt-grn); }
 .kt-api-diagnostic--fail .kt-api-diagnostic__status { color: var(--kt-err); }
-.kt-api-diagnostic__latency {
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  color: var(--kt-onv);
-}
 .kt-api-diagnostic__sample {
   display: grid;
   gap: 4px;
@@ -1458,37 +1371,11 @@ label.kt-settings-row__label { cursor: pointer; }
   overflow: auto;
   font-size: 12px;
 }
-.kt-api-list__avatar-icon {
-  transition: opacity var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-}
-.kt-api-list__check-hover {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--kt-dur, 150ms) var(--kt-ease, ease-out);
-}
-.kt-master-row:hover .kt-api-list__check-hover,
-.kt-api-list__avatar:focus-within .kt-api-list__check-hover,
-.kt-api-list__check-hover--visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-.kt-master-row:hover .kt-api-list__avatar-icon,
-.kt-api-list__avatar:focus-within .kt-api-list__avatar-icon,
-.kt-api-list__avatar--checking .kt-api-list__avatar-icon {
-  opacity: 0;
-}
 .kt-api-detail__primary-actions,
 .kt-api-detail__secondary-actions,
 .kt-api-detail__status-actions { flex-wrap: wrap; }
 .kt-api-key-block { min-width: 0; width: 100%; }
 .kt-api-key-field-wrap { min-width: 0; width: 100%; }
-.kt-api-key-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
-.kt-api-key-header__label {
-  color: var(--kt-on);
-  font-size: var(--kt-text-sm, 0.8125rem);
-  font-weight: 600;
-  line-height: 1.4;
-}
 
 .kt-sync-methods {
   display: grid;
@@ -2453,7 +2340,6 @@ label.kt-settings-row__label { cursor: pointer; }
     padding: 10px;
   }
   .kt-visual-radio-grid { grid-template-columns: 1fr; }
-  .kt-form-grid--3 { grid-template-columns: 1fr; }
 }
 
 @container options-main (max-width: 620px) {

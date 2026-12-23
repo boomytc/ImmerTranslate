@@ -285,11 +285,19 @@ export default function TranForm({
   );
 
   const isWord = useMemo(() => isValidWord(text), [text]);
+  const isSingleLookup = isWord || isSingleChineseChar(text);
   const isAutoSource = !fromLang || fromLang === "auto";
   const canSwapLanguages = Boolean(
     !isAutoSource || (deLang && deLang !== realToLang)
   );
-  const [wordTransExpanded, setWordTransExpanded] = useState(false);
+  // 绑定到当前查询词，文本变化时同步收起且首帧不挂载折叠译文，避免触发多余付费请求。
+  const [expandedWordTransText, setExpandedWordTransText] = useState("");
+  const wordTransExpanded = Boolean(text) && expandedWordTransText === text;
+  const wordTransPanelId = `${dictionaryTabsId}-word-trans-panel`;
+
+  useEffect(() => {
+    setExpandedWordTransText((prev) => (prev && prev !== text ? "" : prev));
+  }, [text]);
 
   const handleSwapLanguages = () => {
     if (!canSwapLanguages) return;
@@ -703,7 +711,10 @@ export default function TranForm({
           !defaultDictAvailable &&
           !aiDictAvailable;
         const dictFirst =
-          Boolean(text?.trim()) && (defaultDictAvailable || aiDictAvailable);
+          !simpleStyle &&
+          Boolean(text?.trim()) &&
+          isSingleLookup &&
+          (defaultDictAvailable || aiDictAvailable);
         const dictNode = (defaultDictAvailable || aiDictAvailable) && (
           <Box className="kt-translation-dict">
             {aiDictAvailable ? (
@@ -833,7 +844,12 @@ export default function TranForm({
                     size="small"
                     variant="text"
                     aria-expanded={wordTransExpanded}
-                    onClick={() => setWordTransExpanded((prev) => !prev)}
+                    aria-controls={wordTransPanelId}
+                    onClick={() =>
+                      setExpandedWordTransText((prev) =>
+                        prev === text ? "" : text
+                      )
+                    }
                     endIcon={
                       <ExpandMoreRoundedIcon
                         sx={{
@@ -849,7 +865,11 @@ export default function TranForm({
                   >
                     {i18n("sentence_translation")}
                   </Button>
-                  <ExpandInFlow open={wordTransExpanded}>
+                  <ExpandInFlow
+                    id={wordTransPanelId}
+                    open={wordTransExpanded}
+                    unmountOnClose
+                  >
                     <Stack spacing={1} sx={{ mt: 0.5 }}>
                       {translationResults}
                     </Stack>

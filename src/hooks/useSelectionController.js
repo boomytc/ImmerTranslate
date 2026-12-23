@@ -159,7 +159,7 @@ function isTranboxEvent(e) {
 function isPanelInteractiveTarget(target) {
   return Boolean(
     target?.closest?.(
-      'button, input, textarea, select, [role="tab"], [role="button"]'
+      'button, input, textarea, select, [role="tab"], [role="button"], [role="option"], [role="listbox"], .kt-m3-select__menu'
     )
   );
 }
@@ -635,6 +635,7 @@ export default function useSelectionController({
 
     function handleInteract(e) {
       if (!isTranboxEvent(e)) return;
+      if (isPanelInteractiveEvent(e)) return;
       const target = getOriginalEventTarget(e);
       const selectionRoot = getSelectionRootFromEvent(e);
       const selection = selectionRoot.getSelection?.() || window.getSelection();

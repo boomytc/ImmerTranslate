@@ -1,6 +1,5 @@
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import EditIcon from "@mui/icons-material/Edit";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import { useI18n } from "../../hooks/I18n";
 import {
   OPT_LANGS_FROM_REVERSED as OPT_LANGS_FROM,
@@ -225,16 +224,16 @@ export default function Tranbox() {
                   }
                 />
               </SettingsRow>
-              <SettingsRow label={i18n("trigger_tranbox_shortcut")}>
+              <SettingsRow
+                label={i18n("trigger_tranbox_shortcut")}
+                onClick={openExtensionsShortcutsPage}
+                actionLabel={editShortcutLabel}
+              >
                 <ShortcutKeys keys={shortcutMap.selection} />
-                <IconButton
-                  size="small"
-                  onClick={openExtensionsShortcutsPage}
-                  aria-label={editShortcutLabel}
-                  title={editShortcutLabel}
-                >
-                  <EditIcon fontSize="small" />
-                </IconButton>
+                <ChevronRightRoundedIcon
+                  className="kt-settings-row__chevron"
+                  aria-hidden="true"
+                />
               </SettingsRow>
             </SettingsCard>
           </SettingsSection>

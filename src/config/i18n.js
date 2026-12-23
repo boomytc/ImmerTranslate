@@ -793,8 +793,8 @@ export const I18N = {
     en: `Hover translation failed. Check your network, switch translation service, or check the service settings.`,
   },
   selection_translate_failed: {
-    zh: `划词翻译失败。请检查网络、切换翻译服务，或在设置中核对服务配置。`,
-    en: `Selection translation failed. Check your network, switch translation service, or check the service settings.`,
+    zh: `划词面板翻译失败。请检查网络、切换翻译服务，或在设置中核对服务配置。`,
+    en: `Selection panel translation failed. Check your network, switch translation service, or check the service settings.`,
   },
   input_translate_failed: {
     zh: `输入框翻译失败。请检查网络、切换翻译服务，或在设置中核对服务配置。`,
@@ -835,10 +835,6 @@ export const I18N = {
   fab_no_keyed_provider: {
     zh: `没有可用的翻译服务。请在翻译服务设置中启用服务或填写密钥。`,
     en: `No translation service is available. Enable one in translation service settings or add an API key.`,
-  },
-  site_trans_open: {
-    zh: `当前站`,
-    en: `This site`,
   },
   site_trans_follow: {
     zh: `跟随全局`,
@@ -997,16 +993,16 @@ export const I18N = {
     en: `Enable`,
   },
   selection_translate: {
-    zh: `划词翻译`,
-    en: `Selection translation`,
+    zh: `划词面板`,
+    en: `Selection panel`,
   },
   tranbtn_label: {
     zh: `翻译选中文字`,
     en: `Translate selection`,
   },
   trigger_tranbox_shortcut: {
-    zh: `打开或触发划词翻译快捷键`,
-    en: `Selection translation shortcut`,
+    zh: `打开划词面板快捷键`,
+    en: `Selection panel shortcut`,
   },
   tranbtn_offset_x: {
     zh: `翻译按钮偏移 X（±200）`,
@@ -1085,7 +1081,7 @@ export const I18N = {
     en: `Parse LaTeX math`,
   },
   parse_latex_helper: {
-    zh: `将译文中的行内 LaTeX 公式转换为可读的 Unicode 文本（如 \\dot{x}_1 → ẋ₁）。作用于字幕、划词翻译、输入翻译与悬停气泡。`,
+    zh: `将译文中的行内 LaTeX 公式转换为可读的 Unicode 文本（如 \\dot{x}_1 → ẋ₁）。作用于字幕、划词面板、输入翻译与悬停气泡。`,
     en: `Convert inline LaTeX in translated text to readable Unicode (e.g. \\dot{x}_1 → ẋ₁). Applies to subtitles, selection panel, input translation, and hover bubble.`,
   },
   context_menus: {
@@ -1197,8 +1193,8 @@ export const I18N = {
     en: `This site is blocked`,
   },
   popup_reenable_selection: {
-    zh: `恢复本站划词翻译`,
-    en: `Re-enable selection translation`,
+    zh: `恢复本站划词面板`,
+    en: `Re-enable selection panel`,
   },
   popup_reenable_input: {
     zh: `恢复本站输入框翻译`,
@@ -1836,14 +1832,6 @@ export const I18N = {
     zh: `AI 处理中，请稍候…`,
     en: `AI processing, please wait…`,
   },
-  processing_subtitles: {
-    zh: `字幕处理中…`,
-    en: `Processing subtitles…`,
-  },
-  waiting_subtitles: {
-    zh: `等待字幕中`,
-    en: `Waiting for subtitles`,
-  },
   log_level: {
     zh: `日志级别`,
     en: `Log level`,
@@ -1885,8 +1873,8 @@ export const I18N = {
     en: `Style CSS`,
   },
   custom_styles: {
-    zh: `自定义样式`,
-    en: `Custom styles`,
+    zh: `自定义译文样式`,
+    en: `Custom translation styles`,
   },
   style_preview_translation: {
     zh: `你好，世界`,

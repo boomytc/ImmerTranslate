@@ -34,7 +34,7 @@ export function usePromptList() {
   const prompts = useMemo(() => getAllPrompts(customPrompts), [customPrompts]);
 
   const addPrompt = useCallback(
-    (sourcePrompt = {}, sourcePromptName = "") => {
+    async (sourcePrompt = {}, sourcePromptName = "") => {
       const source = normalizePrompt(sourcePrompt);
       const prompt = cloneStorageValue({
         ...source,
@@ -44,7 +44,7 @@ export function usePromptList() {
         name: createPromptName(source, sourcePromptName),
       });
 
-      updateSetting((prev) => ({
+      await updateSetting((prev) => ({
         ...prev,
         prompts: [...(prev?.prompts || []), prompt],
       }));

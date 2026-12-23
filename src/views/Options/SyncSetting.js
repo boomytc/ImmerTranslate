@@ -20,7 +20,7 @@ import {
   OPT_SYNCTYPE_GIST,
   OPT_SYNCTOKEN_PERFIX,
 } from "../../config";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { changeSyncEncryptKey, syncSettingAndRules } from "../../libs/sync";
 import { useAlert } from "../../hooks/Alert";
 import { useConfirm } from "../../hooks/Confirm";
@@ -132,7 +132,33 @@ export default function SyncSetting() {
   const fieldDraftsRef = useRef({});
   const pendingCommitsRef = useRef(new Set());
   const syncMethodRefs = useRef([]);
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  const updateSyncRef = useRef(updateSync);
+  updateSyncRef.current = updateSync;
   const { reloadSetting } = useSetting();
+
+  // 卸载或路由切换前冲刷未提交的同步字段草稿，避免丢失刚输入但未失焦的配置。
+  useEffect(() => {
+    return () => {
+      const currentDrafts = fieldDraftsRef.current;
+      fieldDraftsRef.current = {};
+      const patch = {};
+      ["syncUrl", "syncUser", "syncKey"].forEach((field) => {
+        if (
+          field in currentDrafts &&
+          currentDrafts[field] !== (syncRef.current?.[field] ?? "")
+        ) {
+          patch[field] = currentDrafts[field];
+        }
+      });
+      if (Object.keys(patch).length > 0) {
+        Promise.resolve(updateSyncRef.current(patch)).catch((err) => {
+          kissLog("flush sync field drafts on unmount", err);
+        });
+      }
+    };
+  }, []);
 
   const getSyncErrorMessage = (err, fallback = i18n("sync_failed")) => {
     const rawMessage = err?.message || String(err || "");
@@ -286,11 +312,16 @@ export default function SyncSetting() {
   const handleSyncTypeChange = async (syncTypeValue) => {
     if (syncTypeValue === syncType) return;
     try {
+      await flushFieldDrafts();
+      fieldDraftsRef.current = {};
+      setFieldDrafts({});
       await updateSync({ syncType: syncTypeValue });
       setSyncError("");
     } catch (err) {
       kissLog("save sync type", err);
-      alert.error(getSyncErrorMessage(err));
+      if (!err?._syncFieldAlerted) {
+        alert.error(getSyncErrorMessage(err));
+      }
     }
   };
 

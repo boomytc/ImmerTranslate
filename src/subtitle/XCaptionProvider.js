@@ -685,6 +685,7 @@ class XCaptionProvider {
       lastFsCueKey: null,
       lastRenderedSubtitle: null,
       hasTranslationError: false,
+      translationErrorReason: "",
     };
 
     this.#bindings.set(videoEl, binding);
@@ -800,6 +801,7 @@ class XCaptionProvider {
     binding.degradedHlsTrackKey = null;
     binding.lastFsCueKey = null;
     binding.hasTranslationError = false;
+    binding.translationErrorReason = "";
 
     this.#evaluateCaptionAvailability(binding);
   }
@@ -1582,7 +1584,10 @@ class XCaptionProvider {
         getSetting: () => this.#setting,
         getMenuProps: () => this.#getMenuPropsForBinding(binding),
       });
-      binding.ui.setErrorIndicator(binding.hasTranslationError);
+      binding.ui.setErrorIndicator(
+        binding.hasTranslationError,
+        binding.translationErrorReason
+      );
     }
     binding.ui.syncButtonVisibility();
   }
@@ -1743,7 +1748,8 @@ class XCaptionProvider {
 
     this.#ensureUiForBinding(binding);
     binding.hasTranslationError = false;
-    binding.ui?.setErrorIndicator(false);
+    binding.translationErrorReason = "";
+    binding.ui?.setErrorIndicator(false, "");
     binding.ui?.updateMenuProps();
 
     if (binding.sourceMode === "hls") {
@@ -1791,7 +1797,8 @@ class XCaptionProvider {
       this.#restoreNativeCaptions(binding);
       if (clearErrorIndicator) {
         binding.hasTranslationError = false;
-        binding.ui?.setErrorIndicator(false);
+        binding.translationErrorReason = "";
+        binding.ui?.setErrorIndicator(false, "");
       }
       binding.ui?.updateMenuProps();
     }
@@ -2396,9 +2403,10 @@ class XCaptionProvider {
         docInfo: this.#docInfo,
         onSubtitleTimeWindow: ({ currentTimeMs, preTrans }) =>
           this.#scheduleAiChunks(currentTimeMs, preTrans),
-        onSubtitleError: () => {
+        onSubtitleError: (error) => {
           binding.hasTranslationError = true;
-          binding.ui?.setErrorIndicator(true);
+          binding.translationErrorReason = error || "";
+          binding.ui?.setErrorIndicator(true, error);
         },
         onActiveSubtitleChange: (subtitle) =>
           this.#syncNativeDomCaptionHiding(binding, subtitle),
@@ -2411,8 +2419,12 @@ class XCaptionProvider {
 
     if (!silent) {
       binding.hasTranslationError = false;
+      binding.translationErrorReason = "";
     }
-    binding.ui?.setErrorIndicator(binding.hasTranslationError);
+    binding.ui?.setErrorIndicator(
+      binding.hasTranslationError,
+      binding.translationErrorReason
+    );
     this.#activateNativeCaptionHiding(binding);
     this.#managerInstance.start();
     if (!silent && this.#subtitles.length > 0) {
@@ -3030,7 +3042,8 @@ class XCaptionProvider {
     this.#subtitles = [];
     this.#setProgressed(0);
     binding.hasTranslationError = false;
-    binding.ui?.setErrorIndicator(false);
+    binding.translationErrorReason = "";
+    binding.ui?.setErrorIndicator(false, "");
     this.#destroyManager();
     clearMsgHistory(this.#setting.apiSlug);
     if (enrichContext) {
@@ -3125,7 +3138,8 @@ class XCaptionProvider {
         sub.isTranslating = false;
       }
       activeBinding.hasTranslationError = false;
-      activeBinding.ui?.setErrorIndicator(false);
+      activeBinding.translationErrorReason = "";
+      activeBinding.ui?.setErrorIndicator(false, "");
       this.#destroyManager();
       if (this.#subtitles.length > 0) {
         this.#startManager(activeBinding);

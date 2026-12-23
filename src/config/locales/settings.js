@@ -188,8 +188,8 @@ export const SETTINGS_I18N = {
     en: `Search personal rules by domain or pattern…`,
   },
   delete_style_confirm: {
-    zh: `确定删除自定义样式「{name}」吗？`,
-    en: `Delete custom style "{name}"?`,
+    zh: `确定删除自定义译文样式「{name}」吗？`,
+    en: `Delete custom translation style "{name}"?`,
   },
   subtitle_preview_stage_bg: {
     zh: `字幕预览背景`,
@@ -460,8 +460,8 @@ export const SETTINGS_I18N = {
     en: `On`,
   },
   rules_advanced_group: {
-    zh: `高级匹配、术语与自定义样式`,
-    en: `Selectors, glossary & custom CSS`,
+    zh: `高级匹配、术语与自定义译文样式`,
+    en: `Selectors, glossary & custom translation styles`,
   },
   code_invalid_json: {
     zh: `JSON 格式有误，请检查括号与逗号。`,
@@ -680,8 +680,8 @@ export const SETTINGS_I18N = {
     en: `Add your own API key (optional)`,
   },
   welcome_byok_provider: {
-    zh: `服务商`,
-    en: `Provider`,
+    zh: `翻译服务`,
+    en: `Translation service`,
   },
   welcome_byok_test_save: {
     zh: `测试并启用`,

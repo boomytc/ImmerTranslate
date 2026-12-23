@@ -205,7 +205,7 @@ export const POPUP_STYLES = String.raw`
 }
 
 .kt-popup-hero {
-  min-height: 60px;
+  min-height: 64px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -262,7 +262,14 @@ export const POPUP_STYLES = String.raw`
   }
 }
 
-.kt-popup-hero__copy { min-width: 0; display: block; flex: 1; }
+.kt-popup-hero__copy {
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+}
 .kt-popup-hero__title {
   display: block;
   color: var(--kt-onpric);

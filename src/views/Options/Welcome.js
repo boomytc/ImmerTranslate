@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
-import EditIcon from "@mui/icons-material/Edit";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import TextField from "@mui/material/TextField";
 import LoadingButton from "@mui/lab/LoadingButton";
 import { css } from "@emotion/css";
@@ -81,8 +80,20 @@ export default function Welcome() {
   const [testing, setTesting] = useState(false);
   const [testFeedback, setTestFeedback] = useState(null);
   const shortcutMap = useOverviewShortcuts(setting);
+  const testRequestRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      testRequestRef.current += 1;
+    };
+  }, []);
 
   const goToStep = (nextStep) => {
+    testRequestRef.current += 1;
+    setTesting(false);
     const clamped = Math.min(TOTAL_STEPS, Math.max(1, nextStep));
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("step", String(clamped));
@@ -141,6 +152,7 @@ export default function Welcome() {
   const handleTestAndEnable = async () => {
     const trimmedKey = apiKey.trim();
     if (!trimmedKey) return;
+    const requestId = ++testRequestRef.current;
     const defaultOpt =
       DEFAULT_API_LIST.find((item) => item.apiType === providerType) || {};
     const existing = (setting?.transApis || []).find(
@@ -156,19 +168,34 @@ export default function Welcome() {
         modelListUrl,
         key: trimmedKey,
       });
+      if (!mountedRef.current || testRequestRef.current !== requestId) {
+        return;
+      }
       if (result?.ok) {
-        const targetSlug = existing?.apiSlug || `${providerType}_welcome`;
+        const fallbackSlug = existing?.apiSlug || `${providerType}_welcome`;
+        let resolvedSlug = fallbackSlug;
         await updateSetting((prev) => {
           const list = Array.isArray(prev?.transApis)
             ? [...prev.transApis]
             : [];
           const idx = list.findIndex((item) => item.apiType === providerType);
           if (idx >= 0) {
-            list[idx] = { ...list[idx], key: trimmedKey, isDisabled: false };
+            resolvedSlug = list[idx].apiSlug;
+            const nextSortOrder =
+              list[idx].isDisabled || (list[idx].sortOrder ?? 0) >= 999
+                ? 0
+                : (list[idx].sortOrder ?? 0);
+            list[idx] = {
+              ...list[idx],
+              key: trimmedKey,
+              isDisabled: false,
+              sortOrder: nextSortOrder,
+            };
           } else {
+            resolvedSlug = fallbackSlug;
             list.push({
               ...defaultOpt,
-              apiSlug: targetSlug,
+              apiSlug: resolvedSlug,
               apiName: providerType,
               apiType: providerType,
               key: trimmedKey,
@@ -178,7 +205,13 @@ export default function Welcome() {
           }
           return { ...prev, transApis: list };
         });
-        await rules.put(GLOBAL_KEY, { apiSlug: targetSlug });
+        if (!mountedRef.current || testRequestRef.current !== requestId) {
+          return;
+        }
+        await rules.put(GLOBAL_KEY, { apiSlug: resolvedSlug });
+        if (!mountedRef.current || testRequestRef.current !== requestId) {
+          return;
+        }
         setTestFeedback({
           ok: true,
           text: i18n(
@@ -195,9 +228,13 @@ export default function Welcome() {
       }
     } catch (err) {
       kissLog("welcome test api", err);
-      setTestFeedback({ ok: false, text: i18n("test_failed") });
+      if (mountedRef.current && testRequestRef.current === requestId) {
+        setTestFeedback({ ok: false, text: i18n("test_failed") });
+      }
     } finally {
-      setTesting(false);
+      if (mountedRef.current && testRequestRef.current === requestId) {
+        setTesting(false);
+      }
     }
   };
 
@@ -398,6 +435,8 @@ export default function Welcome() {
                     options={providerOptions}
                     searchable={false}
                     onChange={(nextType) => {
+                      testRequestRef.current += 1;
+                      setTesting(false);
                       setProviderType(nextType);
                       setTestFeedback(null);
                     }}
@@ -410,6 +449,8 @@ export default function Welcome() {
                     inputProps={{ "aria-label": i18n("api_key") }}
                     value={apiKey}
                     onChange={(event) => {
+                      testRequestRef.current += 1;
+                      setTesting(false);
                       setApiKey(event.target.value);
                       if (testFeedback) setTestFeedback(null);
                     }}
@@ -459,16 +500,17 @@ export default function Welcome() {
                   ].map((item) => {
                     const editLabel = `${i18n("edit")} ${item.label}`;
                     return (
-                      <SettingsRow key={item.key} label={item.label}>
+                      <SettingsRow
+                        key={item.key}
+                        label={item.label}
+                        onClick={openExtensionsShortcutsPage}
+                        actionLabel={editLabel}
+                      >
                         <ShortcutKeys keys={item.keys} />
-                        <IconButton
-                          size="small"
-                          onClick={openExtensionsShortcutsPage}
-                          aria-label={editLabel}
-                          title={editLabel}
-                        >
-                          <EditIcon fontSize="small" />
-                        </IconButton>
+                        <ChevronRightRoundedIcon
+                          className="kt-settings-row__chevron"
+                          aria-hidden="true"
+                        />
                       </SettingsRow>
                     );
                   })}

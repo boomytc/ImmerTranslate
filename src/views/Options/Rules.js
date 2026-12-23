@@ -13,6 +13,7 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import AddIcon from "@mui/icons-material/Add";
 import ClearAllIcon from "@mui/icons-material/ClearAll";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -45,7 +46,7 @@ import { isValidSiteRulePattern } from "../../libs/rules";
 import { sameRulePattern } from "../../libs/siteMatch";
 import { formatLanguageOptionName } from "../../libs/language";
 import { downloadBlobFile } from "../../libs/utils";
-import CodeField from "./CodeField";
+import CodeField, { isValidCssText } from "./CodeField";
 import { buildSafeApiOptions } from "./optionHelpers";
 import {
   SettingsAdvanced,
@@ -112,22 +113,6 @@ function ruleEditPatch(storedRule, values) {
   return Object.fromEntries(
     Object.entries(values).filter(([key, value]) => before[key] !== value)
   );
-}
-
-function isValidCssText(text) {
-  const trimmed = String(text || "").trim();
-  if (!trimmed) return true;
-  let depth = 0;
-  for (let i = 0; i < trimmed.length; i += 1) {
-    if (trimmed[i] === "{") depth += 1;
-    else if (trimmed[i] === "}") depth -= 1;
-    if (depth < 0) return false;
-  }
-  if (depth !== 0) return false;
-  if (!trimmed.includes("{") && !trimmed.includes(":")) {
-    return false;
-  }
-  return true;
 }
 
 function validateRulePattern(
@@ -220,12 +205,28 @@ function RuleDetailEditor({
   const storedPatternRef = useRef(rule?.pattern || null);
   const dirtyFieldsRef = useRef(new Set());
   const debounceTimerRef = useRef(null);
-  const inFlightCreateRef = useRef(null);
+  // 串行化创建、重命名、即时开关与恢复/删除写入，防止并发写落到旧 pattern。
+  const saveQueueRef = useRef(Promise.resolve());
+  const inFlightCountRef = useRef(0);
+  const deletedRef = useRef(false);
   const patternInputRef = useRef(null);
   const mountedRef = useRef(true);
 
   rulesRef.current = rules;
   modeRef.current = mode;
+
+  const enqueueSave = useCallback((task) => {
+    inFlightCountRef.current += 1;
+    const run = saveQueueRef.current.then(async () => {
+      try {
+        return await task();
+      } finally {
+        inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
+      }
+    });
+    saveQueueRef.current = run.catch(() => {});
+    return run;
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -241,35 +242,26 @@ function RuleDetailEditor({
     }
   }, [mode]);
 
-  // 存储中同条规则更新时，同步非编辑中字段，避免覆盖正在输入的文本
+  // 存储中同条规则更新时，同步非编辑中字段，避免覆盖正在输入的文本或排队中的本地写入
   useEffect(() => {
     ruleRef.current = rule;
-    if (!rule) return;
+    if (!rule || deletedRef.current || inFlightCountRef.current > 0) return;
     storedPatternRef.current = rule.pattern;
     const incoming = calculateInitialValues(rule);
-    setFormValues((prev) => {
-      const next = { ...incoming };
-      dirtyFieldsRef.current.forEach((dirtyKey) => {
-        next[dirtyKey] = prev[dirtyKey];
-      });
-      formValuesRef.current = next;
-      return next;
+    const next = { ...incoming };
+    dirtyFieldsRef.current.forEach((dirtyKey) => {
+      next[dirtyKey] = formValuesRef.current[dirtyKey];
     });
+    formValuesRef.current = next;
+    setFormValues(next);
   }, [rule]);
 
   const isGlobalRule = mode === "global" || rule?.pattern === GLOBAL_KEY;
   const isDraft = mode === "draft";
 
-  const commitPending = useCallback(
+  const commitPendingTask = useCallback(
     async ({ triggerField, isBlur = false } = {}) => {
-      if (debounceTimerRef.current) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-
-      if (inFlightCreateRef.current) {
-        await inFlightCreateRef.current;
-      }
+      if (deletedRef.current) return;
 
       const currentValues = formValuesRef.current;
       const currentStoredPattern = storedPatternRef.current;
@@ -326,7 +318,7 @@ function RuleDetailEditor({
           ...draftPatch,
         };
 
-        const createPromise = (async () => {
+        try {
           await currentRules.add(newRule);
           storedPatternRef.current = trimmedPattern;
           modeRef.current = "personal";
@@ -339,19 +331,14 @@ function RuleDetailEditor({
               dirtyFieldsRef.current.delete(key);
             }
           });
-          onDraftCreated?.(trimmedPattern);
-        })();
-
-        inFlightCreateRef.current = createPromise;
-        try {
-          await createPromise;
+          if (mountedRef.current) {
+            onDraftCreated?.(trimmedPattern);
+          }
         } catch (err) {
           kissLog("add rule", err);
           if (mountedRef.current) {
             alert.error(i18n("error_got_some_wrong"));
           }
-        } finally {
-          inFlightCreateRef.current = null;
         }
         return;
       }
@@ -442,10 +429,6 @@ function RuleDetailEditor({
       if (Object.keys(patch).length === 0) return;
 
       const targetPattern = currentStoredPattern;
-      if (!currentRules.list?.some((item) => item.pattern === targetPattern)) {
-        return;
-      }
-
       const renamedTo =
         typeof patch.pattern === "string" && patch.pattern !== targetPattern
           ? patch.pattern
@@ -459,7 +442,9 @@ function RuleDetailEditor({
         await currentRules.put(targetPattern, patch);
         if (renamedTo) {
           storedPatternRef.current = renamedTo;
-          onPatternRenamed?.(targetPattern, renamedTo);
+          if (mountedRef.current) {
+            onPatternRenamed?.(targetPattern, renamedTo);
+          }
         }
         Object.entries(patch).forEach(([key, savedValue]) => {
           const latest =
@@ -488,6 +473,17 @@ function RuleDetailEditor({
       onPatternRenameStart,
       onPatternRenamed,
     ]
+  );
+
+  const commitPending = useCallback(
+    (options = {}) => {
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      return enqueueSave(() => commitPendingTask(options));
+    },
+    [commitPendingTask, enqueueSave]
   );
 
   const commitPendingRef = useRef(commitPending);
@@ -525,52 +521,57 @@ function RuleDetailEditor({
   }, [commitPending]);
 
   const updateLocalValue = useCallback((name, value) => {
-    setFormValues((prev) => {
-      const next = { ...prev, [name]: value };
-      formValuesRef.current = next;
-      return next;
-    });
+    const next = { ...formValuesRef.current, [name]: value };
+    formValuesRef.current = next;
+    setFormValues(next);
   }, []);
 
   const handleImmediateChange = useCallback(
-    async (name, value) => {
+    (name, value) => {
       updateLocalValue(name, value);
       if (name === "autoScan" && value === "true") {
         setErrors((prev) => (prev.selector ? { ...prev, selector: "" } : prev));
       }
 
-      if (inFlightCreateRef.current) {
-        await inFlightCreateRef.current;
-      }
+      return enqueueSave(async () => {
+        if (deletedRef.current) return;
 
-      if (!storedPatternRef.current) {
-        const trimmed = String(formValuesRef.current.pattern || "").trim();
-        if (
-          trimmed &&
-          !validateRulePattern(trimmed, null, rulesRef.current.list, i18n, true)
-        ) {
-          void commitPending({ isBlur: false });
-        } else {
-          setErrors((prev) => ({
-            ...prev,
-            pattern: i18n("rules_draft_pattern_required"),
-          }));
+        if (!storedPatternRef.current) {
+          const rawPattern = String(formValuesRef.current.pattern || "");
+          const patternError = validateRulePattern(
+            rawPattern,
+            null,
+            rulesRef.current.list,
+            i18n,
+            true
+          );
+          if (patternError) {
+            if (mountedRef.current) {
+              setErrors((prev) => ({ ...prev, pattern: patternError }));
+            }
+            return;
+          }
+          await commitPendingTask({ isBlur: false });
+          return;
         }
-        return;
-      }
 
-      try {
-        await rulesRef.current.put(storedPatternRef.current, {
-          [name]: value,
-        });
-      } catch (err) {
-        kissLog("save rule", err);
-        if (mountedRef.current) {
-          alert.error(i18n("error_got_some_wrong"));
+        try {
+          await rulesRef.current.put(storedPatternRef.current, {
+            [name]: value,
+          });
+        } catch (err) {
+          kissLog("save rule", err);
+          if (mountedRef.current) {
+            if (ruleRef.current && !dirtyFieldsRef.current.has(name)) {
+              const fallback = calculateInitialValues(ruleRef.current);
+              updateLocalValue(name, fallback[name]);
+            }
+            alert.error(i18n("error_got_some_wrong"));
+          }
         }
-      }
+      });
     },
-    [alert, commitPending, i18n, updateLocalValue]
+    [alert, commitPendingTask, enqueueSave, i18n, updateLocalValue]
   );
 
   const handleTextChange = useCallback(
@@ -595,7 +596,11 @@ function RuleDetailEditor({
 
   const handleTextFieldBlur = useCallback(
     (event) => {
-      void commitPending({ triggerField: event.target.name, isBlur: true });
+      const fieldName = event.target.name;
+      // 微任务刷新，兼容 ValidationInput 在 onBlur 后同步发出的钳位值。
+      Promise.resolve().then(() => {
+        void commitPending({ triggerField: fieldName, isBlur: true });
+      });
     },
     [commitPending]
   );
@@ -620,27 +625,36 @@ function RuleDetailEditor({
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    dirtyFieldsRef.current.clear();
-    setErrors({});
 
-    const nextValues =
-      targetPattern === GLOBAL_KEY
-        ? { ...GLOBLA_RULE }
-        : {
-            ...DEFAULT_RULE,
-            pattern: targetPattern,
-            enabled: formValuesRef.current.enabled !== false,
-          };
+    await enqueueSave(async () => {
+      const currentPattern = storedPatternRef.current;
+      if (!currentPattern || deletedRef.current) return;
 
-    try {
-      await rulesRef.current.put(targetPattern, nextValues);
-      formValuesRef.current = nextValues;
-      setFormValues(nextValues);
-      alert.success(i18n("restore_default_success"));
-    } catch (err) {
-      kissLog("restore rule", err);
-      alert.error(i18n("error_got_some_wrong"));
-    }
+      const nextValues =
+        currentPattern === GLOBAL_KEY
+          ? { ...GLOBLA_RULE }
+          : {
+              ...DEFAULT_RULE,
+              pattern: currentPattern,
+              enabled: formValuesRef.current.enabled !== false,
+            };
+
+      try {
+        await rulesRef.current.put(currentPattern, nextValues);
+        dirtyFieldsRef.current.clear();
+        formValuesRef.current = nextValues;
+        if (mountedRef.current) {
+          setErrors({});
+          setFormValues(nextValues);
+          alert.success(i18n("restore_default_success"));
+        }
+      } catch (err) {
+        kissLog("restore rule", err);
+        if (mountedRef.current) {
+          alert.error(i18n("error_got_some_wrong"));
+        }
+      }
+    });
   };
 
   const handleDelete = async () => {
@@ -659,16 +673,26 @@ function RuleDetailEditor({
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    dirtyFieldsRef.current.clear();
 
-    try {
-      await rulesRef.current.del(targetPattern);
-      storedPatternRef.current = null;
-      onDeleted?.(targetPattern);
-    } catch (err) {
-      kissLog("delete rule", err);
-      alert.error(i18n("error_got_some_wrong"));
-    }
+    await enqueueSave(async () => {
+      const currentPattern = storedPatternRef.current;
+      if (!currentPattern || currentPattern === GLOBAL_KEY) return;
+
+      try {
+        await rulesRef.current.del(currentPattern);
+        dirtyFieldsRef.current.clear();
+        deletedRef.current = true;
+        storedPatternRef.current = null;
+        if (mountedRef.current) {
+          onDeleted?.(currentPattern);
+        }
+      } catch (err) {
+        kissLog("delete rule", err);
+        if (mountedRef.current) {
+          alert.error(i18n("error_got_some_wrong"));
+        }
+      }
+    });
   };
 
   const {
@@ -955,12 +979,7 @@ function RuleDetailEditor({
                 value={pattern}
                 placeholder="example.com"
                 error={Boolean(errors.pattern)}
-                helperText={
-                  errors.pattern ||
-                  (isDraft && !pattern.trim()
-                    ? i18n("rules_draft_pattern_required")
-                    : undefined)
-                }
+                helperText={errors.pattern || undefined}
                 onChange={handleTextFieldChange}
                 onBlur={handleTextFieldBlur}
                 inputProps={{ "aria-label": i18n("pattern") }}
@@ -1298,13 +1317,13 @@ export default function Rules() {
   const [showAllRules, setShowAllRules] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [actionsAnchorEl, setActionsAnchorEl] = useState(null);
+  // 用纯状态承载无缝衔接会话（新建草稿转正、域名原地重命名），避免渲染期写入 ref。
+  const [navSeq, setNavSeq] = useState(0);
+  const [pinnedEditor, setPinnedEditor] = useState(null);
   const importInputRef = useRef(null);
   const flushEditorRef = useRef(null);
   const handledLocationKeyRef = useRef("");
   const pendingPatternsRef = useRef(new Set());
-  const seamlessTransitionRef = useRef(null);
-  const prevSelectionKeyRef = useRef(null);
-  const editorKeyRef = useRef(0);
 
   const actionsMenuOpen = Boolean(actionsAnchorEl);
 
@@ -1326,6 +1345,8 @@ export default function Rules() {
       return;
     }
     handledLocationKeyRef.current = location.key;
+    setPinnedEditor(null);
+    setNavSeq((seq) => seq + 1);
     updateParams((next) => {
       next.delete("draft");
       next.set(
@@ -1421,19 +1442,16 @@ export default function Rules() {
         ? urlRule
         : GLOBAL_KEY;
 
-  if (prevSelectionKeyRef.current !== rawSelectionKey) {
-    const seamless = seamlessTransitionRef.current;
-    if (
-      seamless &&
-      seamless.from === prevSelectionKeyRef.current &&
-      seamless.to === rawSelectionKey
-    ) {
-      seamlessTransitionRef.current = null;
-    } else {
-      editorKeyRef.current += 1;
+  const editorKey =
+    pinnedEditor && pinnedEditor.targetKey === rawSelectionKey
+      ? pinnedEditor.editorKey
+      : `${navSeq}:${rawSelectionKey}`;
+
+  useEffect(() => {
+    if (pinnedEditor && pinnedEditor.targetKey !== rawSelectionKey) {
+      setPinnedEditor(null);
     }
-    prevSelectionKeyRef.current = rawSelectionKey;
-  }
+  }, [pinnedEditor, rawSelectionKey]);
 
   const activeFilter = searchQuery.trim().toLowerCase();
   const visiblePersonalRules = useMemo(() => {
@@ -1474,6 +1492,8 @@ export default function Rules() {
     if (activeMode === "global") return;
     await flushEditorRef.current?.();
     setDraftTitle("");
+    setPinnedEditor(null);
+    setNavSeq((seq) => seq + 1);
     updateParams((next) => {
       next.delete("draft");
       next.set("rule", GLOBAL_URL_VALUE);
@@ -1485,6 +1505,8 @@ export default function Rules() {
       if (activeMode === "personal" && urlRule === pattern) return;
       await flushEditorRef.current?.();
       setDraftTitle("");
+      setPinnedEditor(null);
+      setNavSeq((seq) => seq + 1);
       updateParams((next) => {
         next.delete("draft");
         next.set("rule", pattern);
@@ -1497,6 +1519,8 @@ export default function Rules() {
     if (activeMode === "draft") return;
     await flushEditorRef.current?.();
     setDraftTitle("");
+    setPinnedEditor(null);
+    setNavSeq((seq) => seq + 1);
     updateParams((next) => {
       next.delete("rule");
       next.set("draft", "1");
@@ -1505,6 +1529,8 @@ export default function Rules() {
 
   const handleCancelDraft = useCallback(() => {
     setDraftTitle("");
+    setPinnedEditor(null);
+    setNavSeq((seq) => seq + 1);
     updateParams((next) => {
       next.delete("draft");
       next.set("rule", GLOBAL_URL_VALUE);
@@ -1514,17 +1540,17 @@ export default function Rules() {
   const handleDraftCreated = useCallback(
     (createdPattern) => {
       pendingPatternsRef.current.add(createdPattern);
-      seamlessTransitionRef.current = {
-        from: DRAFT_SELECTION_KEY,
-        to: createdPattern,
-      };
+      setPinnedEditor({
+        targetKey: createdPattern,
+        editorKey,
+      });
       setDraftTitle("");
       updateParams((next) => {
         next.delete("draft");
         next.set("rule", createdPattern);
       });
     },
-    [updateParams]
+    [editorKey, updateParams]
   );
 
   const handlePatternRenameStart = useCallback(
@@ -1539,16 +1565,16 @@ export default function Rules() {
     (previousPattern, nextPattern) => {
       pendingPatternsRef.current.delete(previousPattern);
       pendingPatternsRef.current.add(nextPattern);
-      seamlessTransitionRef.current = {
-        from: previousPattern,
-        to: nextPattern,
-      };
+      setPinnedEditor({
+        targetKey: nextPattern,
+        editorKey,
+      });
       updateParams((next) => {
         next.delete("draft");
         next.set("rule", nextPattern);
       });
     },
-    [updateParams]
+    [editorKey, updateParams]
   );
 
   const handlePatternRenameFailed = useCallback(
@@ -1566,6 +1592,8 @@ export default function Rules() {
       );
       const fallbackRule =
         personalRules[idx + 1] || personalRules[idx - 1] || null;
+      setPinnedEditor(null);
+      setNavSeq((seq) => seq + 1);
       updateParams((next) => {
         next.delete("draft");
         next.set(
@@ -1654,6 +1682,8 @@ export default function Rules() {
     try {
       await rules.clear();
       setDraftTitle("");
+      setPinnedEditor(null);
+      setNavSeq((seq) => seq + 1);
       updateParams((next) => {
         next.delete("draft");
         next.delete("q");
@@ -1694,16 +1724,20 @@ export default function Rules() {
               >
                 {i18n("new_rule")}
               </Button>
-              <IconButton
-                size="small"
-                aria-label={i18n("rules_more_actions")}
-                aria-controls={actionsMenuOpen ? "rules-more-menu" : undefined}
-                aria-haspopup="menu"
-                aria-expanded={actionsMenuOpen ? "true" : undefined}
-                onClick={(event) => setActionsAnchorEl(event.currentTarget)}
-              >
-                <MoreHorizRoundedIcon fontSize="small" />
-              </IconButton>
+              <Tooltip title={i18n("rules_more_actions")}>
+                <IconButton
+                  size="small"
+                  aria-label={i18n("rules_more_actions")}
+                  aria-controls={
+                    actionsMenuOpen ? "rules-more-menu" : undefined
+                  }
+                  aria-haspopup="menu"
+                  aria-expanded={actionsMenuOpen ? "true" : undefined}
+                  onClick={(event) => setActionsAnchorEl(event.currentTarget)}
+                >
+                  <MoreHorizRoundedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </Box>
 
             {(personalRules.length > 0 || searchQuery) && (
@@ -1877,7 +1911,7 @@ export default function Rules() {
               activeRule ||
               isWaitingForPendingRule) && (
               <RuleDetailEditor
-                key={editorKeyRef.current}
+                key={editorKey}
                 mode={activeMode}
                 rule={activeRule}
                 rules={rules}

@@ -1,8 +1,8 @@
 import Box from "@mui/material/Box";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useI18n } from "../../hooks/I18n";
 import ShortcutInput from "./ShortcutInput";
-import CodeField from "./CodeField";
+import CodeField, { isValidCssText } from "./CodeField";
 import { useMouseHoverSetting } from "../../hooks/MouseHover";
 import { useInputRule } from "../../hooks/InputRule";
 import { useApiList } from "../../hooks/Api";
@@ -197,6 +197,39 @@ export default function MouseHoverSetting() {
   const { mouseHoverSetting, updateMouseHoverSetting } = useMouseHoverSetting();
   const { inputRule } = useInputRule();
   const { enabledApis } = useApiList();
+  const scopeRadioRefs = useRef([]);
+  const displayRadioRefs = useRef([]);
+
+  const handleRadioKeyDown = useCallback(
+    (event, currentIndex, options, refs, onSelect) => {
+      const lastIndex = options.length - 1;
+      let targetIndex;
+
+      switch (event.key) {
+        case "ArrowRight":
+        case "ArrowDown":
+          targetIndex = currentIndex === lastIndex ? 0 : currentIndex + 1;
+          break;
+        case "ArrowLeft":
+        case "ArrowUp":
+          targetIndex = currentIndex === 0 ? lastIndex : currentIndex - 1;
+          break;
+        case "Home":
+          targetIndex = 0;
+          break;
+        case "End":
+          targetIndex = lastIndex;
+          break;
+        default:
+          return;
+      }
+
+      event.preventDefault();
+      refs.current[targetIndex]?.focus();
+      onSelect(options[targetIndex].value);
+    },
+    []
+  );
 
   const handleShortcutInput = useCallback(
     (val) => {
@@ -262,9 +295,10 @@ export default function MouseHoverSetting() {
     value: bubbleStyleValue,
     setDraft: setBubbleStyleDraft,
     commit: commitBubbleStyle,
-  } = useBlurDraft(bubbleStyle, (value) =>
-    updateMouseHoverSetting({ bubbleStyle: value })
-  );
+  } = useBlurDraft(bubbleStyle, (value) => {
+    if (!isValidCssText(value)) return;
+    updateMouseHoverSetting({ bubbleStyle: value });
+  });
 
   const { options: apiOptions, safeValue: selectedApiSlug } = useMemo(() => {
     const base = buildSafeApiOptions(
@@ -444,25 +478,44 @@ export default function MouseHoverSetting() {
                     role="radiogroup"
                     aria-label={i18n("mousehover_hold_scope")}
                   >
-                    {scopeOptions.map((item) => (
-                      <button
-                        key={item.value}
-                        type="button"
-                        role="radio"
-                        className="kt-visual-radio-card"
-                        aria-checked={selectedTransMode === item.value}
-                        onClick={() =>
-                          updateMouseHoverSetting({
-                            mouseHoverTransMode: item.value,
-                          })
-                        }
-                      >
-                        <ScopeDiagram mode={item.value} />
-                        <span className="kt-visual-radio-card__label">
-                          {item.label}
-                        </span>
-                      </button>
-                    ))}
+                    {scopeOptions.map((item, index) => {
+                      const selected = selectedTransMode === item.value;
+                      return (
+                        <button
+                          key={item.value}
+                          ref={(node) => {
+                            scopeRadioRefs.current[index] = node;
+                          }}
+                          type="button"
+                          role="radio"
+                          tabIndex={selected ? 0 : -1}
+                          className="kt-visual-radio-card"
+                          aria-checked={selected}
+                          onClick={() =>
+                            updateMouseHoverSetting({
+                              mouseHoverTransMode: item.value,
+                            })
+                          }
+                          onKeyDown={(event) =>
+                            handleRadioKeyDown(
+                              event,
+                              index,
+                              scopeOptions,
+                              scopeRadioRefs,
+                              (value) =>
+                                updateMouseHoverSetting({
+                                  mouseHoverTransMode: value,
+                                })
+                            )
+                          }
+                        >
+                          <ScopeDiagram mode={item.value} />
+                          <span className="kt-visual-radio-card__label">
+                            {item.label}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </SettingsRow>
                 <SettingsRow stacked label={i18n("mousehover_hold_display")}>
@@ -471,25 +524,44 @@ export default function MouseHoverSetting() {
                     role="radiogroup"
                     aria-label={i18n("mousehover_hold_display")}
                   >
-                    {displayOptions.map((item) => (
-                      <button
-                        key={item.value}
-                        type="button"
-                        role="radio"
-                        className="kt-visual-radio-card"
-                        aria-checked={selectedTransDisplay === item.value}
-                        onClick={() =>
-                          updateMouseHoverSetting({
-                            mouseHoverTransDisplay: item.value,
-                          })
-                        }
-                      >
-                        <DisplayDiagram mode={item.value} />
-                        <span className="kt-visual-radio-card__label">
-                          {item.label}
-                        </span>
-                      </button>
-                    ))}
+                    {displayOptions.map((item, index) => {
+                      const selected = selectedTransDisplay === item.value;
+                      return (
+                        <button
+                          key={item.value}
+                          ref={(node) => {
+                            displayRadioRefs.current[index] = node;
+                          }}
+                          type="button"
+                          role="radio"
+                          tabIndex={selected ? 0 : -1}
+                          className="kt-visual-radio-card"
+                          aria-checked={selected}
+                          onClick={() =>
+                            updateMouseHoverSetting({
+                              mouseHoverTransDisplay: item.value,
+                            })
+                          }
+                          onKeyDown={(event) =>
+                            handleRadioKeyDown(
+                              event,
+                              index,
+                              displayOptions,
+                              displayRadioRefs,
+                              (value) =>
+                                updateMouseHoverSetting({
+                                  mouseHoverTransDisplay: value,
+                                })
+                            )
+                          }
+                        >
+                          <DisplayDiagram mode={item.value} />
+                          <span className="kt-visual-radio-card__label">
+                            {item.label}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </SettingsRow>
                 <SettingsRow label={i18n("mousehover_hold_prevent_click")}>
@@ -535,7 +607,10 @@ export default function MouseHoverSetting() {
                   value={bubbleStyleValue}
                   inputProps={{ "aria-label": i18n("mousehover_bubble_style") }}
                   onChange={(e) => setBubbleStyleDraft(e.target.value)}
-                  onBlur={(e) => commitBubbleStyle(e.target.value)}
+                  onBlur={(e) => {
+                    if (!isValidCssText(e.target.value)) return;
+                    commitBubbleStyle(e.target.value);
+                  }}
                   maxRows={12}
                 />
               </SettingsRow>

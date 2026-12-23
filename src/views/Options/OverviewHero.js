@@ -2,17 +2,15 @@ import Button from "@mui/material/Button";
 import { Link as RouterLink } from "react-router-dom";
 import { useI18n } from "../../hooks/I18n";
 import { useSetting } from "../../hooks/Setting";
-import { useRules } from "../../hooks/Rules";
 import { configuredByokApis } from "../../libs/apiKey";
 
 export default function OverviewHero() {
   const i18n = useI18n();
   const { setting } = useSetting();
-  const { isLoading: rulesLoading = false } = useRules();
   const usableApis = configuredByokApis(setting?.transApis || []);
   const noUsableService = usableApis.length === 0;
 
-  if (rulesLoading || !noUsableService) return null;
+  if (!noUsableService) return null;
 
   return (
     <section

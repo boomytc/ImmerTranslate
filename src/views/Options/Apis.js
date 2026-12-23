@@ -358,6 +358,8 @@ function ApiTestSplitButton({
   api,
   canTestConnection,
   connectionLoading,
+  requestSeqRef,
+  mountedRef,
   onBeforeTest,
   onTestConnection,
   onTranslateResult,
@@ -369,9 +371,15 @@ function ApiTestSplitButton({
   const menuOpen = Boolean(menuAnchorEl);
   const isBusy = loading || connectionLoading;
 
+  useEffect(() => {
+    setLoading(false);
+  }, [api?.apiSlug, api?.apiType, api?.key, api?.url, connectionLoading]);
+
   const handleApiTest = async () => {
     setMenuAnchorEl(null);
+    const requestId = requestSeqRef ? ++requestSeqRef.current : 0;
     onBeforeTest?.();
+    onTranslateResult?.(null);
     const text = "The quick brown fox jumps over the lazy dog.";
     try {
       setLoading(true);
@@ -393,6 +401,12 @@ function ApiTestSplitButton({
         useCache: false,
         usePool: false,
       });
+      if (
+        (mountedRef && !mountedRef.current) ||
+        (requestSeqRef && requestSeqRef.current !== requestId)
+      ) {
+        return;
+      }
       if (!trText) {
         throw new Error("empty result");
       }
@@ -404,6 +418,12 @@ function ApiTestSplitButton({
         translatedText: trText,
       });
     } catch (err) {
+      if (
+        (mountedRef && !mountedRef.current) ||
+        (requestSeqRef && requestSeqRef.current !== requestId)
+      ) {
+        return;
+      }
       let msg = err?.message || String(err || "");
       try {
         msg = JSON.stringify(JSON.parse(msg), null, 2);
@@ -417,7 +437,12 @@ function ApiTestSplitButton({
         rawError: msg,
       });
     } finally {
-      setLoading(false);
+      if (
+        (!mountedRef || mountedRef.current) &&
+        (!requestSeqRef || requestSeqRef.current === requestId)
+      ) {
+        setLoading(false);
+      }
     }
   };
 
@@ -918,6 +943,15 @@ function ApiFields({
   const isKeyEmpty = !key || !String(key).trim();
   const canTestConnection = showKeyField || isBuiltin;
   const connectionRequestRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      connectionRequestRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -1189,7 +1223,7 @@ function ApiFields({
             batchPromptSlug: prompt.slug,
             systemPrompt: prompt.systemPrompt,
             batchUserPrompt: prompt.userPrompt,
-            ...(prompt.protocol ? { batchProtocol: prompt.protocol } : {}),
+            batchProtocol: prompt.protocol || undefined,
           }
         : {
             useBatchFetch: false,
@@ -1273,7 +1307,7 @@ function ApiFields({
         modelListUrl: (url || "").trim(),
         key,
       });
-      if (connectionRequestRef.current === requestId) {
+      if (mountedRef.current && connectionRequestRef.current === requestId) {
         const described = describeConnectionResult(result, i18n);
         setDiagnostic(
           described
@@ -1289,7 +1323,7 @@ function ApiFields({
         );
       }
     } finally {
-      if (connectionRequestRef.current === requestId) {
+      if (mountedRef.current && connectionRequestRef.current === requestId) {
         setConnectionLoading(false);
       }
     }
@@ -2531,6 +2565,8 @@ function ApiFields({
             api={activeFormData}
             canTestConnection={canTestConnection}
             connectionLoading={connectionLoading}
+            requestSeqRef={connectionRequestRef}
+            mountedRef={mountedRef}
             onBeforeTest={flushPendingCommit}
             onTestConnection={handleTestConnection}
             onTranslateResult={setDiagnostic}
@@ -2771,8 +2807,8 @@ export default function Apis() {
   const listFilter =
     searchParams.get("filter") === "enabled" ? "enabled" : "all";
   const urlServiceSlug = searchParams.get("service") || "";
+  const listSearch = searchParams.get("q") || "";
 
-  const [listSearch, setListSearch] = useState("");
   const [addSearch, setAddSearch] = useState("");
   const [showAllPresets, setShowAllPresets] = useState(false);
   const [autoFocusApiSlug, setAutoFocusApiSlug] = useState("");
@@ -2782,20 +2818,44 @@ export default function Apis() {
   const [dragOverApiSlug, setDragOverApiSlug] = useState("");
   const detailPanelRef = useRef(null);
   const prevSelectedSlugRef = useRef("");
+  const handledLocationKeyRef = useRef("");
+  const transApisRef = useRef(transApis);
+  transApisRef.current = transApis;
 
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
   const [sortAnchorEl, setSortAnchorEl] = useState(null);
   const sortMenuOpen = Boolean(sortAnchorEl);
 
+  const setListSearch = useCallback(
+    (nextValue) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextValue) {
+            next.set("q", nextValue);
+          } else {
+            next.delete("q");
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
   useEffect(() => {
     const stateSlug = location.state?.selectApiSlug;
-    if (!stateSlug) return;
-    const targetApi = transApis.find((api) => api.apiSlug === stateSlug);
-    setListSearch("");
+    if (!stateSlug || handledLocationKeyRef.current === location.key) return;
+    handledLocationKeyRef.current = location.key;
+    const targetApi = transApisRef.current.find(
+      (api) => api.apiSlug === stateSlug
+    );
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
+        next.delete("q");
         if (targetApi?.isDisabled) {
           next.set("filter", "all");
         }
@@ -2804,7 +2864,7 @@ export default function Apis() {
       },
       { replace: true }
     );
-  }, [location.state?.selectApiSlug, setSearchParams, transApis]);
+  }, [location.key, location.state?.selectApiSlug, setSearchParams]);
 
   const apiTypes = useMemo(
     () =>
@@ -2994,11 +3054,11 @@ export default function Apis() {
     const newApiSlug = addApi(apiType);
     handleClose();
     if (!newApiSlug) return;
-    setListSearch("");
     setAutoFocusApiSlug(newApiSlug);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
+        next.delete("q");
         next.set("filter", "all");
         next.set("service", newApiSlug);
         return next;
@@ -3011,11 +3071,11 @@ export default function Apis() {
     (sourceApi) => {
       const newApiSlug = copyApi(sourceApi);
       if (!newApiSlug) return;
-      setListSearch("");
       setAutoFocusApiSlug(newApiSlug);
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
+          next.delete("q");
           if (sourceApi?.isDisabled) {
             next.set("filter", "all");
           }
@@ -3397,24 +3457,39 @@ export default function Apis() {
                 style={{ fontSize: "0.875rem" }}
               />
             </Box>
-            {filteredApiTypes.map((apiOption) => (
-              <MenuItem
-                key={apiOption.type}
-                onClick={() => handleMenuItemClick(apiOption.type)}
-                sx={{ gap: 1 }}
+            {filteredApiTypes.length === 0 ? (
+              <Box
+                role="status"
+                sx={{
+                  px: 2,
+                  py: 2,
+                  textAlign: "center",
+                  fontSize: "var(--kt-text-sm, 0.8125rem)",
+                  color: "var(--kt-onv)",
+                }}
               >
-                <ApiProviderIcon
-                  className="kt-api-provider-icon"
-                  apiType={apiOption.type}
-                  size={34}
-                  imageSize={20}
-                  lightSurface
-                />
-                <Box component="span" sx={{ flex: 1 }}>
-                  {apiOption.label}
-                </Box>
-              </MenuItem>
-            ))}
+                {i18n("no_options_found")}
+              </Box>
+            ) : (
+              filteredApiTypes.map((apiOption) => (
+                <MenuItem
+                  key={apiOption.type}
+                  onClick={() => handleMenuItemClick(apiOption.type)}
+                  sx={{ gap: 1 }}
+                >
+                  <ApiProviderIcon
+                    className="kt-api-provider-icon"
+                    apiType={apiOption.type}
+                    size={34}
+                    imageSize={20}
+                    lightSurface
+                  />
+                  <Box component="span" sx={{ flex: 1 }}>
+                    {apiOption.label}
+                  </Box>
+                </MenuItem>
+              ))
+            )}
           </Menu>
         </Box>
 

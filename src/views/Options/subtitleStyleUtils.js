@@ -105,7 +105,7 @@ export const rgbToHex = (r, g, b) => {
 /**
  * 严格解析 3 位或 6 位 Hex 颜色字符串（允许省略前导 #）
  */
-export const parseHexColor = (input) => {
+const parseHexColor = (input) => {
   if (!input) return null;
   const cleaned = String(input)
     .replace(/\s*!\s*important\s*$/i, "")
@@ -313,7 +313,7 @@ export const parseFontSize = (fontSizeStr) => {
   };
 };
 
-export const formatFontSizeFromSlider = (fontSize, val) => {
+const formatFontSizeFromSlider = (fontSize, val) => {
   if (fontSize.mode === "unit") {
     return `${val}${fontSize.unit}`;
   }

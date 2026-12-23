@@ -3,6 +3,22 @@ import TextField from "@mui/material/TextField";
 import { useI18n } from "../../hooks/I18n";
 import { M3_TEXT_BODY } from "../../styles/m3";
 
+export function isValidCssText(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return true;
+  let depth = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    if (trimmed[i] === "{") depth += 1;
+    else if (trimmed[i] === "}") depth -= 1;
+    if (depth < 0) return false;
+  }
+  if (depth !== 0) return false;
+  if (!trimmed.includes("{") && !trimmed.includes(":")) {
+    return false;
+  }
+  return true;
+}
+
 function validateCodeText(text, mode, i18n) {
   const trimmed = String(text || "").trim();
   if (!trimmed || !mode) return "";
@@ -19,17 +35,7 @@ function validateCodeText(text, mode, i18n) {
     }
   }
   if (mode === "css") {
-    let depth = 0;
-    for (let i = 0; i < trimmed.length; i += 1) {
-      if (trimmed[i] === "{") depth += 1;
-      else if (trimmed[i] === "}") depth -= 1;
-      if (depth < 0) return i18n("code_invalid_css");
-    }
-    if (depth !== 0) return i18n("code_invalid_css");
-    if (!trimmed.includes("{") && !trimmed.includes(":")) {
-      return i18n("code_invalid_css");
-    }
-    return "";
+    return isValidCssText(trimmed) ? "" : i18n("code_invalid_css");
   }
   return "";
 }

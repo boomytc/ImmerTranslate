@@ -1,7 +1,8 @@
+import { useSearchParams } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import CodeField from "./CodeField";
+import CodeField, { isValidCssText } from "./CodeField";
 import { useI18n } from "../../hooks/I18n";
 import {
   OPT_LANGS_TO_REVERSED as OPT_LANGS_TO,
@@ -50,6 +51,7 @@ import {
 } from "./subtitleStyleUtils";
 
 const YOUTUBE_CAPTION_CONTAINER_WIDTH = 640;
+const CSS_TAB_KEYS = new Set(["translation", "origin", "window"]);
 
 /**
  * 颜色拾取器与可编辑 Hex 文本输入组合控件（原文、译文与背景色统一使用）
@@ -202,6 +204,7 @@ function SubtitleStylePreview({
  */
 export default function SubtitleSetting() {
   const i18n = useI18n();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { subtitleSetting, updateSubtitle } = useSubtitle();
   const { enabledApis, aiEnabledApis } = useApiList();
   const { prompts } = usePromptList();
@@ -279,21 +282,54 @@ export default function SubtitleSetting() {
   const [localOriginStyle, setLocalOriginStyle] = useState(originStyle);
   const [localTransStyle, setLocalTransStyle] = useState(translationStyle);
   const [localWindowStyle, setLocalWindowStyle] = useState(windowStyle);
+  const localStyleRef = useRef({
+    originStyle: localOriginStyle,
+    translationStyle: localTransStyle,
+    windowStyle: localWindowStyle,
+  });
+  localStyleRef.current = {
+    originStyle: localOriginStyle,
+    translationStyle: localTransStyle,
+    windowStyle: localWindowStyle,
+  };
+  const editingCssFieldRef = useRef("");
+  const debounceTimers = useRef({});
+  const rafIds = useRef({ origin: 0, trans: 0, window: 0 });
+
   const [bgHexDraft, setBgHexDraft] = useState(null);
-  const [activeCssTab, setActiveCssTab] = useState("translation");
+  const rawCssTab = searchParams.get("cssTab") || "";
+  const activeCssTab = CSS_TAB_KEYS.has(rawCssTab) ? rawCssTab : "translation";
 
   useEffect(() => {
+    if (
+      editingCssFieldRef.current === "originStyle" ||
+      debounceTimers.current.originStyle ||
+      !isValidCssText(localStyleRef.current.originStyle)
+    ) {
+      return;
+    }
     setLocalOriginStyle(originStyle);
   }, [originStyle]);
   useEffect(() => {
+    if (
+      editingCssFieldRef.current === "translationStyle" ||
+      debounceTimers.current.translationStyle ||
+      !isValidCssText(localStyleRef.current.translationStyle)
+    ) {
+      return;
+    }
     setLocalTransStyle(translationStyle);
   }, [translationStyle]);
   useEffect(() => {
+    if (
+      editingCssFieldRef.current === "windowStyle" ||
+      debounceTimers.current.windowStyle ||
+      !isValidCssText(localStyleRef.current.windowStyle)
+    ) {
+      return;
+    }
     setLocalWindowStyle(windowStyle);
   }, [windowStyle]);
-
-  const debounceTimers = useRef({});
-  const rafIds = useRef({ origin: 0, trans: 0, window: 0 });
 
   const originCssRef = useRef(parseCssToObject(localOriginStyle));
   const transCssRef = useRef(parseCssToObject(localTransStyle));
@@ -395,17 +431,65 @@ export default function SubtitleSetting() {
     [scheduleStyleUpdate, updateSubtitle]
   );
 
+  const handleCssCodeChange = (e) => {
+    e.preventDefault();
+    const { name, value } = e.target;
+    const styleEntries = {
+      originStyle: [setLocalOriginStyle, originCssRef],
+      translationStyle: [setLocalTransStyle, transCssRef],
+      windowStyle: [setLocalWindowStyle, windowCssRef],
+    };
+    const entry = styleEntries[name];
+    if (entry) {
+      const [setter, cssRef] = entry;
+      cssRef.current = parseCssToObject(value);
+      scheduleStyleUpdate(name, setter, value, true);
+    }
+    if (!isValidCssText(value)) {
+      const pending = debounceTimers.current[name];
+      if (pending) {
+        clearTimeout(pending.timer);
+        delete debounceTimers.current[name];
+      }
+      return;
+    }
+    debouncedUpdate(name, value);
+  };
+
+  const handleCssCodeFocus = (e) => {
+    editingCssFieldRef.current = e.target.name || "";
+  };
+
+  const handleCssCodeBlur = (e) => {
+    const { name, value } = e.target;
+    if (editingCssFieldRef.current === name) {
+      editingCssFieldRef.current = "";
+    }
+    if (!isValidCssText(value)) {
+      const pending = debounceTimers.current[name];
+      if (pending) {
+        clearTimeout(pending.timer);
+        delete debounceTimers.current[name];
+      }
+      return;
+    }
+    if (debounceTimers.current[name]) {
+      flushDebounce(name);
+      return;
+    }
+    const persistedMap = {
+      originStyle,
+      translationStyle,
+      windowStyle,
+    };
+    if (value !== persistedMap[name]) {
+      commitStyleDirect(name, value);
+    }
+  };
+
   const handleFieldChange = (e) => {
     e.preventDefault();
     const { name, value } = e.target;
-    if (
-      name === "originStyle" ||
-      name === "translationStyle" ||
-      name === "windowStyle"
-    ) {
-      commitStyleDirect(name, value);
-      return;
-    }
     updateSubtitle({ [name]: value });
   };
 
@@ -653,6 +737,26 @@ export default function SubtitleSetting() {
     };
     return fields[activeCssTab] || fields.translation;
   }, [activeCssTab, i18n, localOriginStyle, localTransStyle, localWindowStyle]);
+
+  const handleCssTabChange = useCallback(
+    (nextTab) => {
+      if (!CSS_TAB_KEYS.has(nextTab) || nextTab === activeCssTab) return;
+      flushDebounce(activeCssField.name);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextTab === "translation") {
+            next.delete("cssTab");
+          } else {
+            next.set("cssTab", nextTab);
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [activeCssField.name, activeCssTab, flushDebounce, setSearchParams]
+  );
 
   return (
     <Box data-setting-id="subtitle">
@@ -1029,7 +1133,7 @@ export default function SubtitleSetting() {
                     <SettingsSegmented
                       value={activeCssTab}
                       label={i18n("advanced_css")}
-                      onChange={setActiveCssTab}
+                      onChange={handleCssTabChange}
                       items={[
                         {
                           value: "translation",
@@ -1052,7 +1156,9 @@ export default function SubtitleSetting() {
                       validateMode="css"
                       name={activeCssField.name}
                       value={activeCssField.value}
-                      onChange={handleFieldChange}
+                      onChange={handleCssCodeChange}
+                      onFocus={handleCssCodeFocus}
+                      onBlur={handleCssCodeBlur}
                       inputProps={{ "aria-label": activeCssField.label }}
                       minRows={6}
                       maxRows={14}
