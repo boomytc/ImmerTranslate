@@ -8,7 +8,13 @@ import { useMediaQueryMatch } from "../../hooks/MediaQuery";
 import { OPTIONS_STYLES } from "./styles";
 import { normalizeOptionsPath } from "./paths";
 
-const WIDE_PAGE_PATHS = new Set(["/apis", "/prompts", "/styles", "/subtitle"]);
+const WIDE_PAGE_PATHS = new Set([
+  "/apis",
+  "/rules",
+  "/prompts",
+  "/styles",
+  "/subtitle",
+]);
 
 const isWideOptionsPage = (pathname) =>
   WIDE_PAGE_PATHS.has(normalizeOptionsPath(pathname));

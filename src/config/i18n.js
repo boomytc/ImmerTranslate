@@ -296,14 +296,6 @@ export const I18N = {
     zh: `用户提示词`,
     en: `User prompt`,
   },
-  copy_as_template: {
-    zh: `复制为模板`,
-    en: `Duplicate as template`,
-  },
-  add_prompt: {
-    zh: `新增提示词`,
-    en: `Add prompt`,
-  },
   prompt_category_batch_system: {
     zh: `聚合系统提示词`,
     en: `Batch system prompt`,
@@ -337,48 +329,48 @@ export const I18N = {
     en: `Service default`,
   },
   preset_prompt_nobatch_translation_concise: {
-    zh: `单句翻译 (Concise)`,
-    en: `Single-sentence translation (Concise)`,
+    zh: `单句翻译（精简）`,
+    en: `Single-sentence translation (concise)`,
   },
   preset_prompt_nobatch_translation: {
-    zh: `单句翻译 (Legacy)`,
-    en: `Single-sentence translation (Legacy)`,
+    zh: `单句翻译（经典）`,
+    en: `Single-sentence translation (classic)`,
   },
   preset_prompt_batch_translation_json: {
     zh: `聚合翻译（JSON）`,
-    en: `Batch Translation (JSON)`,
+    en: `Batch translation (JSON)`,
   },
   preset_prompt_batch_translation_xml: {
     zh: `聚合翻译（XML）`,
-    en: `Batch Translation (XML)`,
+    en: `Batch translation (XML)`,
   },
   preset_prompt_batch_translation_line: {
-    zh: `聚合翻译（LINE）`,
-    en: `Batch Translation (LINE)`,
+    zh: `聚合翻译（逐行）`,
+    en: `Batch translation (line-by-line)`,
   },
   preset_prompt_subtitle_segmentation: {
     zh: `字幕 AI 断句`,
-    en: `Subtitle AI Segmentation`,
+    en: `Subtitle AI segmentation`,
   },
   preset_prompt_dictionary_en_zh: {
     zh: `AI 英汉词典`,
-    en: `AI English-Chinese Dictionary`,
+    en: `AI English-Chinese dictionary`,
   },
   preset_prompt_dictionary_en_ja: {
     zh: `AI 英日词典`,
-    en: `AI English-Japanese Dictionary`,
+    en: `AI English-Japanese dictionary`,
   },
   preset_prompt_dictionary_en_ko: {
     zh: `AI 英韩词典`,
-    en: `AI English-Korean Dictionary`,
+    en: `AI English-Korean dictionary`,
   },
   preset_prompt_dictionary_en_vi: {
     zh: `AI 英越词典`,
-    en: `AI English-Vietnamese Dictionary`,
+    en: `AI English-Vietnamese dictionary`,
   },
   preset_prompt_dictionary_en_ru: {
     zh: `AI 英俄词典`,
-    en: `AI English-Russian Dictionary`,
+    en: `AI English-Russian dictionary`,
   },
   personal_rules: {
     zh: `个人规则`,
@@ -393,8 +385,8 @@ export const I18N = {
     en: `Built-in site rules match the current page automatically, and personal rules override them.`,
   },
   rules_warn_3: {
-    zh: `输入框留空或下拉框选“*”表示继承下一级规则。CSS 选择器支持 + 号前缀在继承结果上追加，- 号前缀表示剔除。`,
-    en: `Leave an input blank or select "*" to inherit lower-priority rules. For CSS selectors, "+" adds to the inherited result and "-" removes from it.`,
+    zh: `输入框留空或下拉框选“继承全局”表示继承下一级规则。CSS 选择器支持 + 号前缀在继承结果上追加，- 号前缀表示剔除。`,
+    en: `Leave an input blank or select "Inherit" to inherit lower-priority rules. For CSS selectors, "+" adds to the inherited result and "-" removes from it.`,
   },
   sync_warn: {
     zh: `涉及隐私数据的同步请谨慎选择第三方服务，建议自行搭建 WebDAV 服务。`,
@@ -421,8 +413,8 @@ export const I18N = {
     en: `Most AI endpoints are OpenAI-compatible; choose the OpenAI provider type.`,
   },
   about_api_3: {
-    zh: `小参数模型（如 Hy-MT2-1.8B）建议优先选用“单句翻译 (Concise)”或“聚合翻译（LINE）”。`,
-    en: `For smaller models (such as Hy-MT2-1.8B), prefer Single-sentence translation (Concise) or Batch translation (LINE).`,
+    zh: `小参数模型（如 Hy-MT2-1.8B）建议优先选用“单句翻译（精简）”或“聚合翻译（逐行）”。`,
+    en: `For smaller models (such as Hy-MT2-1.8B), prefer Single-sentence translation (concise) or Batch translation (line-by-line).`,
   },
   about_api_4: {
     zh: `自定义接口只提交 {text, from, to}，不发送模型和对话。OpenAI 兼容服务选 OpenAI 类型；Anthropic Messages 选 Claude 类型并修改地址；其他协议再使用 Custom 的钩子函数。`,
@@ -529,44 +521,44 @@ export const I18N = {
     en: `example.com and hostname:example.com match only that host, while *.example.com includes subdomains. Ports are supported. Separate multiple URLs with newlines or commas; complex patterns support the asterisk (*) wildcard.`,
   },
   selector_helper: {
-    zh: `需要翻译的目标元素（遵循 CSS 选择器语法；开启自动扫描页面后本项不生效）。`,
-    en: `Target elements to translate using CSS selector syntax (ignored when auto page scanning is enabled).`,
+    zh: `使用 CSS 选择器指定需要翻译的元素；开启自动扫描页面后本项不生效。`,
+    en: `CSS selector for elements to translate; ignored when auto page scanning is enabled.`,
   },
   target_selector: {
-    zh: `需翻译节点选择器`,
-    en: `Target element selector`,
+    zh: `翻译区域`,
+    en: `Translation areas`,
   },
   keep_selector: {
-    zh: `保留元素选择器`,
-    en: `Keep unchanged selector`,
+    zh: `保留原文区域`,
+    en: `Keep original areas`,
   },
   keep_selector_helper: {
-    zh: `目标元素下需要原样保留的子节点（遵循 CSS 选择器语法）。`,
-    en: `Child elements to keep unchanged inside target nodes (CSS selector syntax).`,
+    zh: `使用 CSS 选择器指定目标区域内保持原文的子元素。`,
+    en: `CSS selector for child elements kept untranslated inside target areas.`,
   },
   block_selector: {
-    zh: `块级元素选择器`,
-    en: `Block element selector`,
+    zh: `独立段落区域`,
+    en: `Block-level areas`,
   },
   block_selector_helper: {
-    zh: `匹配到的元素会被当作块级节点处理（遵循 CSS 选择器语法）。`,
-    en: `Matched elements are treated as block-level nodes (CSS selector syntax).`,
+    zh: `使用 CSS 选择器将匹配元素按独立块级段落处理。`,
+    en: `CSS selector for elements treated as independent block-level paragraphs.`,
   },
   root_selector: {
-    zh: `根节点选择器`,
-    en: `Root node selector`,
+    zh: `翻译范围`,
+    en: `Translation scope`,
   },
   root_selector_helper: {
-    zh: `用于缩小页面翻译范围（遵循 CSS 选择器语法）。`,
-    en: `Limits the translation scope on the page (CSS selector syntax).`,
+    zh: `使用 CSS 选择器缩小页面扫描与翻译的作用范围。`,
+    en: `CSS selector to limit the page area scanned for translation.`,
   },
   ignore_selector: {
-    zh: `不翻译节点选择器`,
-    en: `Ignore node selectors`,
+    zh: `排除区域`,
+    en: `Excluded areas`,
   },
   ignore_selector_helper: {
-    zh: `需要跳过不翻译的节点（遵循 CSS 选择器语法）。`,
-    en: `Nodes to exclude from translation (CSS selector syntax).`,
+    zh: `使用 CSS 选择器跳过不需要翻译的页面区域。`,
+    en: `CSS selector for page areas excluded from translation.`,
   },
   terms: {
     zh: `专业术语`,
@@ -1609,8 +1601,8 @@ export const I18N = {
     en: `Enable rich text translation`,
   },
   has_shadowroot: {
-    zh: `扫描 Shadow DOM`,
-    en: `Scan Shadow DOM`,
+    zh: `扫描网页嵌入式组件`,
+    en: `Scan embedded web components`,
   },
   use_mousehover_translation: {
     zh: `启用鼠标悬停翻译`,
@@ -1729,8 +1721,8 @@ export const I18N = {
     en: `Confirm`,
   },
   translation_style: {
-    zh: `翻译风格`,
-    en: `Translation style`,
+    zh: `翻译语气`,
+    en: `Translation tone`,
   },
   btn_tip_click_away: {
     zh: `锁定翻译框（点击外部不关闭）`,

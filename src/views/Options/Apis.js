@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import CodeField from "./CodeField";
@@ -16,8 +16,6 @@ import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import LoadingButton from "@mui/lab/LoadingButton";
 import MenuItem from "@mui/material/MenuItem";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Switch from "@mui/material/Switch";
 import { useI18n } from "../../hooks/I18n";
 import Typography from "@mui/material/Typography";
 import AddIcon from "@mui/icons-material/Add";
@@ -38,19 +36,23 @@ import CheckBoxRoundedIcon from "@mui/icons-material/CheckBoxRounded";
 import CheckBoxOutlineBlankRoundedIcon from "@mui/icons-material/CheckBoxOutlineBlankRounded";
 import Link from "@mui/material/Link";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import RestoreIcon from "@mui/icons-material/Restore";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
 import ExpandInFlow from "../../components/ExpandInFlow";
 import { useRules } from "../../hooks/Rules";
 import {
+  FieldHelpTooltip,
+  SettingsAdvanced,
   SettingsCard,
   SettingsDisclosure,
   SettingsRow,
   SettingsSegmented,
+  SettingsSelect,
   SettingsSwitch,
 } from "./SettingsCard";
 import { useSetting } from "../../hooks/Setting";
@@ -71,7 +73,6 @@ import { kissLog } from "../../libs/log";
 import { getPresetModels } from "../../config/presetModels";
 import Box from "@mui/material/Box";
 import ReusableAutocomplete from "./ReusableAutocomplete";
-import ShowMoreButton from "./ShowMoreButton";
 import {
   OPT_TRANS_DEEPLX,
   OPT_TRANS_DEEPLFREE,
@@ -127,6 +128,79 @@ import {
   isBuiltinAiSupported,
 } from "../../libs/apiKey";
 
+const AUTO_SAVE_DEBOUNCE_MS = 400;
+const DEFAULT_VISIBLE_API_COUNT = 8;
+const API_LIST_CONTROL_SIZE = 24;
+const API_LIST_CONTROL_GAP = 0.5;
+
+const JSON_FIELDS = new Set(["customHeader", "customBody"]);
+
+const NUMERIC_FIELD_RULES = {
+  temperature: { min: 0, max: 2, isFloat: true },
+  maxTokens: { min: 0, max: 1000000, isFloat: false },
+  contextSize: { min: 1, max: 20, isFloat: false },
+  batchInterval: { min: 10, max: 10000, isFloat: false },
+  batchSize: { min: 1, max: 100, isFloat: false },
+  batchLength: { min: 1000, max: 100000, isFloat: false },
+  batchConcurrency: { min: 1, max: 100, isFloat: false },
+  fetchLimit: { min: 1, max: 100, isFloat: false },
+  fetchInterval: { min: 0, max: 5000, isFloat: false },
+  httpTimeout: { min: 1, max: 600, isFloat: false },
+  rootMargin: { min: 0, max: 10000, isFloat: false },
+};
+
+const STONE_I18N_KEYS = {
+  formal: "stone_formal",
+  casual: "stone_casual",
+  neutral: "stone_neutral",
+  technical: "stone_technical",
+  marketing: "stone_marketing",
+  literary: "stone_literary",
+  academic: "stone_academic",
+  legal: "stone_legal",
+  literal: "stone_literal",
+  idiomatic: "stone_idiomatic",
+  transcreation: "stone_transcreation",
+  "machine-like": "stone_machine",
+  machine: "stone_machine",
+  concise: "stone_concise",
+};
+
+const apiListControlSx = {
+  width: API_LIST_CONTROL_SIZE,
+  height: API_LIST_CONTROL_SIZE,
+  flex: `0 0 ${API_LIST_CONTROL_SIZE}px`,
+};
+
+const apiFieldsGridSx = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: 2,
+  width: "100%",
+  "& > *": {
+    minWidth: 0,
+  },
+  "@container api-detail (min-width: 480px)": {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+};
+
+const headerToggleLabelSx = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 0.75,
+  fontSize: "var(--kt-settings-font-size)",
+  fontWeight: 500,
+  color: "var(--kt-on)",
+  userSelect: "none",
+};
+
+function getStoneLabel(value, i18n) {
+  if (!value) return "";
+  const key = STONE_I18N_KEYS[String(value).toLowerCase()];
+  return key ? i18n(key) : value;
+}
+
 function getApiCategoryLabel(apiType, i18n) {
   if (apiType === OPT_TRANS_CUSTOMIZE) {
     return i18n("service_category_custom");
@@ -147,27 +221,45 @@ function getApiCategoryLabel(apiType, i18n) {
   return i18n("service_category_machine");
 }
 
-const API_LIST_CONTROL_SIZE = 24;
-const API_LIST_CONTROL_GAP = 0.5;
+function validateJsonField(text, i18n) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return "";
+  try {
+    const candidate = trimmed.startsWith("{") ? trimmed : `{${trimmed}}`;
+    const parsed = JSON.parse(candidate);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return i18n("code_invalid_json");
+    }
+    return "";
+  } catch {
+    return i18n("code_invalid_json");
+  }
+}
 
-const apiListControlSx = {
-  width: API_LIST_CONTROL_SIZE,
-  height: API_LIST_CONTROL_SIZE,
-  flex: `0 0 ${API_LIST_CONTROL_SIZE}px`,
-};
+function validateNumericField(name, value, i18n) {
+  const rule = NUMERIC_FIELD_RULES[name];
+  if (!rule) return "";
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return i18n("validation_number_invalid");
+  }
+  if (!rule.isFloat && !Number.isInteger(value)) {
+    return i18n("validation_integer_only");
+  }
+  if (value < rule.min || value > rule.max) {
+    return i18n("validation_range")
+      .replace("{min}", rule.min)
+      .replace("{max}", rule.max);
+  }
+  return "";
+}
 
-const apiFieldsGridSx = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr)",
-  gap: 2,
-  width: "100%",
-  "& > *": {
-    minWidth: 0,
-  },
-  "@container api-detail (min-width: 480px)": {
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  },
-};
+function isPrimaryListedApi(api) {
+  return (
+    !api.isDisabled ||
+    Boolean(String(api.key || "").trim()) ||
+    !API_SPE_TYPES.builtin.has(api.apiSlug)
+  );
+}
 
 function describeConnectionResult(result, i18n) {
   if (!result) return null;
@@ -215,10 +307,58 @@ function describeConnectionResult(result, i18n) {
   return { ok: false, text };
 }
 
+function FieldLabel({ label, tooltip, htmlFor, status, extra }) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1,
+        mb: 0.75,
+        minHeight: 22,
+        flexWrap: "wrap",
+      }}
+    >
+      <Box
+        sx={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.5,
+          minWidth: 0,
+          flexWrap: "wrap",
+        }}
+      >
+        <Box
+          component={htmlFor ? "label" : "span"}
+          htmlFor={htmlFor}
+          sx={{
+            color: "var(--kt-on)",
+            fontSize: "var(--kt-text-sm, 0.8125rem)",
+            fontWeight: 600,
+            lineHeight: 1.4,
+          }}
+        >
+          {label}
+        </Box>
+        {tooltip && (
+          <FieldHelpTooltip
+            title={tooltip}
+            label={typeof label === "string" ? label : undefined}
+          />
+        )}
+        {status}
+      </Box>
+      {extra}
+    </Box>
+  );
+}
+
 function ApiTestSplitButton({
   api,
   canTestConnection,
   connectionLoading,
+  onBeforeTest,
   onTestConnection,
   onTranslateResult,
 }) {
@@ -231,8 +371,7 @@ function ApiTestSplitButton({
 
   const handleApiTest = async () => {
     setMenuAnchorEl(null);
-    const startMs =
-      typeof performance !== "undefined" ? performance.now() : Date.now();
+    onBeforeTest?.();
     const text = "The quick brown fox jumps over the lazy dog.";
     try {
       setLoading(true);
@@ -257,23 +396,14 @@ function ApiTestSplitButton({
       if (!trText) {
         throw new Error("empty result");
       }
-      const latencyMs = Math.round(
-        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
-          startMs
-      );
       onTranslateResult?.({
         kind: "translate",
         ok: true,
-        latencyMs,
         summary: i18n("test_success"),
         sourceText: text,
         translatedText: trText,
       });
     } catch (err) {
-      const latencyMs = Math.round(
-        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
-          startMs
-      );
       let msg = err?.message || String(err || "");
       try {
         msg = JSON.stringify(JSON.parse(msg), null, 2);
@@ -283,7 +413,6 @@ function ApiTestSplitButton({
       onTranslateResult?.({
         kind: "translate",
         ok: false,
-        latencyMs,
         summary: i18n("test_failed"),
         rawError: msg,
       });
@@ -340,6 +469,7 @@ function ApiTestSplitButton({
         <MenuItem
           onClick={() => {
             setMenuAnchorEl(null);
+            onBeforeTest?.();
             onTestConnection();
           }}
         >
@@ -426,41 +556,49 @@ function SensitiveTextField({
   );
 }
 
-function ApiHookFields({ reqHook, resHook, onChange, i18n }) {
+function ApiHookFields({ apiSlug, reqHook, resHook, onChange, onBlur, i18n }) {
   return (
     <>
-      <CodeField
-        size="small"
-        label={i18n("request_hook")}
-        name="reqHook"
-        value={reqHook}
-        onChange={onChange}
-        maxRows={10}
-        FormHelperTextProps={{
-          component: "div",
-        }}
-        helperText={
-          <Box component="pre" sx={{ overflowX: "auto" }}>
-            {i18n("request_hook_helper")}
-          </Box>
-        }
-      />
-      <CodeField
-        size="small"
-        label={i18n("response_hook")}
-        name="resHook"
-        value={resHook}
-        onChange={onChange}
-        maxRows={10}
-        FormHelperTextProps={{
-          component: "div",
-        }}
-        helperText={
-          <Box component="pre" sx={{ overflowX: "auto" }}>
-            {i18n("response_hook_helper")}
-          </Box>
-        }
-      />
+      <Box>
+        <FieldLabel
+          label={i18n("request_hook")}
+          tooltip={i18n("request_hook_helper")}
+          htmlFor={`api-req-hook-${apiSlug}`}
+        />
+        <CodeField
+          id={`api-req-hook-${apiSlug}`}
+          size="small"
+          fullWidth
+          hiddenLabel
+          name="reqHook"
+          value={reqHook}
+          onChange={onChange}
+          onBlur={onBlur}
+          maxRows={10}
+          placeholder="(text, from, to, url, key) => [url, { method: 'POST', ... }]"
+          inputProps={{ "aria-label": i18n("request_hook") }}
+        />
+      </Box>
+      <Box>
+        <FieldLabel
+          label={i18n("response_hook")}
+          tooltip={i18n("response_hook_helper")}
+          htmlFor={`api-res-hook-${apiSlug}`}
+        />
+        <CodeField
+          id={`api-res-hook-${apiSlug}`}
+          size="small"
+          fullWidth
+          hiddenLabel
+          name="resHook"
+          value={resHook}
+          onChange={onChange}
+          onBlur={onBlur}
+          maxRows={10}
+          placeholder="(res, text, from, to) => [translatedText, isSame]"
+          inputProps={{ "aria-label": i18n("response_hook") }}
+        />
+      </Box>
     </>
   );
 }
@@ -498,11 +636,6 @@ function ApiDiagnosticCard({ diagnostic, apiName, onSetDefault, onDismiss }) {
       <div className="kt-api-diagnostic__head">
         <div className="kt-api-diagnostic__status">
           <span>{diagnostic.summary}</span>
-          {Number.isFinite(diagnostic.latencyMs) && (
-            <span className="kt-api-diagnostic__latency">
-              {`${diagnostic.latencyMs} ms`}
-            </span>
-          )}
         </div>
         <Stack direction="row" alignItems="center" spacing={0.5}>
           {diagnostic.ok && onSetDefault && (
@@ -562,14 +695,22 @@ function ApiDiagnosticCard({ diagnostic, apiName, onSetDefault, onDismiss }) {
   );
 }
 
-function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
+function ApiFields({
+  apiSlug,
+  deleteApi,
+  copyApi,
+  autoFocus = false,
+  onAutoFocusConsumed,
+}) {
   const { api, update, reset } = useApiItem(apiSlug);
   const { prompts } = usePromptList();
   const rules = useRules();
   const i18n = useI18n();
   const alert = useAlert();
+  const confirm = useConfirm();
+
   const [formData, setFormData] = useState(() => api || {});
-  const [showMore, setShowMore] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [modelOptions, setModelOptions] = useState([]);
   const [modelThinkingCapabilities, setModelThinkingCapabilities] = useState(
     {}
@@ -579,16 +720,102 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
   const [modelListError, setModelListError] = useState("");
   const [diagnostic, setDiagnostic] = useState(null);
   const [connectionLoading, setConnectionLoading] = useState(false);
+  const [actionsAnchorEl, setActionsAnchorEl] = useState(null);
+  const actionsMenuOpen = Boolean(actionsAnchorEl);
+
   const requestedModelListKeyRef = useRef("");
   const modelListRequestIdRef = useRef(0);
   const lastSyncedApiRef = useRef(api);
   const pendingOpenRouterResolutionRef = useRef(false);
-  const confirm = useConfirm();
-  const [actionsAnchorEl, setActionsAnchorEl] = useState(null);
-  const actionsMenuOpen = Boolean(actionsAnchorEl);
+  const debounceTimerRef = useRef(null);
+  const errorTimersRef = useRef({});
+  const pendingPatchRef = useRef({});
+  const updateRef = useRef(update);
+  updateRef.current = update;
+  const alertRef = useRef(alert);
+  alertRef.current = alert;
+  const i18nRef = useRef(i18n);
+  i18nRef.current = i18n;
+
+  const urlInputRef = useRef(null);
+  const keyInputRef = useRef(null);
+  const apiNameInputRef = useRef(null);
+
+  const persistPatch = useCallback((patch) => {
+    if (!patch || Object.keys(patch).length === 0) return;
+    Promise.resolve(updateRef.current(patch)).catch((err) => {
+      kissLog("save api setting", err);
+      alertRef.current.error(i18nRef.current("error_got_some_wrong"));
+      setFormData((prev) =>
+        lastSyncedApiRef.current
+          ? { ...lastSyncedApiRef.current, ...pendingPatchRef.current }
+          : prev
+      );
+    });
+  }, []);
+
+  const clearPendingTimers = useCallback(() => {
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    Object.values(errorTimersRef.current).forEach((timerId) => {
+      if (timerId) window.clearTimeout(timerId);
+    });
+    errorTimersRef.current = {};
+  }, []);
+
+  const cancelPendingCommit = useCallback(() => {
+    clearPendingTimers();
+    pendingPatchRef.current = {};
+  }, [clearPendingTimers]);
+
+  const flushPendingCommit = useCallback(() => {
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const patch = pendingPatchRef.current;
+    if (!patch || Object.keys(patch).length === 0) return;
+    pendingPatchRef.current = {};
+    persistPatch(patch);
+  }, [persistPatch]);
+
+  const schedulePendingCommit = useCallback(
+    (patch) => {
+      if (!patch || Object.keys(patch).length === 0) return;
+      pendingPatchRef.current = {
+        ...pendingPatchRef.current,
+        ...patch,
+      };
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = window.setTimeout(() => {
+        debounceTimerRef.current = null;
+        flushPendingCommit();
+      }, AUTO_SAVE_DEBOUNCE_MS);
+    },
+    [flushPendingCommit]
+  );
+
+  const commitInstantPatch = useCallback(
+    (patch) => {
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      const mergedPatch = {
+        ...pendingPatchRef.current,
+        ...patch,
+      };
+      pendingPatchRef.current = {};
+      persistPatch(mergedPatch);
+    },
+    [persistPatch]
+  );
 
   useLayoutEffect(() => {
-    // Capture the baseline before React processes the queued state update.
     const previousApi = lastSyncedApiRef.current;
     setFormData((currentFormData) => {
       if (
@@ -599,7 +826,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
         return api || {};
       }
 
-      // Rebase only edited fields so newer persisted values are not rolled back.
+      // 保留正在编辑中或未落盘的草稿字段，避免远端同步或回声覆盖输入。
       const draftChanges = Object.fromEntries(
         Object.entries(currentFormData).filter(
           ([key, value]) =>
@@ -610,7 +837,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       if (
         Boolean(nextFormData.isDisabled) !== Boolean(currentFormData.isDisabled)
       ) {
-        // A synced status change also owns its dependent pin/disabled order.
         nextFormData.sortOrder = api.sortOrder;
       }
       return nextFormData;
@@ -618,263 +844,22 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     lastSyncedApiRef.current = api;
   }, [api, apiSlug]);
 
-  useLayoutEffect(() => {
-    modelListRequestIdRef.current += 1;
-    setShowMore(false);
-    setModelOptions([]);
-    setModelThinkingCapabilities({});
-    modelThinkingCapabilitiesRef.current = {};
-    setModelListStatus("idle");
-    setModelListError("");
-    setActionsAnchorEl(null);
-    requestedModelListKeyRef.current = "";
-    pendingOpenRouterResolutionRef.current = false;
-  }, [apiSlug]);
-
   useEffect(
     () => () => {
       modelListRequestIdRef.current += 1;
+      Object.values(errorTimersRef.current).forEach((timerId) => {
+        if (timerId) window.clearTimeout(timerId);
+      });
+      errorTimersRef.current = {};
+      flushPendingCommit();
     },
-    []
+    [flushPendingCommit]
   );
 
   const activeFormData = useMemo(
     () => (formData?.apiSlug === apiSlug ? formData : api || {}),
     [api, apiSlug, formData]
   );
-
-  const isBuiltin = apiTypeOf(activeFormData) === OPT_TRANS_BUILTINAI;
-  const builtinAvailable = isBuiltinAiSupported();
-  const isBuiltinUnsupported = isBuiltin && !builtinAvailable;
-
-  const isModified = useMemo(() => {
-    if (!api || activeFormData?.apiSlug !== apiSlug) {
-      return false;
-    }
-
-    return JSON.stringify(api) !== JSON.stringify(activeFormData);
-  }, [api, apiSlug, activeFormData]);
-
-  useEffect(() => {
-    onDirtyChange?.(isModified);
-  }, [isModified, onDirtyChange]);
-
-  const handleChange = (e) => {
-    let { name, value, type, checked } = e.target;
-
-    if (type === "checkbox" || type === "switch") {
-      value = checked;
-    }
-
-    const shouldNormalizeThinking = [
-      "model",
-      "url",
-      "thinkingMode",
-      "thinkingEffort",
-    ].includes(name);
-    let cachedOpenRouterMetadata;
-    let nextOpenRouterMode = thinkingMode;
-    if (api?.apiType === OPT_TRANS_OPENROUTER && shouldNormalizeThinking) {
-      const nextModel = name === "model" ? value : model;
-      nextOpenRouterMode = name === "thinkingMode" ? value : thinkingMode;
-      cachedOpenRouterMetadata =
-        modelThinkingCapabilitiesRef.current[nextModel];
-      const cachedOpenRouterCapability = getOpenRouterThinkingCapability(
-        nextModel,
-        cachedOpenRouterMetadata
-      );
-      pendingOpenRouterResolutionRef.current =
-        nextOpenRouterMode !== "auto" && !cachedOpenRouterCapability;
-      if (
-        pendingOpenRouterResolutionRef.current &&
-        modelListStatus === "error"
-      ) {
-        // Reopen the request path on the next user action without retrying in a loop.
-        setModelListStatus("idle");
-        setModelListError("");
-      }
-    }
-
-    setFormData((prevData) => {
-      const baseData = prevData?.apiSlug === apiSlug ? prevData : api || {};
-      const newData = {
-        ...baseData,
-        [name]: value,
-      };
-
-      if (name === "useStream" && value === false) {
-        newData.streamRenderMode = "disabled";
-      }
-
-      if (name === "isDisabled") {
-        const isBuiltinUnsupported =
-          apiTypeOf(baseData) === OPT_TRANS_BUILTINAI &&
-          !isBuiltinAiSupported();
-        if (isBuiltinUnsupported && !value) {
-          return prevData;
-        }
-        newData.sortOrder = value ? 999 : 0;
-      }
-
-      if (shouldNormalizeThinking && THINKING_API_REGISTRY[baseData.apiType]) {
-        // Clear stale effort when the model, URL, or mode changes.
-        if (["model", "url", "thinkingMode"].includes(name)) {
-          newData.thinkingEffort = "_default";
-        }
-        Object.assign(
-          newData,
-          normalizeThinkingSettings({
-            ...newData,
-            openRouterMetadata: cachedOpenRouterMetadata,
-          })
-        );
-      }
-
-      return newData;
-    });
-  };
-
-  const handlePromptChange = (e) => {
-    e?.preventDefault();
-    const { name, value } = e.target;
-    const prompt = prompts.find((item) => item.slug === value);
-
-    setFormData((prevData) => {
-      const baseData = prevData?.apiSlug === apiSlug ? prevData : api || {};
-      const newData = {
-        ...baseData,
-        [name]: value,
-      };
-
-      if (name === "subtitlePromptSlug" && prompt) {
-        newData.subtitlePrompt = prompt.systemPrompt;
-      }
-
-      if (name === "dictPromptSlug" && prompt) {
-        newData.dictPrompt = prompt.systemPrompt;
-        newData.dictUserPrompt = prompt.userPrompt;
-      }
-
-      return newData;
-    });
-  };
-
-  const handleTranslationPromptChange = (e) => {
-    e?.preventDefault();
-    const { value } = e.target;
-    const prompt = translationPromptOptions.find((item) => item.slug === value);
-    if (!prompt) return;
-
-    setFormData((prevData) => {
-      const baseData = prevData?.apiSlug === apiSlug ? prevData : api || {};
-      const isBatch =
-        prompt.isBatch !== undefined
-          ? Boolean(prompt.isBatch)
-          : prompt.category === PROMPT_CATEGORY_BATCH_SYSTEM;
-
-      const newData = {
-        ...baseData,
-      };
-
-      if (isBatch) {
-        newData.useBatchFetch = true;
-        newData.batchPromptSlug = prompt.slug;
-        newData.systemPrompt = prompt.systemPrompt;
-        newData.batchUserPrompt = prompt.userPrompt;
-        if (prompt.protocol) {
-          newData.batchProtocol = prompt.protocol;
-        } else {
-          delete newData.batchProtocol;
-        }
-      } else {
-        newData.useBatchFetch = false;
-        newData.nobatchPromptSlug = prompt.slug;
-        newData.nobatchPrompt = prompt.systemPrompt;
-        newData.nobatchUserPrompt = prompt.userPrompt;
-      }
-
-      return newData;
-    });
-  };
-
-  const handleSave = async () => {
-    const nextFormData = { ...activeFormData };
-    if (isBuiltinUnsupported) {
-      nextFormData.isDisabled = true;
-      nextFormData.sortOrder = 999;
-    }
-    if (thinkingParam) {
-      // Revalidate the final fields so test requests and saved settings stay aligned.
-      Object.assign(
-        nextFormData,
-        normalizeThinkingSettings({
-          ...nextFormData,
-          openRouterMetadata:
-            nextFormData.apiType === OPT_TRANS_OPENROUTER
-              ? modelThinkingCapabilitiesRef.current[nextFormData.model]
-              : undefined,
-        })
-      );
-    }
-    try {
-      await update(nextFormData);
-      setFormData(nextFormData);
-      alert.success(i18n("save_success"));
-    } catch (err) {
-      kissLog("save api setting", err);
-      alert.error(i18n("error_got_some_wrong"));
-    }
-  };
-
-  const handleDiscard = () => {
-    setFormData(api || {});
-  };
-
-  const handleReset = async () => {
-    setActionsAnchorEl(null);
-    const displayName = getApiDisplayName(activeFormData);
-    const isConfirmed = await confirm({
-      message: i18n("restore_api_confirm").replace("{name}", displayName),
-      confirmText: i18n("restore_default"),
-      cancelText: i18n("cancel"),
-      tone: "danger",
-    });
-    if (!isConfirmed) return;
-    try {
-      await reset();
-      // Drop the draft so the form follows the API produced by reset.
-      setFormData(null);
-      alert.success(i18n("restore_default_success"));
-    } catch (err) {
-      kissLog("reset api setting", err);
-      alert.error(i18n("error_got_some_wrong"));
-    }
-  };
-
-  const handleCopy = () => {
-    setActionsAnchorEl(null);
-    copyApi(activeFormData);
-  };
-
-  const handleDelete = async () => {
-    setActionsAnchorEl(null);
-    const displayName = getApiDisplayName(activeFormData);
-    const isConfirmed = await confirm({
-      message: i18n("delete_api_confirm").replace("{name}", displayName),
-      confirmText: i18n("delete"),
-      cancelText: i18n("cancel"),
-      tone: "danger",
-    });
-
-    if (isConfirmed) {
-      try {
-        await deleteApi(apiSlug);
-      } catch (err) {
-        kissLog("delete api setting", err);
-        alert.error(i18n("error_got_some_wrong"));
-      }
-    }
-  };
 
   const {
     url = "",
@@ -918,8 +903,39 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     subtitlePromptSlug = "",
     dictPromptSlug = "",
   } = activeFormData;
+
+  const isBuiltin = apiTypeOf(activeFormData) === OPT_TRANS_BUILTINAI;
+  const builtinAvailable = isBuiltinAiSupported();
+  const isBuiltinUnsupported = isBuiltin && !builtinAvailable;
   const contextForcesSerialBatch =
     useContext && API_SPE_TYPES.context.has(apiType);
+  const showKeyField =
+    (!API_SPE_TYPES.machine.has(apiType) || apiType === OPT_TRANS_QWENMT) &&
+    apiType !== OPT_TRANS_BUILTINAI;
+  const apiKeyUrl = getApiKeyUrl(activeFormData);
+  const requiresKey =
+    apiRequiresKey(activeFormData) && apiType !== OPT_TRANS_CUSTOMIZE;
+  const isKeyEmpty = !key || !String(key).trim();
+  const canTestConnection = showKeyField || isBuiltin;
+  const connectionRequestRef = useRef(0);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const target =
+      apiType === OPT_TRANS_CUSTOMIZE
+        ? urlInputRef.current || apiNameInputRef.current
+        : showKeyField && !url
+          ? urlInputRef.current ||
+            keyInputRef.current ||
+            apiNameInputRef.current
+          : showKeyField && requiresKey
+            ? keyInputRef.current ||
+              urlInputRef.current ||
+              apiNameInputRef.current
+            : apiNameInputRef.current;
+    target?.focus?.();
+    onAutoFocusConsumed?.();
+  }, [apiType, autoFocus, onAutoFocusConsumed, requiresKey, showKeyField, url]);
 
   useEffect(() => {
     modelListRequestIdRef.current += 1;
@@ -932,26 +948,322 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     pendingOpenRouterResolutionRef.current = false;
   }, [url, key]);
 
-  const showKeyField =
-    (!API_SPE_TYPES.machine.has(apiType) || apiType === OPT_TRANS_QWENMT) &&
-    apiType !== OPT_TRANS_BUILTINAI;
-  const apiKeyUrl = getApiKeyUrl(activeFormData);
-  const requiresKey =
-    apiRequiresKey(activeFormData) && apiType !== OPT_TRANS_CUSTOMIZE;
-  const isKeyEmpty = !key || !String(key).trim();
-  const canTestConnection = showKeyField || isBuiltin;
-  const connectionRequestRef = useRef(0);
-
   useEffect(() => {
     connectionRequestRef.current += 1;
     setDiagnostic(null);
     setConnectionLoading(false);
   }, [apiSlug, apiType, key, url]);
 
+  const computeFieldUpdate = useCallback(
+    (name, value, baseData) => {
+      const shouldNormalizeThinking = [
+        "model",
+        "url",
+        "thinkingMode",
+        "thinkingEffort",
+      ].includes(name);
+
+      let cachedOpenRouterMetadata;
+      if (
+        baseData.apiType === OPT_TRANS_OPENROUTER &&
+        shouldNormalizeThinking
+      ) {
+        const nextModel = name === "model" ? value : baseData.model;
+        const nextOpenRouterMode =
+          name === "thinkingMode" ? value : baseData.thinkingMode;
+        cachedOpenRouterMetadata =
+          modelThinkingCapabilitiesRef.current[nextModel];
+        const cachedOpenRouterCapability = getOpenRouterThinkingCapability(
+          nextModel,
+          cachedOpenRouterMetadata
+        );
+        pendingOpenRouterResolutionRef.current =
+          nextOpenRouterMode !== "auto" && !cachedOpenRouterCapability;
+        if (
+          pendingOpenRouterResolutionRef.current &&
+          modelListStatus === "error"
+        ) {
+          setModelListStatus("idle");
+          setModelListError("");
+        }
+      }
+
+      const patch = { [name]: value };
+
+      if (name === "useStream" && value === false) {
+        patch.streamRenderMode = "disabled";
+      }
+
+      if (name === "isDisabled") {
+        const builtinBlocked =
+          apiTypeOf(baseData) === OPT_TRANS_BUILTINAI &&
+          !isBuiltinAiSupported();
+        if (builtinBlocked && !value) {
+          return null;
+        }
+        patch.sortOrder = value ? 999 : 0;
+      }
+
+      if (shouldNormalizeThinking && THINKING_API_REGISTRY[baseData.apiType]) {
+        const candidate = {
+          ...baseData,
+          ...patch,
+        };
+        if (["model", "url", "thinkingMode"].includes(name)) {
+          candidate.thinkingEffort = "_default";
+        }
+        const normalized = normalizeThinkingSettings({
+          ...candidate,
+          openRouterMetadata: cachedOpenRouterMetadata,
+        });
+        patch.thinkingMode = normalized.thinkingMode;
+        patch.thinkingEffort = normalized.thinkingEffort;
+      }
+
+      return patch;
+    },
+    [modelListStatus]
+  );
+
+  const handleInstantFieldChange = useCallback(
+    (name, value) => {
+      const baseData = activeFormData;
+      const patch = computeFieldUpdate(name, value, baseData);
+      if (!patch) return;
+      setFormData((prev) => ({
+        ...(prev?.apiSlug === apiSlug ? prev : api || {}),
+        ...patch,
+      }));
+      commitInstantPatch(patch);
+    },
+    [activeFormData, api, apiSlug, commitInstantPatch, computeFieldUpdate]
+  );
+
+  const handleDebouncedFieldChange = useCallback(
+    (e) => {
+      const { name, value } = e.target;
+      const baseData = activeFormData;
+      const patch = computeFieldUpdate(name, value, baseData);
+      if (!patch) return;
+
+      setFormData((prev) => ({
+        ...(prev?.apiSlug === apiSlug ? prev : api || {}),
+        ...patch,
+      }));
+
+      if (JSON_FIELDS.has(name)) {
+        if (errorTimersRef.current[name]) {
+          window.clearTimeout(errorTimersRef.current[name]);
+          delete errorTimersRef.current[name];
+        }
+        const jsonErr = validateJsonField(value, i18n);
+        if (jsonErr) {
+          delete pendingPatchRef.current[name];
+          errorTimersRef.current[name] = window.setTimeout(() => {
+            delete errorTimersRef.current[name];
+            setFieldErrors((prev) =>
+              prev[name] === jsonErr ? prev : { ...prev, [name]: jsonErr }
+            );
+          }, AUTO_SAVE_DEBOUNCE_MS);
+          return;
+        }
+        setFieldErrors((prev) => {
+          if (!prev[name]) return prev;
+          const next = { ...prev };
+          delete next[name];
+          return next;
+        });
+      }
+
+      if (NUMERIC_FIELD_RULES[name]) {
+        const numErr = validateNumericField(name, value, i18n);
+        if (numErr) {
+          delete pendingPatchRef.current[name];
+          setFieldErrors((prev) =>
+            prev[name] === numErr ? prev : { ...prev, [name]: numErr }
+          );
+          return;
+        }
+        setFieldErrors((prev) => {
+          if (!prev[name]) return prev;
+          const next = { ...prev };
+          delete next[name];
+          return next;
+        });
+      }
+
+      schedulePendingCommit(patch);
+    },
+    [
+      activeFormData,
+      api,
+      apiSlug,
+      computeFieldUpdate,
+      i18n,
+      schedulePendingCommit,
+    ]
+  );
+
+  const handleFieldBlur = useCallback(
+    (e) => {
+      const name = e?.target?.name;
+      if (name && JSON_FIELDS.has(name)) {
+        if (errorTimersRef.current[name]) {
+          window.clearTimeout(errorTimersRef.current[name]);
+          delete errorTimersRef.current[name];
+        }
+        const jsonErr = validateJsonField(e.target.value, i18n);
+        if (jsonErr) {
+          delete pendingPatchRef.current[name];
+          setFieldErrors((prev) =>
+            prev[name] === jsonErr ? prev : { ...prev, [name]: jsonErr }
+          );
+          return;
+        }
+        setFieldErrors((prev) => {
+          if (!prev[name]) return prev;
+          const next = { ...prev };
+          delete next[name];
+          return next;
+        });
+      }
+      // 微任务刷新，兼容 ValidationInput 在 onBlur 后同步发出的钳位值。
+      Promise.resolve().then(() => {
+        flushPendingCommit();
+      });
+    },
+    [flushPendingCommit, i18n]
+  );
+
+  const translationPromptOptions = useMemo(
+    () => getAllTranslationPromptOptions(prompts),
+    [prompts]
+  );
+  const subtitlePromptOptions = useMemo(
+    () => getSubtitlePromptOptions(prompts),
+    [prompts]
+  );
+  const dictionaryPromptOptions = useMemo(
+    () => getDictionaryPromptOptions(prompts),
+    [prompts]
+  );
+
+  const handlePromptChange = useCallback(
+    (name, value) => {
+      const prompt = prompts.find((item) => item.slug === value);
+      const patch = { [name]: value };
+
+      if (name === "subtitlePromptSlug" && prompt) {
+        patch.subtitlePrompt = prompt.systemPrompt;
+      }
+
+      if (name === "dictPromptSlug" && prompt) {
+        patch.dictPrompt = prompt.systemPrompt;
+        patch.dictUserPrompt = prompt.userPrompt;
+      }
+
+      setFormData((prev) => ({
+        ...(prev?.apiSlug === apiSlug ? prev : api || {}),
+        ...patch,
+      }));
+      commitInstantPatch(patch);
+    },
+    [api, apiSlug, commitInstantPatch, prompts]
+  );
+
+  const handleTranslationPromptChange = useCallback(
+    (value) => {
+      const prompt = translationPromptOptions.find(
+        (item) => item.slug === value
+      );
+      if (!prompt) return;
+
+      const isBatch =
+        prompt.isBatch !== undefined
+          ? Boolean(prompt.isBatch)
+          : prompt.category === PROMPT_CATEGORY_BATCH_SYSTEM;
+
+      const patch = isBatch
+        ? {
+            useBatchFetch: true,
+            batchPromptSlug: prompt.slug,
+            systemPrompt: prompt.systemPrompt,
+            batchUserPrompt: prompt.userPrompt,
+            ...(prompt.protocol ? { batchProtocol: prompt.protocol } : {}),
+          }
+        : {
+            useBatchFetch: false,
+            nobatchPromptSlug: prompt.slug,
+            nobatchPrompt: prompt.systemPrompt,
+            nobatchUserPrompt: prompt.userPrompt,
+          };
+
+      setFormData((prev) => {
+        const next = {
+          ...(prev?.apiSlug === apiSlug ? prev : api || {}),
+          ...patch,
+        };
+        if (isBatch && !prompt.protocol) {
+          delete next.batchProtocol;
+        }
+        return next;
+      });
+      commitInstantPatch(patch);
+    },
+    [api, apiSlug, commitInstantPatch, translationPromptOptions]
+  );
+
+  const handleReset = async () => {
+    setActionsAnchorEl(null);
+    const displayName = getApiDisplayName(activeFormData);
+    const isConfirmed = await confirm({
+      message: i18n("restore_api_confirm").replace("{name}", displayName),
+      confirmText: i18n("restore_default"),
+      cancelText: i18n("cancel"),
+      tone: "danger",
+    });
+    if (!isConfirmed) return;
+    cancelPendingCommit();
+    setFieldErrors({});
+    setFormData(null);
+    try {
+      await reset();
+      alert.success(i18n("restore_default_success"));
+    } catch (err) {
+      kissLog("reset api setting", err);
+      alert.error(i18n("error_got_some_wrong"));
+    }
+  };
+
+  const handleCopy = () => {
+    setActionsAnchorEl(null);
+    flushPendingCommit();
+    copyApi(activeFormData);
+  };
+
+  const handleDelete = async () => {
+    setActionsAnchorEl(null);
+    const displayName = getApiDisplayName(activeFormData);
+    const isConfirmed = await confirm({
+      message: i18n("delete_api_confirm").replace("{name}", displayName),
+      confirmText: i18n("delete_service"),
+      cancelText: i18n("cancel"),
+      tone: "danger",
+    });
+
+    if (isConfirmed) {
+      cancelPendingCommit();
+      try {
+        await deleteApi(apiSlug);
+      } catch (err) {
+        kissLog("delete api setting", err);
+        alert.error(i18n("error_got_some_wrong"));
+      }
+    }
+  };
+
   const handleTestConnection = async () => {
     const requestId = ++connectionRequestRef.current;
-    const startMs =
-      typeof performance !== "undefined" ? performance.now() : Date.now();
     setDiagnostic(null);
     setConnectionLoading(true);
     try {
@@ -962,18 +1274,12 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
         key,
       });
       if (connectionRequestRef.current === requestId) {
-        const latencyMs = Math.round(
-          (typeof performance !== "undefined"
-            ? performance.now()
-            : Date.now()) - startMs
-        );
         const described = describeConnectionResult(result, i18n);
         setDiagnostic(
           described
             ? {
                 kind: "connection",
                 ok: described.ok,
-                latencyMs,
                 summary: described.text,
                 rawError: !described.ok
                   ? JSON.stringify(result, null, 2)
@@ -1008,13 +1314,11 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     apiType === OPT_TRANS_OPENROUTER
       ? getOpenRouterThinkingCapability(model, modelThinkingCapabilities[model])
       : getThinkingCapability({ apiType, url, model });
-  // Keep the mode selector visible for unknown models so the fallback is explicit.
   const thinkingParam = Boolean(THINKING_API_REGISTRY[apiType]);
   const hasResolvedOpenRouterThinking =
     apiType === OPT_TRANS_OPENROUTER &&
     thinkingEffort !== undefined &&
     thinkingEffort !== "_default";
-  // A persisted OpenRouter effort was already normalized by the settings page.
   const isUnknownThinkingModel =
     thinkingParam && !thinkingCapability && !hasResolvedOpenRouterThinking;
   const thinkingEfforts = thinkingCapability?.efforts;
@@ -1031,6 +1335,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     capability: thinkingCapability,
     thinkingMode,
   });
+
   const selectedBatchPromptSlug = Object.prototype.hasOwnProperty.call(
     activeFormData,
     "batchPromptSlug"
@@ -1055,10 +1360,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
   )
     ? dictPromptSlug
     : DEFAULT_DICTIONARY_PROMPT_SLUG;
-  const translationPromptOptions = useMemo(
-    () => getAllTranslationPromptOptions(prompts),
-    [prompts]
-  );
   const selectedTranslationPromptSlug = useBatchFetch
     ? selectedBatchPromptSlug
     : selectedNobatchPromptSlug;
@@ -1067,16 +1368,16 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
   )
     ? selectedTranslationPromptSlug
     : translationPromptOptions[0]?.slug || "";
-  const subtitlePromptOptions = useMemo(
-    () => getSubtitlePromptOptions(prompts),
-    [prompts]
-  );
-  const dictionaryPromptOptions = useMemo(
-    () => getDictionaryPromptOptions(prompts),
-    [prompts]
-  );
 
-  const keyHelper = useMemo(() => {
+  const urlTooltip = useMemo(() => {
+    if (apiType === OPT_TRANS_DEEPLX) return i18n("mulkeys_help");
+    if (apiType === OPT_TRANS_CUSTOMIZE) return i18n("custom_url_help");
+    if (apiType === OPT_TRANS_GEMINI) return i18n("gemini_url_help");
+    if (apiType === OPT_TRANS_GEMINI_2) return i18n("gemini_2_url_help");
+    return "";
+  }, [apiType, i18n]);
+
+  const keyTooltip = useMemo(() => {
     const parts = [];
     if (API_SPE_TYPES.mulkeys.has(apiType)) parts.push(i18n("mulkeys_help"));
     if (API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT) {
@@ -1084,6 +1385,91 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     }
     return parts.join(" ");
   }, [apiType, i18n]);
+
+  const toneOptions = useMemo(() => {
+    const options = BUILTIN_STONES.map((item) => ({
+      value: item,
+      label: getStoneLabel(item, i18n),
+    }));
+    if (tone && !BUILTIN_STONES.includes(tone)) {
+      return [{ value: tone, label: tone }, ...options];
+    }
+    return options;
+  }, [i18n, tone]);
+
+  const translationPromptSelectOptions = useMemo(
+    () =>
+      translationPromptOptions.map((prompt) => ({
+        value: prompt.slug,
+        label: getTranslationPromptDisplayName(prompt, i18n),
+      })),
+    [i18n, translationPromptOptions]
+  );
+
+  const subtitlePromptSelectOptions = useMemo(
+    () =>
+      subtitlePromptOptions.map((prompt) => ({
+        value: prompt.slug,
+        label: getPromptDisplayName(prompt, i18n),
+      })),
+    [i18n, subtitlePromptOptions]
+  );
+
+  const dictionaryPromptSelectOptions = useMemo(
+    () =>
+      dictionaryPromptOptions.map((prompt) => ({
+        value: prompt.slug,
+        label: getPromptDisplayName(prompt, i18n),
+      })),
+    [dictionaryPromptOptions, i18n]
+  );
+
+  const thinkingModeOptions = useMemo(
+    () => [
+      { value: "auto", label: i18n("thinking_mode_default") },
+      { value: "enabled", label: i18n("thinking_mode_enabled") },
+      { value: "disabled", label: i18n("thinking_mode_disabled") },
+    ],
+    [i18n]
+  );
+
+  const thinkingEffortOptions = useMemo(() => {
+    const list = (thinkingEfforts || []).map((item) => ({
+      value: item.value,
+      label: item.label,
+    }));
+    if (apiType !== OPT_TRANS_OPENROUTER || thinkingEffort === null) {
+      list.push({ value: "_default", label: i18n("thinking_effort_default") });
+    }
+    return list;
+  }, [apiType, i18n, thinkingEffort, thinkingEfforts]);
+
+  const triggerModeOptions = useMemo(
+    () => [
+      { value: false, label: i18n("mk_pagescroll") },
+      { value: true, label: i18n("mk_pageopen") },
+    ],
+    [i18n]
+  );
+
+  const placeholderOptions = useMemo(
+    () => BUILTIN_PLACEHOLDERS.map((item) => ({ value: item, label: item })),
+    []
+  );
+
+  const placetagOptions = useMemo(
+    () =>
+      BUILTIN_PLACETAGS.map((item) => ({ value: item, label: `<${item}>` })),
+    []
+  );
+
+  const placetagFormatOptions = useMemo(
+    () => [
+      { value: "compact", label: i18n("format_compact") },
+      { value: "attribute", label: i18n("format_attribute") },
+    ],
+    [i18n]
+  );
 
   const presetModelSet = useMemo(
     () => new Set(getPresetModels(apiType)),
@@ -1095,26 +1481,16 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     return Array.from(new Set([...baseOptions, ...modelOptions]));
   }, [apiType, modelOptions]);
 
-  const modelListHelperText = useMemo(() => {
-    if (modelListStatus === "loading") {
-      return i18n("model_list_loading");
-    }
-
-    if (modelListStatus === "empty") {
-      return i18n("model_list_empty");
-    }
-
+  const modelListErrorText = useMemo(() => {
     if (modelListStatus === "error") {
       return `${i18n("model_list_fetch_failed")}: ${modelListError}`;
     }
-
     return "";
   }, [i18n, modelListError, modelListStatus]);
 
   const handleLoadModelList = useCallback(
     async ({ force = false } = {}) => {
       if (apiType === OPT_TRANS_OPENROUTER && thinkingMode !== "auto") {
-        // The model catalog includes OpenRouter capabilities used for normalization.
         pendingOpenRouterResolutionRef.current = true;
       }
       const listUrl = (url || "").trim();
@@ -1127,7 +1503,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
         return;
       }
 
-      // 缺地址或需密钥但未填写有效 Key 时不发请求，但把失败显示在 Model 下方；免密引擎（如 Ollama）直接放行。
       const missingKey = isMissingRequiredApiKey({ apiType, key });
       if (!listUrl || missingKey) {
         modelListRequestIdRef.current += 1;
@@ -1154,7 +1529,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           key,
           httpTimeout,
         });
-        // Ignore stale successes after the URL, key, or request generation changes.
         if (
           modelListRequestIdRef.current !== requestId ||
           requestedModelListKeyRef.current !== requestKey
@@ -1167,7 +1541,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
         setModelThinkingCapabilities(catalog.thinkingCapabilities);
         setModelListStatus(nextModelOptions.length > 0 ? "success" : "empty");
       } catch (err) {
-        // Ignore stale failures after the URL, key, or request generation changes.
         if (
           modelListRequestIdRef.current !== requestId ||
           requestedModelListKeyRef.current !== requestKey
@@ -1221,18 +1594,23 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
       thinkingEffort,
       openRouterMetadata: modelThinkingCapabilities[model],
     });
-    setFormData((prevData) => {
-      const baseData = prevData?.apiSlug === apiSlug ? prevData : api || {};
-      // Apply async results only while the form still targets the same model and mode.
-      if (baseData.model !== model || baseData.thinkingMode !== thinkingMode) {
-        return baseData;
-      }
-      return {
-        ...baseData,
-        thinkingEffort: resolved.thinkingEffort,
-      };
-    });
     pendingOpenRouterResolutionRef.current = false;
+    if (resolved.thinkingEffort !== thinkingEffort) {
+      setFormData((prevData) => {
+        const baseData = prevData?.apiSlug === apiSlug ? prevData : api || {};
+        if (
+          baseData.model !== model ||
+          baseData.thinkingMode !== thinkingMode
+        ) {
+          return baseData;
+        }
+        return {
+          ...baseData,
+          thinkingEffort: resolved.thinkingEffort,
+        };
+      });
+      persistPatch({ thinkingEffort: resolved.thinkingEffort });
+    }
   }, [
     api,
     apiSlug,
@@ -1241,15 +1619,21 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
     model,
     modelListStatus,
     modelThinkingCapabilities,
+    persistPatch,
     thinkingEffort,
     thinkingMode,
     url,
   ]);
 
-  const headerMetaParts = [apiType, getApiCategoryLabel(apiType, i18n)];
-  if (API_SPE_TYPES.sponsors.has(apiType)) {
-    headerMetaParts.push(i18n("api_sponsor"));
-  }
+  const thinkingDescription = showUnknownThinkingWarning ? (
+    <span className="kt-inline-status kt-inline-status--err">
+      {i18n("thinking_unknown_model_helper")}
+    </span>
+  ) : showMinimumThinkingHelper ? (
+    <span className="kt-inline-status kt-inline-status--warn">
+      {i18n("gemini_thinking_minimum_helper")}
+    </span>
+  ) : undefined;
 
   return (
     <Stack spacing={3}>
@@ -1285,12 +1669,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
               {getApiDisplayName(activeFormData)}
             </Typography>
             <Box className="kt-api-detail__meta">
-              <span>{headerMetaParts.join(" · ")}</span>
-              {isBuiltin && builtinAvailable && (
-                <span className="kt-inline-status kt-inline-status--ok">
-                  · {i18n("builtin_ai_ready")}
-                </span>
-              )}
+              <span>{getApiCategoryLabel(apiType, i18n)}</span>
             </Box>
           </Box>
         </Stack>
@@ -1298,68 +1677,53 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           className="kt-api-detail__status-actions"
           direction="row"
           alignItems="center"
-          spacing={1.5}
+          spacing={2}
           useFlexGap
           flexWrap="wrap"
         >
-          <FormControlLabel
-            labelPlacement="start"
-            control={
-              <Switch
-                size="small"
-                name="isDisabled"
-                checked={isBuiltinUnsupported ? false : !isDisabled}
-                disabled={isBuiltinUnsupported}
-                onChange={(event) =>
-                  handleChange({
-                    target: {
-                      name: "isDisabled",
-                      type: "switch",
-                      checked: !event.target.checked,
-                    },
-                  })
+          <Box
+            component="label"
+            sx={{
+              ...headerToggleLabelSx,
+              cursor: isBuiltinUnsupported ? "default" : "pointer",
+            }}
+          >
+            <span>{i18n("service_enabled")}</span>
+            <SettingsSwitch
+              checked={isBuiltinUnsupported ? false : !isDisabled}
+              disabled={isBuiltinUnsupported}
+              label={i18n("service_enabled")}
+              onChange={(checked) =>
+                handleInstantFieldChange("isDisabled", !checked)
+              }
+            />
+          </Box>
+          {!isDisabled && !isBuiltinUnsupported && (
+            <Box
+              component="label"
+              sx={{
+                ...headerToggleLabelSx,
+                cursor: "pointer",
+              }}
+            >
+              <span>{i18n("is_pinned")}</span>
+              <SettingsSwitch
+                checked={sortOrder === -1}
+                label={i18n("is_pinned")}
+                onChange={(checked) =>
+                  handleInstantFieldChange("sortOrder", checked ? -1 : 0)
                 }
               />
-            }
-            label={i18n("service_enabled")}
-            sx={{ m: 0, gap: 1 }}
-          />
-          <FormControlLabel
-            labelPlacement="start"
-            control={
-              <Switch
-                size="small"
-                name="isPinned"
-                checked={sortOrder === -1}
-                onChange={(event) => {
-                  setFormData((prev) => ({
-                    ...(prev?.apiSlug === apiSlug ? prev : api || {}),
-                    sortOrder: event.target.checked ? -1 : 0,
-                  }));
-                }}
-                disabled={isBuiltinUnsupported || isDisabled}
-              />
-            }
-            label={i18n("is_pinned")}
-            sx={{ m: 0, gap: 1 }}
-          />
+            </Box>
+          )}
         </Stack>
       </Stack>
+
       {isBuiltinUnsupported && (
         <Alert severity="warning" className="kt-api-builtin-unsupported-alert">
           {i18n("builtin_ai_unsupported_hint")}
         </Alert>
       )}
-      <Box>
-        <TextField
-          size="small"
-          fullWidth
-          label={i18n("api_name")}
-          name="apiName"
-          value={apiName}
-          onChange={handleChange}
-        />
-      </Box>
 
       {showKeyField && (
         <Box
@@ -1370,50 +1734,63 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
             gap: 2,
           }}
         >
-          <TextField
-            size="small"
-            label={i18n("api_url")}
-            name="url"
-            value={url}
-            onChange={handleChange}
-            multiline={apiType === OPT_TRANS_DEEPLX}
-            maxRows={10}
-            helperText={
-              apiType === OPT_TRANS_DEEPLX
-                ? i18n("mulkeys_help")
-                : apiType === OPT_TRANS_CUSTOMIZE
-                  ? i18n("custom_url_help")
-                  : apiType === OPT_TRANS_GEMINI
-                    ? i18n("gemini_url_help")
-                    : apiType === OPT_TRANS_GEMINI_2
-                      ? i18n("gemini_2_url_help")
-                      : ""
-            }
-          />
+          <Box>
+            <FieldLabel
+              label={i18n("api_url")}
+              tooltip={urlTooltip}
+              htmlFor={`api-url-${apiSlug}`}
+              extra={
+                apiType === OPT_TRANS_CUSTOMIZE ? (
+                  <Link
+                    href={URL_CUSTOM_API_EXAMPLE}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    sx={{ fontSize: "var(--kt-text-sm, 0.8125rem)" }}
+                  >
+                    {i18n("goto_custom_api_example")}
+                  </Link>
+                ) : null
+              }
+            />
+            <TextField
+              id={`api-url-${apiSlug}`}
+              inputRef={urlInputRef}
+              size="small"
+              fullWidth
+              hiddenLabel
+              name="url"
+              value={url}
+              onChange={handleDebouncedFieldChange}
+              onBlur={handleFieldBlur}
+              multiline={apiType === OPT_TRANS_DEEPLX}
+              maxRows={10}
+              inputProps={{ "aria-label": i18n("api_url") }}
+            />
+          </Box>
           <Box className="kt-api-key-field-wrap">
-            {Boolean(apiKeyUrl || (requiresKey && isKeyEmpty)) && (
-              <Box className="kt-api-key-header">
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <span className="kt-api-key-header__label">
-                    {i18n("api_key")}
+            <FieldLabel
+              label={i18n("api_key")}
+              tooltip={keyTooltip}
+              htmlFor={`api-key-${apiSlug}`}
+              status={
+                requiresKey && isKeyEmpty ? (
+                  <span
+                    className={`kt-inline-status ${
+                      isDisabled
+                        ? "kt-inline-status--warn"
+                        : "kt-inline-status--err"
+                    }`}
+                  >
+                    {i18n(
+                      isDisabled
+                        ? "api_key_needed_when_enabled"
+                        : "key_required"
+                    )}
                   </span>
-                  {requiresKey && isKeyEmpty && (
-                    <span
-                      className={`kt-inline-status ${
-                        isDisabled
-                          ? "kt-inline-status--warn"
-                          : "kt-inline-status--err"
-                      }`}
-                    >
-                      {i18n(
-                        isDisabled
-                          ? "api_key_needed_when_enabled"
-                          : "key_required"
-                      )}
-                    </span>
-                  )}
-                </Box>
-                {apiKeyUrl && (
+                ) : null
+              }
+              extra={
+                apiKeyUrl ? (
                   <Button
                     component="a"
                     href={apiKeyUrl}
@@ -1425,53 +1802,66 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                   >
                     {i18n("get_api_key")}
                   </Button>
-                )}
-              </Box>
-            )}
+                ) : null
+              }
+            />
             <SensitiveTextField
+              id={`api-key-${apiSlug}`}
+              inputRef={keyInputRef}
               size="small"
               fullWidth
-              hiddenLabel={Boolean(apiKeyUrl || (requiresKey && isKeyEmpty))}
-              label={
-                apiKeyUrl || (requiresKey && isKeyEmpty)
-                  ? undefined
-                  : i18n("api_key")
-              }
+              hiddenLabel
               toggleLabel={i18n("api_key")}
               name="key"
               value={key}
-              onChange={handleChange}
+              onChange={handleDebouncedFieldChange}
+              onBlur={handleFieldBlur}
               multiline={API_SPE_TYPES.mulkeys.has(apiType)}
               maxRows={10}
-              inputProps={
-                apiKeyUrl || (requiresKey && isKeyEmpty)
-                  ? { "aria-label": i18n("api_key") }
-                  : undefined
-              }
-              helperText={keyHelper || undefined}
+              inputProps={{ "aria-label": i18n("api_key") }}
             />
           </Box>
         </Box>
       )}
 
       {apiType === OPT_TRANS_AZUREAI && (
-        <TextField
-          size="small"
-          label={i18n("api_region")}
-          name="region"
-          value={region}
-          onChange={handleChange}
-        />
+        <Box>
+          <FieldLabel
+            label={i18n("api_region")}
+            htmlFor={`api-region-${apiSlug}`}
+          />
+          <TextField
+            id={`api-region-${apiSlug}`}
+            size="small"
+            fullWidth
+            hiddenLabel
+            name="region"
+            value={region}
+            onChange={handleDebouncedFieldChange}
+            onBlur={handleFieldBlur}
+            inputProps={{ "aria-label": i18n("api_region") }}
+          />
+        </Box>
       )}
 
       {apiType === OPT_TRANS_YANDEX && (
-        <TextField
-          size="small"
-          label={i18n("api_folder_id")}
-          name="folderId"
-          value={folderId}
-          onChange={handleChange}
-        />
+        <Box>
+          <FieldLabel
+            label={i18n("api_folder_id")}
+            htmlFor={`api-folder-id-${apiSlug}`}
+          />
+          <TextField
+            id={`api-folder-id-${apiSlug}`}
+            size="small"
+            fullWidth
+            hiddenLabel
+            name="folderId"
+            value={folderId}
+            onChange={handleDebouncedFieldChange}
+            onBlur={handleFieldBlur}
+            inputProps={{ "aria-label": i18n("api_folder_id") }}
+          />
+        </Box>
       )}
 
       {(API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT) && (
@@ -1503,8 +1893,13 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
             )}
           </Box>
           <Box sx={apiFieldsGridSx}>
-            <Box>
+            <Box onBlur={handleFieldBlur}>
+              <FieldLabel
+                label={i18n("api_model")}
+                htmlFor={`api-model-${apiSlug}`}
+              />
               <ReusableAutocomplete
+                id={`api-model-${apiSlug}`}
                 freeSolo
                 size="small"
                 fullWidth
@@ -1515,65 +1910,84 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                     : i18n("model_group_fetched")
                 }
                 name="model"
-                label={i18n("api_model")}
                 value={model}
-                onChange={handleChange}
+                onChange={handleDebouncedFieldChange}
                 onFocus={handleLoadModelList}
                 loading={modelListStatus === "loading"}
                 loadingText={i18n("model_list_loading")}
                 noOptionsText={i18n("model_list_empty")}
                 textFieldProps={{
-                  helperText: modelListHelperText,
+                  hiddenLabel: true,
                   error: modelListStatus === "error",
+                  helperText: modelListErrorText || undefined,
+                  inputProps: { "aria-label": i18n("api_model") },
                 }}
               />
             </Box>
             <Box>
-              <ReusableAutocomplete
-                freeSolo
-                size="small"
-                fullWidth
-                options={BUILTIN_STONES}
-                name="tone"
-                label={i18n("translation_style")}
+              <FieldLabel label={i18n("translation_style")} />
+              <SettingsSelect
                 value={tone}
-                onChange={handleChange}
+                label={i18n("translation_style")}
+                searchable={false}
+                options={toneOptions}
+                onChange={(nextTone) =>
+                  handleInstantFieldChange("tone", nextTone)
+                }
               />
             </Box>
             {apiType !== OPT_TRANS_QWENMT &&
               apiType !== OPT_TRANS_GEMINI &&
               apiType !== OPT_TRANS_GEMINI_2 && (
                 <Box>
+                  <FieldLabel
+                    label={i18n("api_temperature")}
+                    htmlFor={`api-temperature-${apiSlug}`}
+                  />
                   <ValidationInput
+                    id={`api-temperature-${apiSlug}`}
                     size="small"
                     fullWidth
-                    label={i18n("api_temperature")}
+                    hiddenLabel
                     type="number"
                     name="temperature"
                     value={temperature}
-                    onChange={handleChange}
+                    onChange={handleDebouncedFieldChange}
+                    onBlur={handleFieldBlur}
                     min={0.0}
                     max={2.0}
                     isFloat={true}
                     endAdornment="0–2"
+                    error={Boolean(fieldErrors.temperature)}
+                    helperText={fieldErrors.temperature || undefined}
                     inputProps={{
                       step: 0.1,
+                      "aria-label": i18n("api_temperature"),
                     }}
                   />
                 </Box>
               )}
             {apiType !== OPT_TRANS_QWENMT && (
               <Box>
+                <FieldLabel
+                  label={i18n("api_max_tokens")}
+                  htmlFor={`api-max-tokens-${apiSlug}`}
+                />
                 <ValidationInput
+                  id={`api-max-tokens-${apiSlug}`}
                   size="small"
                   fullWidth
-                  label={i18n("api_max_tokens")}
+                  hiddenLabel
                   type="number"
                   name="maxTokens"
                   value={maxTokens}
-                  onChange={handleChange}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
                   min={0}
                   max={1000000}
+                  error={Boolean(fieldErrors.maxTokens)}
+                  helperText={fieldErrors.maxTokens || undefined}
+                  inputProps={{ "aria-label": i18n("api_max_tokens") }}
                 />
               </Box>
             )}
@@ -1583,34 +1997,43 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
 
       {apiType === OPT_TRANS_CUSTOMIZE && (
         <ApiHookFields
+          apiSlug={apiSlug}
           reqHook={reqHook}
           resHook={resHook}
-          onChange={handleChange}
+          onChange={handleDebouncedFieldChange}
+          onBlur={handleFieldBlur}
           i18n={i18n}
         />
       )}
 
+      <Box>
+        <FieldLabel label={i18n("api_name")} htmlFor={`api-name-${apiSlug}`} />
+        <TextField
+          id={`api-name-${apiSlug}`}
+          inputRef={apiNameInputRef}
+          size="small"
+          fullWidth
+          hiddenLabel
+          name="apiName"
+          value={apiName}
+          onChange={handleDebouncedFieldChange}
+          onBlur={handleFieldBlur}
+          inputProps={{ "aria-label": i18n("api_name") }}
+        />
+      </Box>
+
       {API_SPE_TYPES.batch.has(apiType) && !API_SPE_TYPES.ai.has(apiType) && (
-        <Box
-          component="ul"
-          className="kt-settings-advanced__rows"
-          sx={{
-            borderTop: "1px solid var(--kt-linev)",
-            borderBottom: "1px solid var(--kt-linev)",
-          }}
-        >
+        <SettingsCard>
           <SettingsRow label={i18n("use_batch_fetch")}>
             <SettingsSwitch
               checked={Boolean(useBatchFetch)}
               label={i18n("use_batch_fetch")}
               onChange={(checked) =>
-                handleChange({
-                  target: { name: "useBatchFetch", type: "switch", checked },
-                })
+                handleInstantFieldChange("useBatchFetch", checked)
               }
             />
           </SettingsRow>
-        </Box>
+        </SettingsCard>
       )}
 
       {hasRuntimeOptions && (
@@ -1625,9 +2048,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                   checked={Boolean(useStream)}
                   label={i18n("use_stream")}
                   onChange={(checked) =>
-                    handleChange({
-                      target: { name: "useStream", type: "switch", checked },
-                    })
+                    handleInstantFieldChange("useStream", checked)
                   }
                 />
               </SettingsRow>
@@ -1639,9 +2060,7 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                   value={streamRenderMode}
                   label={i18n("stream_render_mode")}
                   onChange={(value) =>
-                    handleChange({
-                      target: { name: "streamRenderMode", value },
-                    })
+                    handleInstantFieldChange("streamRenderMode", value)
                   }
                   items={[
                     { value: "disabled", label: i18n("disable") },
@@ -1662,25 +2081,28 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
                     checked={Boolean(useContext)}
                     label={i18n("use_context")}
                     onChange={(checked) =>
-                      handleChange({
-                        target: { name: "useContext", type: "switch", checked },
-                      })
+                      handleInstantFieldChange("useContext", checked)
                     }
                   />
                 </SettingsRow>
-                <SettingsRow label={i18n("context_size")}>
-                  <ValidationInput
-                    size="small"
-                    hiddenLabel
-                    fullWidth
-                    name="contextSize"
-                    value={contextSize}
-                    inputProps={{ "aria-label": i18n("context_size") }}
-                    onChange={handleChange}
-                    min={1}
-                    max={20}
-                  />
-                </SettingsRow>
+                {Boolean(useContext) && (
+                  <SettingsRow label={i18n("context_size")}>
+                    <ValidationInput
+                      size="small"
+                      hiddenLabel
+                      fullWidth
+                      name="contextSize"
+                      value={contextSize}
+                      inputProps={{ "aria-label": i18n("context_size") }}
+                      onChange={handleDebouncedFieldChange}
+                      onBlur={handleFieldBlur}
+                      min={1}
+                      max={20}
+                      error={Boolean(fieldErrors.contextSize)}
+                      helperText={fieldErrors.contextSize || undefined}
+                    />
+                  </SettingsRow>
+                )}
               </>
             )}
           </SettingsCard>
@@ -1692,379 +2114,406 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           <h3 className="kt-field-subgroup__title">
             {i18n("api_group_prompts")}
           </h3>
-          <Box sx={apiFieldsGridSx}>
-            <Box>
-              <TextField
-                select
-                fullWidth
-                size="small"
-                name="translationPromptSlug"
+          <SettingsCard>
+            <SettingsRow label={i18n("translation_prompt")}>
+              <SettingsSelect
                 value={effectiveTranslationPromptSlug}
-                label={i18n("translation_prompt", "翻译提示词")}
+                label={i18n("translation_prompt")}
+                options={translationPromptSelectOptions}
                 onChange={handleTranslationPromptChange}
-              >
-                {translationPromptOptions.map((prompt) => (
-                  <MenuItem key={prompt.slug} value={prompt.slug}>
-                    {getTranslationPromptDisplayName(prompt, i18n)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
-            <Box>
-              <TextField
-                select
-                fullWidth
-                size="small"
-                name="subtitlePromptSlug"
+              />
+            </SettingsRow>
+            <SettingsRow label={i18n("subtitle_prompt")}>
+              <SettingsSelect
                 value={selectedSubtitlePromptSlug}
-                label={i18n("subtitle_prompt", "AI断句提示词")}
-                onChange={handlePromptChange}
-              >
-                {subtitlePromptOptions.map((prompt) => (
-                  <MenuItem key={prompt.slug} value={prompt.slug}>
-                    {getPromptDisplayName(prompt, i18n)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
-            <Box>
-              {/* AI 词典使用独立提示词，避免复用普通翻译提示词时输出格式不可控。 */}
-              <TextField
-                select
-                fullWidth
-                size="small"
-                name="dictPromptSlug"
+                label={i18n("subtitle_prompt")}
+                options={subtitlePromptSelectOptions}
+                onChange={(val) =>
+                  handlePromptChange("subtitlePromptSlug", val)
+                }
+              />
+            </SettingsRow>
+            <SettingsRow label={i18n("ai_dict_prompt")}>
+              <SettingsSelect
                 value={selectedDictPromptSlug}
-                label={i18n("ai_dict_prompt", "AI词典提示词")}
-                onChange={handlePromptChange}
-              >
-                {dictionaryPromptOptions.map((prompt) => (
-                  <MenuItem key={prompt.slug} value={prompt.slug}>
-                    {getPromptDisplayName(prompt, i18n)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
-          </Box>
+                label={i18n("ai_dict_prompt")}
+                options={dictionaryPromptSelectOptions}
+                onChange={(val) => handlePromptChange("dictPromptSlug", val)}
+              />
+            </SettingsRow>
+          </SettingsCard>
         </Box>
       )}
 
       {thinkingParam && (
-        <Box>
-          <Box sx={apiFieldsGridSx}>
-            <Box>
-              <TextField
-                select
-                fullWidth
-                size="small"
-                name="thinkingMode"
-                value={thinkingMode}
-                label={i18n("thinking_mode")}
-                onChange={handleChange}
-                error={showUnknownThinkingWarning}
-                helperText={
-                  showUnknownThinkingWarning
-                    ? i18n("thinking_unknown_model_helper")
-                    : showMinimumThinkingHelper
-                      ? i18n("gemini_thinking_minimum_helper")
-                      : i18n("thinking_mode_helper")
+        <SettingsCard>
+          <SettingsRow
+            label={i18n("thinking_mode")}
+            tooltip={i18n("thinking_mode_helper")}
+            description={thinkingDescription}
+          >
+            <SettingsSelect
+              value={thinkingMode}
+              label={i18n("thinking_mode")}
+              searchable={false}
+              options={thinkingModeOptions}
+              onChange={(val) => handleInstantFieldChange("thinkingMode", val)}
+            />
+          </SettingsRow>
+          {thinkingMode === "enabled" && thinkingEfforts && (
+            <SettingsRow label={i18n("thinking_effort")}>
+              <SettingsSelect
+                value={selectedThinkingEffort}
+                label={i18n("thinking_effort")}
+                searchable={false}
+                options={thinkingEffortOptions}
+                onChange={(val) =>
+                  handleInstantFieldChange("thinkingEffort", val)
                 }
-              >
-                <MenuItem value="auto">
-                  {i18n("thinking_mode_default")}
-                </MenuItem>
-                <MenuItem value="enabled">
-                  {i18n("thinking_mode_enabled")}
-                </MenuItem>
-                <MenuItem value="disabled">
-                  {i18n("thinking_mode_disabled")}
-                </MenuItem>
-              </TextField>
-            </Box>
-            {thinkingMode === "enabled" && thinkingEfforts && (
-              <Box>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  name="thinkingEffort"
-                  value={selectedThinkingEffort}
-                  label={i18n("thinking_effort")}
-                  onChange={handleChange}
-                >
-                  {thinkingEfforts.map((e) => (
-                    <MenuItem key={e.value} value={e.value}>
-                      {e.label}
-                    </MenuItem>
-                  ))}
-                  {(apiType !== OPT_TRANS_OPENROUTER ||
-                    thinkingEffort === null) && (
-                    <MenuItem value="_default">
-                      {i18n("thinking_effort_default")}
-                    </MenuItem>
-                  )}
-                </TextField>
-              </Box>
-            )}
-          </Box>
-        </Box>
+              />
+            </SettingsRow>
+          )}
+        </SettingsCard>
       )}
 
-      {showMore && (
-        <>
+      <SettingsAdvanced label={i18n("settings_detailed_controls")}>
+        <Stack spacing={2.5}>
           {API_SPE_TYPES.batch.has(apiType) && (
-            <Box>
-              <Box sx={apiFieldsGridSx}>
-                <Box>
-                  <ValidationInput
-                    size="small"
-                    fullWidth
-                    label={i18n("batch_interval")}
-                    type="number"
-                    name="batchInterval"
-                    value={batchInterval}
-                    onChange={handleChange}
-                    min={10}
-                    max={10000}
-                  />
-                </Box>
-                <Box>
-                  <ValidationInput
-                    size="small"
-                    fullWidth
-                    label={i18n("batch_size")}
-                    type="number"
-                    name="batchSize"
-                    value={batchSize}
-                    onChange={handleChange}
-                    min={1}
-                    max={100}
-                  />
-                </Box>
-                <Box>
-                  <ValidationInput
-                    size="small"
-                    fullWidth
-                    label={i18n("batch_length")}
-                    type="number"
-                    name="batchLength"
-                    value={batchLength}
-                    onChange={handleChange}
-                    min={1000}
-                    max={100000}
-                  />
-                </Box>
-                <Box>
-                  <ValidationInput
-                    size="small"
-                    fullWidth
-                    label={i18n("batch_concurrency")}
-                    type="number"
-                    name="batchConcurrency"
-                    value={contextForcesSerialBatch ? 1 : batchConcurrency}
-                    onChange={handleChange}
-                    min={1}
-                    max={100}
-                    disabled={contextForcesSerialBatch}
-                    helperText={
-                      contextForcesSerialBatch
-                        ? i18n("batch_concurrency_context_hint")
-                        : ""
-                    }
-                  />
-                </Box>
+            <Box sx={apiFieldsGridSx}>
+              <Box>
+                <FieldLabel
+                  label={i18n("batch_interval")}
+                  htmlFor={`api-batch-interval-${apiSlug}`}
+                />
+                <ValidationInput
+                  id={`api-batch-interval-${apiSlug}`}
+                  size="small"
+                  fullWidth
+                  hiddenLabel
+                  type="number"
+                  name="batchInterval"
+                  value={batchInterval}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
+                  min={10}
+                  max={10000}
+                  error={Boolean(fieldErrors.batchInterval)}
+                  helperText={fieldErrors.batchInterval || undefined}
+                  inputProps={{ "aria-label": i18n("batch_interval") }}
+                />
+              </Box>
+              <Box>
+                <FieldLabel
+                  label={i18n("batch_size")}
+                  htmlFor={`api-batch-size-${apiSlug}`}
+                />
+                <ValidationInput
+                  id={`api-batch-size-${apiSlug}`}
+                  size="small"
+                  fullWidth
+                  hiddenLabel
+                  type="number"
+                  name="batchSize"
+                  value={batchSize}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
+                  min={1}
+                  max={100}
+                  error={Boolean(fieldErrors.batchSize)}
+                  helperText={fieldErrors.batchSize || undefined}
+                  inputProps={{ "aria-label": i18n("batch_size") }}
+                />
+              </Box>
+              <Box>
+                <FieldLabel
+                  label={i18n("batch_length")}
+                  htmlFor={`api-batch-length-${apiSlug}`}
+                />
+                <ValidationInput
+                  id={`api-batch-length-${apiSlug}`}
+                  size="small"
+                  fullWidth
+                  hiddenLabel
+                  type="number"
+                  name="batchLength"
+                  value={batchLength}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
+                  min={1000}
+                  max={100000}
+                  error={Boolean(fieldErrors.batchLength)}
+                  helperText={fieldErrors.batchLength || undefined}
+                  inputProps={{ "aria-label": i18n("batch_length") }}
+                />
+              </Box>
+              <Box>
+                <FieldLabel
+                  label={i18n("batch_concurrency")}
+                  tooltip={
+                    contextForcesSerialBatch
+                      ? i18n("batch_concurrency_context_hint")
+                      : undefined
+                  }
+                  htmlFor={`api-batch-concurrency-${apiSlug}`}
+                />
+                <ValidationInput
+                  id={`api-batch-concurrency-${apiSlug}`}
+                  size="small"
+                  fullWidth
+                  hiddenLabel
+                  type="number"
+                  name="batchConcurrency"
+                  value={contextForcesSerialBatch ? 1 : batchConcurrency}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
+                  min={1}
+                  max={100}
+                  disabled={contextForcesSerialBatch}
+                  error={Boolean(fieldErrors.batchConcurrency)}
+                  helperText={fieldErrors.batchConcurrency || undefined}
+                  inputProps={{ "aria-label": i18n("batch_concurrency") }}
+                />
               </Box>
             </Box>
           )}
-          <Box>
-            <Box sx={apiFieldsGridSx}>
-              <Box>
-                <ValidationInput
-                  size="small"
-                  fullWidth
-                  label={i18n("fetch_limit")}
-                  type="number"
-                  name="fetchLimit"
-                  value={fetchLimit}
-                  onChange={handleChange}
-                  min={1}
-                  max={100}
-                />
-              </Box>
-              <Box>
-                <ValidationInput
-                  size="small"
-                  fullWidth
-                  label={i18n("fetch_interval")}
-                  type="number"
-                  name="fetchInterval"
-                  value={fetchInterval}
-                  onChange={handleChange}
-                  min={0}
-                  max={5000}
-                />
-              </Box>
-              <Box>
-                <ValidationInput
-                  size="small"
-                  fullWidth
-                  label={i18n("http_timeout")}
-                  type="number"
-                  name="httpTimeout"
-                  value={httpTimeout}
-                  onChange={handleChange}
-                  min={1}
-                  max={600}
-                />
-              </Box>
+
+          <Box sx={apiFieldsGridSx}>
+            <Box>
+              <FieldLabel
+                label={i18n("fetch_limit")}
+                htmlFor={`api-fetch-limit-${apiSlug}`}
+              />
+              <ValidationInput
+                id={`api-fetch-limit-${apiSlug}`}
+                size="small"
+                fullWidth
+                hiddenLabel
+                type="number"
+                name="fetchLimit"
+                value={fetchLimit}
+                onChange={handleDebouncedFieldChange}
+                onBlur={handleFieldBlur}
+                min={1}
+                max={100}
+                error={Boolean(fieldErrors.fetchLimit)}
+                helperText={fieldErrors.fetchLimit || undefined}
+                inputProps={{ "aria-label": i18n("fetch_limit") }}
+              />
+            </Box>
+            <Box>
+              <FieldLabel
+                label={i18n("fetch_interval")}
+                htmlFor={`api-fetch-interval-${apiSlug}`}
+              />
+              <ValidationInput
+                id={`api-fetch-interval-${apiSlug}`}
+                size="small"
+                fullWidth
+                hiddenLabel
+                type="number"
+                name="fetchInterval"
+                value={fetchInterval}
+                onChange={handleDebouncedFieldChange}
+                onBlur={handleFieldBlur}
+                min={0}
+                max={5000}
+                error={Boolean(fieldErrors.fetchInterval)}
+                helperText={fieldErrors.fetchInterval || undefined}
+                inputProps={{ "aria-label": i18n("fetch_interval") }}
+              />
+            </Box>
+            <Box>
+              <FieldLabel
+                label={i18n("http_timeout")}
+                htmlFor={`api-http-timeout-${apiSlug}`}
+              />
+              <ValidationInput
+                id={`api-http-timeout-${apiSlug}`}
+                size="small"
+                fullWidth
+                hiddenLabel
+                type="number"
+                name="httpTimeout"
+                value={httpTimeout}
+                onChange={handleDebouncedFieldChange}
+                onBlur={handleFieldBlur}
+                min={1}
+                max={600}
+                error={Boolean(fieldErrors.httpTimeout)}
+                helperText={fieldErrors.httpTimeout || undefined}
+                inputProps={{ "aria-label": i18n("http_timeout") }}
+              />
             </Box>
           </Box>
-          <Box>
-            <Box sx={apiFieldsGridSx}>
+
+          <Box sx={apiFieldsGridSx}>
+            <Box>
+              <FieldLabel label={i18n("trigger_mode")} />
+              <SettingsSelect
+                value={Boolean(transAllnow)}
+                label={i18n("trigger_mode")}
+                searchable={false}
+                options={triggerModeOptions}
+                onChange={(val) =>
+                  handleInstantFieldChange("transAllnow", Boolean(val))
+                }
+              />
+            </Box>
+            {!transAllnow && (
               <Box>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  name="transAllnow"
-                  value={transAllnow}
-                  label={i18n("trigger_mode")}
-                  onChange={handleChange}
-                >
-                  <MenuItem value={false}>{i18n("mk_pagescroll")}</MenuItem>
-                  <MenuItem value={true}>{i18n("mk_pageopen")}</MenuItem>
-                </TextField>
-              </Box>
-              <Box>
-                <ValidationInput
-                  fullWidth
-                  size="small"
+                <FieldLabel
                   label={i18n("pagescroll_root_margin")}
+                  htmlFor={`api-root-margin-${apiSlug}`}
+                />
+                <ValidationInput
+                  id={`api-root-margin-${apiSlug}`}
+                  fullWidth
+                  size="small"
+                  hiddenLabel
                   type="number"
                   name="rootMargin"
                   value={rootMargin}
-                  onChange={handleChange}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
                   min={0}
                   max={10000}
+                  error={Boolean(fieldErrors.rootMargin)}
+                  helperText={fieldErrors.rootMargin || undefined}
+                  inputProps={{
+                    "aria-label": i18n("pagescroll_root_margin"),
+                  }}
                 />
               </Box>
-            </Box>
+            )}
           </Box>
-          <Box>
-            <Box sx={apiFieldsGridSx}>
-              <Box>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  name="placeholder"
-                  value={placeholder}
-                  label={i18n("api_placeholder")}
-                  onChange={handleChange}
-                >
-                  {BUILTIN_PLACEHOLDERS.map((item) => (
-                    <MenuItem key={item} value={item}>
-                      {item}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Box>
-              <Box>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  name="placetag"
-                  value={placetag}
-                  label={i18n("api_placetag")}
-                  onChange={handleChange}
-                >
-                  {BUILTIN_PLACETAGS.map((item) => (
-                    <MenuItem key={item} value={item}>
-                      {`<${item}>`}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Box>
-              <Box>
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  name="placetagFormat"
-                  value={placetagFormat}
-                  label={i18n("placetag_format", "占位符格式")}
-                  onChange={handleChange}
-                >
-                  <MenuItem value="compact">
-                    {i18n("format_compact", "简洁格式 <a1>")}
-                  </MenuItem>
-                  <MenuItem value="attribute">
-                    {i18n("format_attribute", "属性格式 <a i=1>")}
-                  </MenuItem>
-                </TextField>
-              </Box>
+
+          <Box sx={apiFieldsGridSx}>
+            <Box>
+              <FieldLabel label={i18n("api_placeholder")} />
+              <SettingsSelect
+                value={placeholder}
+                label={i18n("api_placeholder")}
+                searchable={false}
+                options={placeholderOptions}
+                onChange={(val) => handleInstantFieldChange("placeholder", val)}
+              />
+            </Box>
+            <Box>
+              <FieldLabel label={i18n("api_placetag")} />
+              <SettingsSelect
+                value={placetag}
+                label={i18n("api_placetag")}
+                searchable={false}
+                options={placetagOptions}
+                onChange={(val) => handleInstantFieldChange("placetag", val)}
+              />
+            </Box>
+            <Box>
+              <FieldLabel label={i18n("placetag_format")} />
+              <SettingsSelect
+                value={placetagFormat}
+                label={i18n("placetag_format")}
+                searchable={false}
+                options={placetagFormatOptions}
+                onChange={(val) =>
+                  handleInstantFieldChange("placetagFormat", val)
+                }
+              />
             </Box>
           </Box>
 
           {(API_SPE_TYPES.ai.has(apiType) || apiType === OPT_TRANS_QWENMT) && (
-            <TextField
-              size="small"
-              label={i18n("ai_terms")}
-              helperText={i18n("ai_terms_helper")}
-              name="aiTerms"
-              value={aiTerms}
-              onChange={handleChange}
-              multiline
-              maxRows={10}
-            />
+            <Box>
+              <FieldLabel
+                label={i18n("ai_terms")}
+                tooltip={i18n("ai_terms_helper")}
+                htmlFor={`api-ai-terms-${apiSlug}`}
+              />
+              <TextField
+                id={`api-ai-terms-${apiSlug}`}
+                size="small"
+                fullWidth
+                hiddenLabel
+                name="aiTerms"
+                value={aiTerms}
+                onChange={handleDebouncedFieldChange}
+                onBlur={handleFieldBlur}
+                multiline
+                maxRows={10}
+                inputProps={{ "aria-label": i18n("ai_terms") }}
+              />
+            </Box>
           )}
 
           {apiType !== OPT_TRANS_BUILTINAI && (
             <>
-              <CodeField
-                size="small"
-                label={i18n("custom_header")}
-                name="customHeader"
-                validateMode="json"
-                value={customHeader}
-                onChange={handleChange}
-                maxRows={10}
-                helperText={i18n("custom_header_help")}
-              />
-              <CodeField
-                size="small"
-                label={i18n("custom_body")}
-                name="customBody"
-                validateMode="json"
-                value={customBody}
-                onChange={handleChange}
-                maxRows={10}
-                helperText={i18n(
-                  apiType === OPT_TRANS_GEMINI
-                    ? "gemini_interactions_custom_body_help"
-                    : "custom_body_help"
-                )}
-              />
+              <Box>
+                <FieldLabel
+                  label={i18n("custom_header")}
+                  tooltip={i18n("custom_header_help")}
+                  htmlFor={`api-custom-header-${apiSlug}`}
+                />
+                <CodeField
+                  id={`api-custom-header-${apiSlug}`}
+                  size="small"
+                  fullWidth
+                  hiddenLabel
+                  name="customHeader"
+                  value={customHeader}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
+                  maxRows={10}
+                  placeholder='{"User-Agent": "Mozilla/5.0"}'
+                  error={Boolean(fieldErrors.customHeader)}
+                  helperText={fieldErrors.customHeader || undefined}
+                  inputProps={{ "aria-label": i18n("custom_header") }}
+                />
+              </Box>
+              <Box>
+                <FieldLabel
+                  label={i18n("custom_body")}
+                  tooltip={i18n(
+                    apiType === OPT_TRANS_GEMINI
+                      ? "gemini_interactions_custom_body_help"
+                      : "custom_body_help"
+                  )}
+                  htmlFor={`api-custom-body-${apiSlug}`}
+                />
+                <CodeField
+                  id={`api-custom-body-${apiSlug}`}
+                  size="small"
+                  fullWidth
+                  hiddenLabel
+                  name="customBody"
+                  value={customBody}
+                  onChange={handleDebouncedFieldChange}
+                  onBlur={handleFieldBlur}
+                  maxRows={10}
+                  placeholder='{"top_p": 0.7}'
+                  error={Boolean(fieldErrors.customBody)}
+                  helperText={fieldErrors.customBody || undefined}
+                  inputProps={{ "aria-label": i18n("custom_body") }}
+                />
+              </Box>
             </>
           )}
 
           {apiType !== OPT_TRANS_CUSTOMIZE &&
             apiType !== OPT_TRANS_BUILTINAI && (
               <ApiHookFields
+                apiSlug={apiSlug}
                 reqHook={reqHook}
                 resHook={resHook}
-                onChange={handleChange}
+                onChange={handleDebouncedFieldChange}
+                onBlur={handleFieldBlur}
                 i18n={i18n}
               />
             )}
-        </>
-      )}
+        </Stack>
+      </SettingsAdvanced>
 
       <Stack
-        className={`kt-api-detail__footer ${
-          isModified ? "kt-api-detail__footer--sticky" : ""
-        }`.trim()}
+        className="kt-api-detail__footer"
         direction="row"
         alignItems="center"
         justifyContent="space-between"
@@ -2078,31 +2527,14 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           alignItems="center"
           spacing={1}
         >
-          <Button
-            size="small"
-            variant="contained"
-            onClick={handleSave}
-            disabled={!isModified}
-          >
-            {i18n("save")}
-          </Button>
           <ApiTestSplitButton
             api={activeFormData}
             canTestConnection={canTestConnection}
             connectionLoading={connectionLoading}
+            onBeforeTest={flushPendingCommit}
             onTestConnection={handleTestConnection}
             onTranslateResult={setDiagnostic}
           />
-          {isModified && (
-            <Button
-              size="small"
-              variant="text"
-              onClick={handleDiscard}
-              startIcon={<RestoreIcon />}
-            >
-              {i18n("discard_changes")}
-            </Button>
-          )}
         </Stack>
         <Stack
           className="kt-api-detail__secondary-actions"
@@ -2110,7 +2542,6 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           alignItems="center"
           spacing={1}
         >
-          <ShowMoreButton showMore={showMore} onChange={setShowMore} />
           <Button
             id={`api-detail-actions-button-${apiSlug}`}
             size="small"
@@ -2138,10 +2569,11 @@ function ApiFields({ apiSlug, deleteApi, copyApi, onDirtyChange }) {
           <MenuItem onClick={handleReset}>{i18n("restore_default")}</MenuItem>
           <MenuItem onClick={handleCopy}>{i18n("copy_api")}</MenuItem>
           <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}>
-            {i18n("delete")}
+            {i18n("delete_service")}
           </MenuItem>
         </Menu>
       </Stack>
+
       <ApiDiagnosticCard
         diagnostic={diagnostic}
         apiName={getApiDisplayName(activeFormData)}
@@ -2156,7 +2588,6 @@ function ApiListItem({
   api,
   selected,
   bulkMode,
-  hasCheckedApis,
   checked,
   dragging,
   dragOver,
@@ -2185,10 +2616,11 @@ function ApiListItem({
     !api.isDisabled &&
     isMissingRequiredApiKey(api) &&
     apiTypeOf(api) !== OPT_TRANS_CUSTOMIZE;
+  const categoryLabel = getApiCategoryLabel(api.apiType, i18n);
   const secondaryText =
     apiTypeOf(api) === OPT_TRANS_CUSTOMIZE
-      ? api.url || api.apiType
-      : api.model || api.apiType;
+      ? api.url || categoryLabel
+      : api.model || categoryLabel;
 
   useEffect(() => {
     if (selected && !bulkMode) {
@@ -2203,7 +2635,7 @@ function ApiListItem({
   }, [selected, bulkMode]);
 
   const handleCardKeyDown = (event) => {
-    if (!event.altKey) return;
+    if (bulkMode || !event.altKey) return;
     const direction =
       event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     if (!direction) return;
@@ -2216,9 +2648,9 @@ function ApiListItem({
     <ListItem
       disablePadding
       className="kt-api-list__item kt-master-row"
-      onDragOver={onDragOver}
-      onDragEnter={onDragOver}
-      onDrop={onDrop}
+      onDragOver={bulkMode ? undefined : onDragOver}
+      onDragEnter={bulkMode ? undefined : onDragOver}
+      onDrop={bulkMode ? undefined : onDrop}
       sx={{
         display: "block",
         opacity: dragging ? 0.45 : 1,
@@ -2235,79 +2667,19 @@ function ApiListItem({
         role={bulkMode ? "checkbox" : undefined}
         aria-checked={bulkMode ? checked : undefined}
         aria-label={displayName}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+        aria-keyshortcuts={bulkMode ? undefined : "Alt+ArrowUp Alt+ArrowDown"}
         onKeyDown={handleCardKeyDown}
         sx={{ gap: API_LIST_CONTROL_GAP }}
       >
-        <Tooltip title={i18n("drag_to_reorder")}>
+        {bulkMode ? (
           <Box
-            draggable
-            onDragStart={onDragStart}
-            onDragEnd={onDragEnd}
-            onClick={(e) => e.stopPropagation()}
+            aria-hidden="true"
             sx={{
               ...apiListControlSx,
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              color: cardSelected ? "inherit" : "text.secondary",
-              cursor: "grab",
-              "&:active": {
-                cursor: "grabbing",
-              },
-            }}
-          >
-            <DragIndicatorIcon fontSize="small" />
-          </Box>
-        </Tooltip>
-        <Box
-          className={`kt-api-list__avatar ${
-            bulkMode || hasCheckedApis || checked
-              ? "kt-api-list__avatar--checking"
-              : ""
-          }`.trim()}
-          sx={{ position: "relative", width: 34, height: 34, flex: "0 0 34px" }}
-        >
-          <ApiProviderIcon
-            className="kt-api-provider-icon kt-api-list__avatar-icon"
-            apiType={api.apiType}
-            size={34}
-            imageSize={20}
-            lightSurface
-            disabled={false}
-          />
-          <Box
-            className={`kt-api-list__check kt-api-list__check-hover ${
-              bulkMode || hasCheckedApis || checked
-                ? "kt-api-list__check-hover--visible"
-                : ""
-            }`.trim()}
-            role="checkbox"
-            aria-checked={checked}
-            aria-label={displayName}
-            tabIndex={0}
-            onClick={(e) => {
-              e.stopPropagation();
-              onCheck(e, api.apiSlug);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.stopPropagation();
-                onCheck(e, api.apiSlug);
-              }
-            }}
-            sx={{
-              position: "absolute",
-              inset: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "50%",
-              bgcolor: "var(--kt-sf0)",
-              border: "1px solid var(--kt-linev)",
               color: checked ? "primary.main" : "text.secondary",
-              cursor: "pointer",
             }}
           >
             {checked ? (
@@ -2316,12 +2688,44 @@ function ApiListItem({
               <CheckBoxOutlineBlankRoundedIcon fontSize="small" />
             )}
           </Box>
+        ) : (
+          <Tooltip title={i18n("drag_to_reorder")}>
+            <Box
+              draggable
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              onClick={(e) => e.stopPropagation()}
+              sx={{
+                ...apiListControlSx,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: cardSelected ? "inherit" : "text.secondary",
+                cursor: "grab",
+                "&:active": {
+                  cursor: "grabbing",
+                },
+              }}
+            >
+              <DragIndicatorIcon fontSize="small" />
+            </Box>
+          </Tooltip>
+        )}
+        <Box sx={{ width: 34, height: 34, flex: "0 0 34px" }}>
+          <ApiProviderIcon
+            className="kt-api-provider-icon"
+            apiType={api.apiType}
+            size={34}
+            imageSize={20}
+            lightSurface
+            disabled={false}
+          />
         </Box>
         <Box
           sx={{
             minWidth: 0,
             flex: 1,
-            opacity: api.isDisabled ? 0.76 : 1,
+            opacity: api.isDisabled ? 0.72 : 1,
           }}
         >
           <span className="kt-master-row__title">{displayName}</span>
@@ -2334,16 +2738,12 @@ function ApiListItem({
             {missingKeyWarning ? i18n("key_required") : secondaryText}
           </span>
         </Box>
-        <span
-          className={`kt-master-row__dot ${
-            api.isDisabled
-              ? "kt-master-row__dot--off"
-              : missingKeyWarning
-                ? "kt-master-row__dot--warn"
-                : "kt-master-row__dot--ok"
-          }`}
-          aria-hidden="true"
-        />
+        {missingKeyWarning && (
+          <span
+            className="kt-master-row__dot kt-master-row__dot--warn"
+            aria-hidden="true"
+          />
+        )}
       </ListItemButton>
     </ListItem>
   );
@@ -2352,6 +2752,7 @@ function ApiListItem({
 export default function Apis() {
   const i18n = useI18n();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     transApis,
     addApi,
@@ -2367,24 +2768,43 @@ export default function Apis() {
   const confirm = useConfirm();
   const alert = useAlert();
 
-  const [detailKey, setDetailKey] = useState(0);
-  const [detailDirty, setDetailDirty] = useState(false);
-  const [selectedApiSlug, setSelectedApiSlug] = useState(
-    () => location.state?.selectApiSlug || ""
-  );
+  const listFilter =
+    searchParams.get("filter") === "enabled" ? "enabled" : "all";
+  const urlServiceSlug = searchParams.get("service") || "";
+
+  const [listSearch, setListSearch] = useState("");
   const [addSearch, setAddSearch] = useState("");
-  useEffect(() => {
-    if (location.state?.selectApiSlug) {
-      setSelectedApiSlug(location.state.selectApiSlug);
-    }
-  }, [location.state?.selectApiSlug]);
-  const [listFilter, setListFilter] = useState("all");
+  const [showAllPresets, setShowAllPresets] = useState(false);
+  const [autoFocusApiSlug, setAutoFocusApiSlug] = useState("");
   const [bulkMode, setBulkMode] = useState(false);
   const [checkedApiSlugs, setCheckedApiSlugs] = useState([]);
   const [draggingApiSlug, setDraggingApiSlug] = useState("");
   const [dragOverApiSlug, setDragOverApiSlug] = useState("");
   const detailPanelRef = useRef(null);
   const prevSelectedSlugRef = useRef("");
+
+  const [anchorEl, setAnchorEl] = useState(null);
+  const open = Boolean(anchorEl);
+  const [sortAnchorEl, setSortAnchorEl] = useState(null);
+  const sortMenuOpen = Boolean(sortAnchorEl);
+
+  useEffect(() => {
+    const stateSlug = location.state?.selectApiSlug;
+    if (!stateSlug) return;
+    const targetApi = transApis.find((api) => api.apiSlug === stateSlug);
+    setListSearch("");
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (targetApi?.isDisabled) {
+          next.set("filter", "all");
+        }
+        next.set("service", stateSlug);
+        return next;
+      },
+      { replace: true }
+    );
+  }, [location.state?.selectApiSlug, setSearchParams, transApis]);
 
   const apiTypes = useMemo(
     () =>
@@ -2408,15 +2828,103 @@ export default function Apis() {
     () => transApis.map((api) => ({ api })),
     [transApis]
   );
-  const visibleApiItems = useMemo(
+
+  const statusFilteredItems = useMemo(
     () =>
       listFilter === "enabled"
         ? apiItems.filter(({ api }) => !api.isDisabled)
         : apiItems,
     [apiItems, listFilter]
   );
-  // Same usable set as FAB/Popup. The management list below stays complete,
-  // including keyed rows with a blank key, so they can still be enabled.
+
+  const normalizedListSearch = listSearch.trim().toLowerCase();
+
+  const visibleApiItems = useMemo(() => {
+    if (!normalizedListSearch) return statusFilteredItems;
+    return statusFilteredItems.filter(({ api }) => {
+      const haystack = [
+        getApiDisplayName(api),
+        api.apiName,
+        api.apiSlug,
+        api.apiType,
+        api.model,
+        api.url,
+        getApiCategoryLabel(api.apiType, i18n),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(normalizedListSearch);
+    });
+  }, [i18n, normalizedListSearch, statusFilteredItems]);
+
+  const { displayedApiItems, collapsedPresetItems, collapsedPresetSlugSet } =
+    useMemo(() => {
+      if (listFilter !== "all" || normalizedListSearch) {
+        return {
+          displayedApiItems: visibleApiItems,
+          collapsedPresetItems: [],
+          collapsedPresetSlugSet: new Set(),
+        };
+      }
+
+      const primary = [];
+      const rest = [];
+      visibleApiItems.forEach((item) => {
+        if (isPrimaryListedApi(item.api)) {
+          primary.push(item);
+        } else {
+          rest.push(item);
+        }
+      });
+
+      const padCount = Math.max(0, DEFAULT_VISIBLE_API_COUNT - primary.length);
+      const summaryItems = [...primary, ...rest.slice(0, padCount)];
+      const foldedItems = rest.slice(padCount);
+
+      return {
+        displayedApiItems: showAllPresets ? visibleApiItems : summaryItems,
+        collapsedPresetItems: foldedItems,
+        collapsedPresetSlugSet: new Set(
+          foldedItems.map(({ api }) => api.apiSlug)
+        ),
+      };
+    }, [listFilter, normalizedListSearch, showAllPresets, visibleApiItems]);
+
+  const selectedApiItem = useMemo(() => {
+    if (visibleApiItems.length === 0) return null;
+    return (
+      visibleApiItems.find(({ api }) => api.apiSlug === urlServiceSlug) ||
+      visibleApiItems[0]
+    );
+  }, [urlServiceSlug, visibleApiItems]);
+
+  const selectedApiSlug = selectedApiItem?.api.apiSlug || "";
+
+  useEffect(() => {
+    if (normalizedListSearch || !selectedApiSlug) return;
+    if (urlServiceSlug === selectedApiSlug) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("service", selectedApiSlug);
+        return next;
+      },
+      { replace: true }
+    );
+  }, [normalizedListSearch, selectedApiSlug, setSearchParams, urlServiceSlug]);
+
+  useEffect(() => {
+    if (
+      !showAllPresets &&
+      selectedApiSlug &&
+      collapsedPresetSlugSet.has(selectedApiSlug)
+    ) {
+      setShowAllPresets(true);
+    }
+  }, [collapsedPresetSlugSet, selectedApiSlug, showAllPresets]);
+
+  // 与浮球/弹窗共用可用集合，上方空状态据此提示。
   const usableApis = useMemo(() => configuredByokApis(transApis), [transApis]);
 
   const apiSortMode = useMemo(() => getApiSortMode(transApis), [transApis]);
@@ -2431,11 +2939,11 @@ export default function Apis() {
       ? "A–Z"
       : apiSortMode === API_SORT_MODES.DESC
         ? "Z–A"
-        : i18n("custom_option", "Custom");
+        : i18n("custom_option");
 
-  const apiSlugList = useMemo(
-    () => visibleApiItems.map(({ api }) => api.apiSlug),
-    [visibleApiItems]
+  const displayedSlugList = useMemo(
+    () => displayedApiItems.map(({ api }) => api.apiSlug),
+    [displayedApiItems]
   );
 
   const checkedApiSlugSet = useMemo(
@@ -2446,40 +2954,17 @@ export default function Apis() {
   const checkedApiCount = checkedApiSlugs.length;
   const hasCheckedApis = checkedApiCount > 0;
   const allApisChecked =
-    visibleApiItems.length > 0 && checkedApiCount === visibleApiItems.length;
-
-  useEffect(() => {
-    if (apiItems.length === 0) {
-      setSelectedApiSlug("");
-      return;
-    }
-
-    const selectedApiExists = apiItems.some(
-      ({ api }) => api.apiSlug === selectedApiSlug
-    );
-
-    if (!selectedApiExists) {
-      setSelectedApiSlug(apiItems[0].api.apiSlug);
-    }
-  }, [apiItems, selectedApiSlug]);
+    displayedApiItems.length > 0 &&
+    checkedApiCount === displayedApiItems.length;
 
   useEffect(() => {
     setCheckedApiSlugs((prev) => {
-      if (prev.length === 0) {
-        return prev;
-      }
-
-      const apiSlugSet = new Set(apiSlugList);
-      const next = prev.filter((apiSlug) => apiSlugSet.has(apiSlug));
-
+      if (prev.length === 0) return prev;
+      const slugSet = new Set(displayedSlugList);
+      const next = prev.filter((slug) => slugSet.has(slug));
       return next.length === prev.length ? prev : next;
     });
-  }, [apiSlugList]);
-
-  const selectedApiItem = useMemo(
-    () => apiItems.find(({ api }) => api.apiSlug === selectedApiSlug),
-    [apiItems, selectedApiSlug]
-  );
+  }, [displayedSlugList]);
 
   useLayoutEffect(() => {
     if (
@@ -2491,11 +2976,6 @@ export default function Apis() {
     }
     prevSelectedSlugRef.current = selectedApiSlug;
   }, [selectedApiSlug]);
-
-  const [anchorEl, setAnchorEl] = useState(null);
-  const open = Boolean(anchorEl);
-  const [sortAnchorEl, setSortAnchorEl] = useState(null);
-  const sortMenuOpen = Boolean(sortAnchorEl);
 
   const handleClick = (event) => {
     setAnchorEl(event.currentTarget);
@@ -2510,67 +2990,72 @@ export default function Apis() {
     setSortAnchorEl(null);
   };
 
-  const confirmDiscardDetailChanges = useCallback(async () => {
-    if (!detailDirty) return true;
-
-    return confirm({
-      message: i18n(
-        "discard_api_changes_confirm",
-        "This API has unsaved changes. Discard them?"
-      ),
-      confirmText: i18n("discard_changes"),
-      cancelText: i18n("cancel"),
-    });
-  }, [confirm, detailDirty, i18n]);
-
-  const handleMenuItemClick = async (apiType) => {
-    if (!(await confirmDiscardDetailChanges())) {
-      handleClose();
-      return;
-    }
+  const handleMenuItemClick = (apiType) => {
     const newApiSlug = addApi(apiType);
-    setDetailDirty(false);
-    setListFilter("all");
-    setDetailKey((key) => key + 1);
-    if (newApiSlug) {
-      setSelectedApiSlug(newApiSlug);
-    }
     handleClose();
+    if (!newApiSlug) return;
+    setListSearch("");
+    setAutoFocusApiSlug(newApiSlug);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("filter", "all");
+        next.set("service", newApiSlug);
+        return next;
+      },
+      { replace: true }
+    );
   };
 
   const handleCopyApi = useCallback(
     (sourceApi) => {
       const newApiSlug = copyApi(sourceApi);
-      setDetailDirty(false);
-      if (sourceApi?.isDisabled) {
-        setListFilter("all");
-      }
-      setDetailKey((key) => key + 1);
-      if (newApiSlug) {
-        setSelectedApiSlug(newApiSlug);
-      }
+      if (!newApiSlug) return;
+      setListSearch("");
+      setAutoFocusApiSlug(newApiSlug);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (sourceApi?.isDisabled) {
+            next.set("filter", "all");
+          }
+          next.set("service", newApiSlug);
+          return next;
+        },
+        { replace: true }
+      );
     },
-    [copyApi]
+    [copyApi, setSearchParams]
   );
 
-  const prepareListMutation = useCallback(async () => {
-    if (!(await confirmDiscardDetailChanges())) return false;
-
-    setDetailDirty(false);
-    setDetailKey((key) => key + 1);
-    return true;
-  }, [confirmDiscardDetailChanges]);
-
   const handleSelectApi = useCallback(
-    async (apiSlug) => {
-      if (apiSlug === selectedApiSlug) return;
-
-      if (!(await confirmDiscardDetailChanges())) return;
-
-      setDetailDirty(false);
-      setSelectedApiSlug(apiSlug);
+    (apiSlug) => {
+      if (!apiSlug || apiSlug === selectedApiSlug) return;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("service", apiSlug);
+          return next;
+        },
+        { replace: true }
+      );
     },
-    [confirmDiscardDetailChanges, selectedApiSlug]
+    [selectedApiSlug, setSearchParams]
+  );
+
+  const handleFilterChange = useCallback(
+    (nextFilter) => {
+      if (nextFilter === listFilter) return;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("filter", nextFilter);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [listFilter, setSearchParams]
   );
 
   const handleCheckApi = useCallback((event, apiSlug) => {
@@ -2584,60 +3069,52 @@ export default function Apis() {
 
   const handleToggleAllApis = useCallback(() => {
     setCheckedApiSlugs((prev) =>
-      apiSlugList.length > 0 && prev.length === apiSlugList.length
+      displayedSlugList.length > 0 && prev.length === displayedSlugList.length
         ? []
-        : apiSlugList
+        : displayedSlugList
     );
-  }, [apiSlugList]);
+  }, [displayedSlugList]);
 
   const handleToggleBulkMode = useCallback(() => {
     setBulkMode((prev) => {
       if (prev) {
         setCheckedApiSlugs([]);
       }
-
       return !prev;
     });
   }, []);
 
   const handlePinCheckedApis = useCallback(async () => {
-    if (!(await prepareListMutation())) return;
     try {
       await pinApis(checkedApiSlugs);
     } catch (err) {
       kissLog("pin apis", err);
       alert.error(i18n("error_got_some_wrong"));
     }
-  }, [alert, checkedApiSlugs, i18n, pinApis, prepareListMutation]);
+  }, [alert, checkedApiSlugs, i18n, pinApis]);
 
   const handleEnableCheckedApis = useCallback(async () => {
-    if (!(await prepareListMutation())) return;
     try {
       await enableApis(checkedApiSlugs);
     } catch (err) {
       kissLog("enable apis", err);
       alert.error(i18n("error_got_some_wrong"));
     }
-  }, [alert, checkedApiSlugs, enableApis, i18n, prepareListMutation]);
+  }, [alert, checkedApiSlugs, enableApis, i18n]);
 
   const handleDisableCheckedApis = useCallback(async () => {
-    if (!(await prepareListMutation())) return;
     try {
       await disableApis(checkedApiSlugs);
     } catch (err) {
       kissLog("disable apis", err);
       alert.error(i18n("error_got_some_wrong"));
     }
-  }, [alert, checkedApiSlugs, disableApis, i18n, prepareListMutation]);
+  }, [alert, checkedApiSlugs, disableApis, i18n]);
 
   const handleAlphaSortApis = useCallback(
     async (direction) => {
-      if (direction === apiSortMode) {
-        setSortAnchorEl(null);
-        return;
-      }
       setSortAnchorEl(null);
-      if (!(await prepareListMutation())) return;
+      if (direction === apiSortMode) return;
       try {
         await alphaSortApis(direction);
       } catch (err) {
@@ -2645,27 +3122,21 @@ export default function Apis() {
         alert.error(i18n("error_got_some_wrong"));
       }
     },
-    [alert, alphaSortApis, apiSortMode, i18n, prepareListMutation]
+    [alert, alphaSortApis, apiSortMode, i18n]
   );
 
   const handleDeleteCheckedApis = useCallback(async () => {
     const isConfirmed = await confirm({
-      message: i18n(
-        "delete_selected_apis_confirm",
-        "Delete {count} selected interfaces?"
-      ).replace("{count}", checkedApiCount),
-      confirmText: i18n("delete"),
+      message: i18n("delete_selected_apis_confirm").replace(
+        "{count}",
+        checkedApiCount
+      ),
+      confirmText: i18n("delete_selected_services"),
       cancelText: i18n("cancel"),
       tone: "danger",
     });
 
     if (!isConfirmed) return;
-    if (
-      checkedApiSlugs.includes(selectedApiSlug) &&
-      !(await prepareListMutation())
-    ) {
-      return;
-    }
 
     try {
       await deleteApis(checkedApiSlugs);
@@ -2674,16 +3145,7 @@ export default function Apis() {
       kissLog("delete apis", err);
       alert.error(i18n("error_got_some_wrong"));
     }
-  }, [
-    alert,
-    checkedApiCount,
-    checkedApiSlugs,
-    confirm,
-    deleteApis,
-    i18n,
-    prepareListMutation,
-    selectedApiSlug,
-  ]);
+  }, [alert, checkedApiCount, checkedApiSlugs, confirm, deleteApis, i18n]);
 
   const handleDragStart = useCallback((event, apiSlug) => {
     event.dataTransfer.effectAllowed = "move";
@@ -2702,24 +3164,19 @@ export default function Apis() {
   );
 
   const handleDrop = useCallback(
-    async (event, apiSlug) => {
+    (event, apiSlug) => {
       event.preventDefault();
       const activeSlug =
         draggingApiSlug || event.dataTransfer.getData("text/plain");
 
       if (activeSlug && activeSlug !== apiSlug) {
-        if (!(await prepareListMutation())) {
-          setDraggingApiSlug("");
-          setDragOverApiSlug("");
-          return;
-        }
         reorderApis(activeSlug, apiSlug);
       }
 
       setDraggingApiSlug("");
       setDragOverApiSlug("");
     },
-    [draggingApiSlug, prepareListMutation, reorderApis]
+    [draggingApiSlug, reorderApis]
   );
 
   const handleDragEnd = useCallback(() => {
@@ -2727,38 +3184,21 @@ export default function Apis() {
     setDragOverApiSlug("");
   }, []);
 
-  const handleFilterChange = useCallback(
-    async (nextFilter) => {
-      if (nextFilter === listFilter) return;
-      const nextItems =
-        nextFilter === "enabled"
-          ? apiItems.filter(({ api }) => !api.isDisabled)
-          : apiItems;
-      const selectedStillVisible = nextItems.some(
-        ({ api }) => api.apiSlug === selectedApiSlug
-      );
-      if (!selectedStillVisible && nextItems.length > 0) {
-        if (!(await confirmDiscardDetailChanges())) return;
-        setDetailDirty(false);
-        setSelectedApiSlug(nextItems[0].api.apiSlug);
-      }
-      setListFilter(nextFilter);
-    },
-    [apiItems, confirmDiscardDetailChanges, listFilter, selectedApiSlug]
-  );
-
   const handleMoveApi = useCallback(
-    async (apiSlug, direction) => {
-      const currentIndex = visibleApiItems.findIndex(
+    (apiSlug, direction) => {
+      const currentIndex = displayedApiItems.findIndex(
         ({ api }) => api.apiSlug === apiSlug
       );
-      const targetItem = visibleApiItems[currentIndex + direction];
+      const targetItem = displayedApiItems[currentIndex + direction];
       if (currentIndex < 0 || !targetItem) return;
-      if (!(await prepareListMutation())) return;
       reorderApis(apiSlug, targetItem.api.apiSlug);
     },
-    [prepareListMutation, reorderApis, visibleApiItems]
+    [displayedApiItems, reorderApis]
   );
+
+  const handleAutoFocusConsumed = useCallback(() => {
+    setAutoFocusApiSlug("");
+  }, []);
 
   return (
     <Box>
@@ -2767,16 +3207,6 @@ export default function Apis() {
           <li>{i18n("about_api")}</li>
           <li>{i18n("about_api_2")}</li>
           <li>{i18n("about_api_3")}</li>
-          <li>
-            {i18n("about_api_4")}{" "}
-            <Link
-              href={URL_CUSTOM_API_EXAMPLE}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {i18n("goto_custom_api_example")}
-            </Link>
-          </li>
         </ul>
       </SettingsDisclosure>
 
@@ -2792,19 +3222,19 @@ export default function Apis() {
         )}
 
         <Box>
-          {bulkMode || hasCheckedApis ? (
+          {bulkMode ? (
             <Box className="kt-bulk-bar">
               <Box className="kt-toolbar-row__group">
                 <Button
                   size="small"
                   variant="text"
-                  disabled={visibleApiItems.length === 0}
+                  disabled={displayedApiItems.length === 0}
                   onClick={handleToggleAllApis}
                 >
                   {allApisChecked ? i18n("deselect_all") : i18n("select_all")}
                 </Button>
                 <span className="kt-bulk-bar__count">
-                  {checkedApiCount} / {visibleApiItems.length}
+                  {checkedApiCount} / {displayedApiItems.length}
                 </span>
               </Box>
               <Box className="kt-toolbar-row__group">
@@ -2843,14 +3273,14 @@ export default function Apis() {
                   onClick={handleDeleteCheckedApis}
                   startIcon={<DeleteIcon />}
                 >
-                  {i18n("delete")}
+                  {i18n("delete_selected_services")}
                 </Button>
                 <Button
                   size="small"
                   variant="outlined"
                   onClick={handleToggleBulkMode}
                 >
-                  {i18n("close")}
+                  {i18n("exit_bulk_mode")}
                 </Button>
               </Box>
             </Box>
@@ -2868,7 +3298,7 @@ export default function Apis() {
                   endIcon={<KeyboardArrowDownIcon />}
                   startIcon={<AddIcon />}
                 >
-                  {i18n("add")}
+                  {i18n("add_service")}
                 </Button>
               </Box>
               <Box className="kt-toolbar-row__group">
@@ -2983,17 +3413,6 @@ export default function Apis() {
                 <Box component="span" sx={{ flex: 1 }}>
                   {apiOption.label}
                 </Box>
-                {API_SPE_TYPES.sponsors.has(apiOption.type) && (
-                  <Box
-                    component="span"
-                    sx={{
-                      color: "text.secondary",
-                      fontSize: "var(--kt-text-sm)",
-                    }}
-                  >
-                    {i18n("api_sponsor")}
-                  </Box>
-                )}
               </MenuItem>
             ))}
           </Menu>
@@ -3001,30 +3420,67 @@ export default function Apis() {
 
         <Box className="kt-api-master-detail kt-master-detail">
           <Box className="kt-master-rail">
-            <Box className="kt-master-rail__header">
+            <Box
+              className="kt-master-rail__header"
+              sx={{
+                flexDirection: "column",
+                alignItems: "stretch",
+                gap: 1,
+              }}
+            >
               <SettingsSegmented
                 value={listFilter}
                 label={i18n("translate_service")}
-                onChange={(value) => void handleFilterChange(value)}
+                onChange={handleFilterChange}
                 items={[
                   { value: "all", label: i18n("api_filter_all") },
                   { value: "enabled", label: i18n("api_filter_enabled") },
                 ]}
               />
+              <TextField
+                size="small"
+                fullWidth
+                hiddenLabel
+                type="search"
+                value={listSearch}
+                onChange={(event) => setListSearch(event.target.value)}
+                placeholder={i18n("search_services_placeholder")}
+                inputProps={{
+                  "aria-label": i18n("search_services_placeholder"),
+                }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchRoundedIcon fontSize="small" aria-hidden="true" />
+                    </InputAdornment>
+                  ),
+                  endAdornment: listSearch ? (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        edge="end"
+                        aria-label={i18n("apis_clear_search")}
+                        onClick={() => setListSearch("")}
+                      >
+                        <CloseRoundedIcon fontSize="small" />
+                      </IconButton>
+                    </InputAdornment>
+                  ) : null,
+                }}
+              />
             </Box>
-            {visibleApiItems.length > 0 ? (
+            {displayedApiItems.length > 0 ? (
               <List
                 disablePadding
                 className="kt-master-rail__list kt-api-list"
                 aria-label={i18n("apis_setting")}
               >
-                {visibleApiItems.map(({ api }) => (
+                {displayedApiItems.map(({ api }) => (
                   <ApiListItem
                     key={api.apiSlug}
                     api={api}
                     selected={api.apiSlug === selectedApiSlug}
                     bulkMode={bulkMode}
-                    hasCheckedApis={hasCheckedApis}
                     checked={checkedApiSlugSet.has(api.apiSlug)}
                     dragging={api.apiSlug === draggingApiSlug}
                     dragOver={api.apiSlug === dragOverApiSlug}
@@ -3039,11 +3495,64 @@ export default function Apis() {
                     }
                   />
                 ))}
+                {collapsedPresetItems.length > 0 && (
+                  <ListItem
+                    disablePadding
+                    className="kt-master-rail__more-item"
+                  >
+                    <Button
+                      fullWidth
+                      size="small"
+                      variant="text"
+                      className="kt-master-rail__more-btn"
+                      startIcon={
+                        showAllPresets ? (
+                          <ExpandLessRoundedIcon fontSize="small" />
+                        ) : (
+                          <ExpandMoreRoundedIcon fontSize="small" />
+                        )
+                      }
+                      onClick={() => setShowAllPresets((prev) => !prev)}
+                    >
+                      {showAllPresets
+                        ? i18n("show_less_items")
+                        : i18n("apis_more_presets").replace(
+                            "{count}",
+                            collapsedPresetItems.length
+                          )}
+                    </Button>
+                  </ListItem>
+                )}
               </List>
             ) : (
-              <div className="kt-master-rail__empty">
-                {i18n("overview_no_service_short")}
-              </div>
+              <Box className="kt-master-rail__empty">
+                <Stack spacing={1} alignItems="center">
+                  <span>
+                    {normalizedListSearch
+                      ? i18n("apis_search_empty")
+                      : listFilter === "enabled" && apiItems.length > 0
+                        ? i18n("apis_filter_empty")
+                        : i18n("overview_no_service_short")}
+                  </span>
+                  {normalizedListSearch ? (
+                    <Button
+                      size="small"
+                      variant="text"
+                      onClick={() => setListSearch("")}
+                    >
+                      {i18n("apis_clear_search")}
+                    </Button>
+                  ) : listFilter === "enabled" && apiItems.length > 0 ? (
+                    <Button
+                      size="small"
+                      variant="text"
+                      onClick={() => handleFilterChange("all")}
+                    >
+                      {i18n("apis_view_all")}
+                    </Button>
+                  ) : null}
+                </Stack>
+              </Box>
             )}
           </Box>
           {selectedApiItem && (
@@ -3056,11 +3565,12 @@ export default function Apis() {
               }}
             >
               <ApiFields
-                key={detailKey}
+                key={selectedApiItem.api.apiSlug}
                 apiSlug={selectedApiItem.api.apiSlug}
                 deleteApi={deleteApi}
                 copyApi={handleCopyApi}
-                onDirtyChange={setDetailDirty}
+                autoFocus={selectedApiItem.api.apiSlug === autoFocusApiSlug}
+                onAutoFocusConsumed={handleAutoFocusConsumed}
               />
             </Box>
           )}

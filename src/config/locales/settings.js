@@ -35,10 +35,6 @@ export const SETTINGS_I18N = {
     zh: `当前 API 有未保存的更改，确定放弃吗？`,
     en: `This API has unsaved changes. Discard them?`,
   },
-  discard_prompt_changes_confirm: {
-    zh: `当前提示词有未保存的更改，确定放弃吗？`,
-    en: `This prompt has unsaved changes. Discard them?`,
-  },
   discard_changes: {
     zh: `放弃更改`,
     en: `Discard changes`,
@@ -199,10 +195,6 @@ export const SETTINGS_I18N = {
     zh: `确定删除自定义样式「{name}」吗？`,
     en: `Delete custom style "{name}"?`,
   },
-  custom_styles_empty: {
-    zh: `暂无自定义样式，点击上方「添加」新建译文样式`,
-    en: `No custom styles yet. Click Add above to create one.`,
-  },
   subtitle_preview_stage_bg: {
     zh: `字幕预览背景`,
     en: `Subtitle preview background`,
@@ -228,7 +220,7 @@ export const SETTINGS_I18N = {
     en: `Sponsor`,
   },
   api_url: {
-    zh: `接口地址 (URL)`,
+    zh: `服务地址`,
     en: `Endpoint URL`,
   },
   api_key: {
@@ -236,11 +228,11 @@ export const SETTINGS_I18N = {
     en: `API key`,
   },
   api_region: {
-    zh: `区域 (Region)`,
+    zh: `服务区域`,
     en: `Region`,
   },
   api_folder_id: {
-    zh: `目录 ID (Folder ID)`,
+    zh: `目录 ID`,
     en: `Folder ID`,
   },
   api_model: {
@@ -248,19 +240,19 @@ export const SETTINGS_I18N = {
     en: `Model`,
   },
   api_temperature: {
-    zh: `温度`,
+    zh: `随机度`,
     en: `Temperature`,
   },
   api_max_tokens: {
-    zh: `最大 Token 数 (0-1000000)`,
-    en: `Max tokens (0-1000000)`,
+    zh: `最大输出长度`,
+    en: `Max output tokens`,
   },
   request_hook: {
-    zh: `请求钩子 (Request Hook)`,
+    zh: `请求拦截脚本`,
     en: `Request hook`,
   },
   response_hook: {
-    zh: `响应钩子 (Response Hook)`,
+    zh: `响应处理脚本`,
     en: `Response hook`,
   },
   drag_to_reorder: {
@@ -325,15 +317,11 @@ export const SETTINGS_I18N = {
   },
   style_builtin_readonly_note: {
     zh: `内置样式为只读模板，复制后可自由编辑 CSS。`,
-    en: `Built-in styles are read-only. Duplicate to customize its CSS.`,
-  },
-  duplicate_as_custom_style: {
-    zh: `复制为自定义样式`,
-    en: `Duplicate as custom style`,
+    en: `Built-in styles are read-only. Create a custom copy to edit its CSS.`,
   },
   prompt_preset_readonly_note: {
     zh: `内置预设为只读模板，复制后可自由修改。`,
-    en: `Preset prompts are read-only. Duplicate to customize.`,
+    en: `Built-in presets are read-only. Create a custom copy to customize.`,
   },
   subtitle_general_section: {
     zh: `基本设置`,
@@ -407,9 +395,13 @@ export const SETTINGS_I18N = {
     zh: `推荐阅读`,
     en: `Recommended`,
   },
+  style_group_decorative: {
+    zh: `装饰样式`,
+    en: `Decorative`,
+  },
   style_group_fun: {
-    zh: `趣味样式`,
-    en: `Fun`,
+    zh: `装饰样式`,
+    en: `Decorative`,
   },
   style_builder_text_color: {
     zh: `文字颜色`,
@@ -718,5 +710,185 @@ export const SETTINGS_I18N = {
   welcome_sentence_translation: {
     zh: `纯粹靠机缘巧合发现一篇好论文，往往会激发研究中最意想不到的突破。`,
     en: `纯粹靠机缘巧合发现一篇好论文，往往会激发研究中最意想不到的突破。`,
+  },
+  add_service: {
+    zh: `添加服务`,
+    en: `Add service`,
+  },
+  delete_service: {
+    zh: `删除服务`,
+    en: `Delete service`,
+  },
+  delete_selected_services: {
+    zh: `删除已选服务`,
+    en: `Delete selected services`,
+  },
+  exit_bulk_mode: {
+    zh: `退出批量操作`,
+    en: `Exit bulk actions`,
+  },
+  new_rule: {
+    zh: `新建规则`,
+    en: `New rule`,
+  },
+  delete_rule: {
+    zh: `删除规则`,
+    en: `Delete rule`,
+  },
+  import_rules: {
+    zh: `导入规则`,
+    en: `Import rules`,
+  },
+  export_rules: {
+    zh: `导出规则`,
+    en: `Export rules`,
+  },
+  clear_personal_rules: {
+    zh: `清空个人规则`,
+    en: `Clear personal rules`,
+  },
+  rules_global_default: {
+    zh: `全局默认规则`,
+    en: `Global default rule`,
+  },
+  rules_draft_title: {
+    zh: `新建网站规则`,
+    en: `New site rule`,
+  },
+  rules_draft_pattern_required: {
+    zh: `输入匹配网址后将自动创建并保存此规则`,
+    en: `Enter a URL pattern to create and auto-save this rule`,
+  },
+  has_shadowroot_helper: {
+    zh: `穿透扫描页面中的 Shadow DOM 嵌入式组件，仅在部分站点正文无法翻译时开启。`,
+    en: `Scan inside Shadow DOM web components. Enable only on sites where embedded content is not translated.`,
+  },
+  rule_enable_site: {
+    zh: `启用此网站规则`,
+    en: `Enable site rule`,
+  },
+  error_invalid_pattern: {
+    zh: `网址规则格式无效`,
+    en: `Invalid URL pattern`,
+  },
+  rules_more_actions: {
+    zh: `更多操作`,
+    en: `More actions`,
+  },
+  rules_section_basic: {
+    zh: `基础设置`,
+    en: `Basic settings`,
+  },
+  rules_section_behavior: {
+    zh: `翻译行为`,
+    en: `Translation behavior`,
+  },
+  rules_section_site: {
+    zh: `适用网站`,
+    en: `Target site`,
+  },
+  new_prompt: {
+    zh: `新建提示词`,
+    en: `New prompt`,
+  },
+  delete_prompt: {
+    zh: `删除提示词`,
+    en: `Delete prompt`,
+  },
+  create_from_preset: {
+    zh: `复制为自定义副本`,
+    en: `Create custom copy`,
+  },
+  prompt_category: {
+    zh: `场景分类`,
+    en: `Category`,
+  },
+  new_style: {
+    zh: `新建样式`,
+    en: `New style`,
+  },
+  delete_style: {
+    zh: `删除样式`,
+    en: `Delete style`,
+  },
+  show_more_items: {
+    zh: `显示其余 {count} 项`,
+    en: `Show {count} more`,
+  },
+  show_less_items: {
+    zh: `收起`,
+    en: `Show less`,
+  },
+  apis_filter_empty: {
+    zh: `当前没有已启用的翻译服务`,
+    en: `No enabled translation services`,
+  },
+  apis_search_empty: {
+    zh: `未找到匹配的翻译服务`,
+    en: `No matching translation services`,
+  },
+  apis_view_all: {
+    zh: `查看全部服务`,
+    en: `View all services`,
+  },
+  apis_clear_search: {
+    zh: `清除搜索`,
+    en: `Clear search`,
+  },
+  apis_more_presets: {
+    zh: `更多未启用服务（{count}）`,
+    en: `More inactive services ({count})`,
+  },
+  stone_formal: {
+    zh: `正式`,
+    en: `Formal`,
+  },
+  stone_casual: {
+    zh: `口语`,
+    en: `Casual`,
+  },
+  stone_neutral: {
+    zh: `中性`,
+    en: `Neutral`,
+  },
+  stone_technical: {
+    zh: `技术`,
+    en: `Technical`,
+  },
+  stone_marketing: {
+    zh: `营销`,
+    en: `Marketing`,
+  },
+  stone_literary: {
+    zh: `文学`,
+    en: `Literary`,
+  },
+  stone_academic: {
+    zh: `学术`,
+    en: `Academic`,
+  },
+  stone_legal: {
+    zh: `法律`,
+    en: `Legal`,
+  },
+  stone_literal: {
+    zh: `直译`,
+    en: `Literal`,
+  },
+  stone_idiomatic: {
+    zh: `意译`,
+    en: `Idiomatic`,
+  },
+  stone_transcreation: {
+    zh: `创译`,
+    en: `Transcreation`,
+  },
+  stone_machine: {
+    zh: `机器直译`,
+    en: `Machine-like`,
+  },
+  stone_concise: {
+    zh: `简明`,
+    en: `Concise`,
   },
 };

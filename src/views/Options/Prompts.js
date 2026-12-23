@@ -1,37 +1,37 @@
 import {
-  Fragment,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import AddIcon from "@mui/icons-material/Add";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import RestoreIcon from "@mui/icons-material/Restore";
-import SaveIcon from "@mui/icons-material/Save";
 import TextSnippetIcon from "@mui/icons-material/TextSnippet";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
-import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import { useConfirm } from "../../hooks/Confirm";
 import { useAlert } from "../../hooks/Alert";
+import { useConfirm } from "../../hooks/Confirm";
 import { useI18n } from "../../hooks/I18n";
 import { kissLog } from "../../libs/log";
 import {
-  INPUT_PLACE_DESCRIPTION,
+  DEFAULT_NOBATCH_PROMPT_SLUG,
   INPUT_PLACE_CONTEXT,
+  INPUT_PLACE_DESCRIPTION,
   INPUT_PLACE_FROM,
   INPUT_PLACE_FROM_LANG,
   INPUT_PLACE_GLOSSARY,
@@ -53,6 +53,10 @@ import {
 } from "../../config";
 import { usePromptList } from "../../hooks/Prompt";
 import CodeField from "./CodeField";
+import { SettingsCard, SettingsRow, SettingsSelect } from "./SettingsCard";
+
+const PRESET_PREVIEW_LIMIT = 6;
+const AUTO_SAVE_DELAY_MS = 400;
 
 const TRANSLATION_PROMPT_PLACEHOLDERS = [
   INPUT_PLACE_TEXT,
@@ -110,20 +114,24 @@ function getPromptPlaceholders(category) {
   if (category === PROMPT_CATEGORY_SUBTITLE) {
     return SUBTITLE_PROMPT_PLACEHOLDERS;
   }
-
   if (category === PROMPT_CATEGORY_DICTIONARY) {
     return DICTIONARY_PROMPT_PLACEHOLDERS;
   }
-
   if (category === PROMPT_CATEGORY_BATCH_SYSTEM) {
     return BATCH_TRANSLATION_PROMPT_PLACEHOLDERS;
   }
-
   if (category === PROMPT_CATEGORY_USER) {
     return TRANSLATION_PROMPT_PLACEHOLDERS;
   }
-
   return [];
+}
+
+function hasUserPromptField(category) {
+  return (
+    category === PROMPT_CATEGORY_USER ||
+    category === PROMPT_CATEGORY_DICTIONARY ||
+    category === PROMPT_CATEGORY_BATCH_SYSTEM
+  );
 }
 
 const PLACEHOLDER_META = {
@@ -177,37 +185,20 @@ function PromptVariableMenu({ category, disabled, onInsert, idPrefix }) {
           return (
             <MenuItem
               key={placeholder}
+              className="kt-prompt-var-item"
               onClick={() => {
                 setAnchorEl(null);
                 onInsert(placeholder);
               }}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 2,
-              }}
             >
-              <Box
-                component="code"
-                sx={{
-                  fontFamily: "var(--kt-font-mono)",
-                  fontSize: "var(--kt-text-sm)",
-                }}
-              >
-                {placeholder}
-              </Box>
+              <code className="kt-prompt-var-item__token">{placeholder}</code>
               {descKey && (
-                <Box
-                  component="span"
-                  sx={{
-                    fontSize: "var(--kt-text-sm)",
-                    color: "var(--kt-onv)",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {`${i18n(descKey)} · ${sample}`}
-                </Box>
+                <span className="kt-prompt-var-item__info">
+                  <span className="kt-prompt-var-item__desc">
+                    {i18n(descKey)}
+                  </span>
+                  <span className="kt-prompt-var-item__sample">{sample}</span>
+                </span>
               )}
             </MenuItem>
           );
@@ -252,332 +243,12 @@ function PromptListItem({ prompt, selected, isPreset, onSelect }) {
   );
 }
 
-function PromptFields({
-  prompt,
-  isPreset,
-  onSave,
-  onCopy,
-  onDelete,
-  onCollapse,
-  onDirtyChange,
-}) {
+export default function Prompts() {
   const i18n = useI18n();
   const alert = useAlert();
   const confirm = useConfirm();
-  const [formData, setFormData] = useState(() => normalizePrompt(prompt));
-  const [saving, setSaving] = useState(false);
-  const lastSyncedPromptRef = useRef(JSON.stringify(normalizePrompt(prompt)));
-  const promptDisplayName = getPromptDisplayName(prompt, i18n);
-  const systemPromptRef = useRef(null);
-  const userPromptRef = useRef(null);
-  const selectionRangesRef = useRef({});
-  const showUserPrompt =
-    formData.category === PROMPT_CATEGORY_USER ||
-    formData.category === PROMPT_CATEGORY_DICTIONARY ||
-    formData.category === PROMPT_CATEGORY_BATCH_SYSTEM;
-
-  useLayoutEffect(() => {
-    const nextSnapshot = JSON.stringify(normalizePrompt(prompt));
-    if (lastSyncedPromptRef.current === nextSnapshot) {
-      return;
-    }
-    lastSyncedPromptRef.current = nextSnapshot;
-    selectionRangesRef.current = {};
-    setFormData(normalizePrompt(prompt));
-  }, [prompt]);
-
-  const isModified = useMemo(
-    () =>
-      !isPreset &&
-      JSON.stringify(normalizePrompt(prompt)) !==
-        JSON.stringify(normalizePrompt(formData)),
-    [formData, isPreset, prompt]
-  );
-
-  useEffect(() => {
-    onDirtyChange?.(isModified);
-  }, [isModified, onDirtyChange]);
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleSave = async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await onSave(formData);
-      alert.success(i18n("save_success"));
-    } catch (error) {
-      kissLog("save prompt", error);
-      alert.error(i18n("error_got_some_wrong"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDiscard = () => {
-    setFormData(normalizePrompt(prompt));
-  };
-
-  const captureSelection = (name, event) => {
-    const target = event?.target;
-    if (!target) return;
-    selectionRangesRef.current[name] = {
-      start: target.selectionStart,
-      end: target.selectionEnd,
-    };
-  };
-
-  const handleInsertPlaceholder = (name, inputRef, placeholder) => {
-    if (isPreset) {
-      return;
-    }
-
-    const input = inputRef.current;
-    const value = formData[name] || "";
-    const savedRange = selectionRangesRef.current[name];
-    const start =
-      typeof savedRange?.start === "number"
-        ? savedRange.start
-        : (input?.selectionStart ?? value.length);
-    const end =
-      typeof savedRange?.end === "number"
-        ? savedRange.end
-        : (input?.selectionEnd ?? value.length);
-    const nextValue =
-      value.slice(0, start) + placeholder + value.slice(end, value.length);
-    const nextCaret = start + placeholder.length;
-    selectionRangesRef.current[name] = { start: nextCaret, end: nextCaret };
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: nextValue,
-    }));
-
-    setTimeout(() => {
-      input?.focus();
-      input?.setSelectionRange(nextCaret, nextCaret);
-    });
-  };
-
-  const handleDelete = async () => {
-    const isConfirmed = await confirm({
-      message: i18n("delete_prompt_named_confirm").replace(
-        "{name}",
-        promptDisplayName
-      ),
-      confirmText: i18n("delete"),
-      cancelText: i18n("cancel"),
-      tone: "danger",
-    });
-
-    if (isConfirmed) {
-      onDelete(formData.slug);
-      onCollapse?.();
-    }
-  };
-
-  const categoryDisplayName = getPromptCategoryDisplayName(
-    formData.category,
-    i18n
-  );
-
-  return (
-    <Stack spacing={2.5}>
-      <div className="kt-detail-header">
-        <div className="kt-detail-header__copy">
-          <h2 className="kt-detail-header__title">{promptDisplayName}</h2>
-          <p className="kt-detail-header__meta">
-            {isPreset
-              ? `${categoryDisplayName} · ${i18n("prompt_preset_readonly_note")}`
-              : categoryDisplayName}
-          </p>
-        </div>
-        {isPreset && (
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => onCopy(formData, promptDisplayName)}
-            startIcon={<ContentCopyIcon />}
-          >
-            {i18n("copy_as_template")}
-          </Button>
-        )}
-      </div>
-
-      {!isPreset && (
-        <TextField
-          size="small"
-          label={i18n("prompt_name")}
-          name="name"
-          value={formData.name}
-          onChange={handleChange}
-        />
-      )}
-
-      {!(isPreset && !formData.systemPrompt) && (
-        <Stack spacing={0.75}>
-          <Box className="kt-prompt-field-header">
-            <span className="kt-prompt-field-header__label">
-              {i18n("system_prompt")}
-            </span>
-            <PromptVariableMenu
-              idPrefix="system-prompt"
-              category={formData.category}
-              disabled={isPreset}
-              onInsert={(placeholder) =>
-                handleInsertPlaceholder(
-                  "systemPrompt",
-                  systemPromptRef,
-                  placeholder
-                )
-              }
-            />
-          </Box>
-          <CodeField
-            className={
-              isPreset ? "kt-prompt-readonly-field" : "kt-resizable-text-field"
-            }
-            hiddenLabel
-            size="small"
-            name="systemPrompt"
-            value={formData.systemPrompt}
-            onChange={handleChange}
-            onSelect={(event) => captureSelection("systemPrompt", event)}
-            onKeyUp={(event) => captureSelection("systemPrompt", event)}
-            onBlur={(event) => captureSelection("systemPrompt", event)}
-            inputRef={systemPromptRef}
-            minRows={3}
-            maxRows={14}
-            disabled={isPreset}
-            inputProps={{
-              "aria-label": i18n("system_prompt"),
-              className: isPreset ? undefined : "kt-resizable-textarea",
-              style: { resize: isPreset ? "none" : "vertical" },
-            }}
-            sx={{
-              "& .MuiInputBase-root": {
-                overflow: isPreset ? "hidden" : "visible",
-              },
-              '& textarea:not([aria-hidden="true"])': {
-                resize: isPreset ? "none" : "vertical",
-              },
-            }}
-          />
-        </Stack>
-      )}
-
-      {showUserPrompt && (
-        <Stack spacing={0.75}>
-          <Box className="kt-prompt-field-header">
-            <span className="kt-prompt-field-header__label">
-              {i18n("user_prompt")}
-            </span>
-            <PromptVariableMenu
-              idPrefix="user-prompt"
-              category={formData.category}
-              disabled={isPreset}
-              onInsert={(placeholder) =>
-                handleInsertPlaceholder(
-                  "userPrompt",
-                  userPromptRef,
-                  placeholder
-                )
-              }
-            />
-          </Box>
-          <CodeField
-            className={
-              isPreset ? "kt-prompt-readonly-field" : "kt-resizable-text-field"
-            }
-            hiddenLabel
-            size="small"
-            name="userPrompt"
-            value={formData.userPrompt}
-            onChange={handleChange}
-            onSelect={(event) => captureSelection("userPrompt", event)}
-            onKeyUp={(event) => captureSelection("userPrompt", event)}
-            onBlur={(event) => captureSelection("userPrompt", event)}
-            inputRef={userPromptRef}
-            minRows={3}
-            maxRows={14}
-            disabled={isPreset}
-            inputProps={{
-              "aria-label": i18n("user_prompt"),
-              className: isPreset ? undefined : "kt-resizable-textarea",
-              style: { resize: isPreset ? "none" : "vertical" },
-            }}
-            sx={{
-              "& .MuiInputBase-root": {
-                overflow: isPreset ? "hidden" : "visible",
-              },
-              '& textarea:not([aria-hidden="true"])': {
-                resize: isPreset ? "none" : "vertical",
-              },
-            }}
-          />
-        </Stack>
-      )}
-
-      {!isPreset && (
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={1}
-          useFlexGap
-          flexWrap="wrap"
-        >
-          <Button
-            size="small"
-            variant="contained"
-            onClick={handleSave}
-            disabled={!isModified || saving}
-            startIcon={<SaveIcon />}
-          >
-            {i18n("save")}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => onCopy(formData, promptDisplayName)}
-            startIcon={<ContentCopyIcon />}
-          >
-            {i18n("copy_as_template")}
-          </Button>
-          {isModified && (
-            <Button
-              size="small"
-              variant="text"
-              onClick={handleDiscard}
-              startIcon={<RestoreIcon />}
-            >
-              {i18n("discard_changes")}
-            </Button>
-          )}
-          <Button
-            size="small"
-            variant="text"
-            color="error"
-            onClick={handleDelete}
-            startIcon={<DeleteIcon />}
-          >
-            {i18n("delete")}
-          </Button>
-        </Stack>
-      )}
-    </Stack>
-  );
-}
-
-export default function Prompts() {
-  const i18n = useI18n();
   const location = useLocation();
-  const confirm = useConfirm();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     prompts,
     addPrompt,
@@ -586,19 +257,40 @@ export default function Prompts() {
     copyPrompt,
     isPresetPromptSlug,
   } = usePromptList();
+
+  const urlPromptSlug = searchParams.get("prompt") || "";
   const [selectedPromptSlug, setSelectedPromptSlug] = useState(
-    () => location.state?.selectPromptSlug || ""
+    () => location.state?.selectPromptSlug || urlPromptSlug || ""
   );
-  useEffect(() => {
-    if (location.state?.selectPromptSlug) {
-      setSelectedPromptSlug(location.state.selectPromptSlug);
-    }
-  }, [location.state?.selectPromptSlug]);
-  const [editorDirty, setEditorDirty] = useState(false);
-  const [anchorEl, setAnchorEl] = useState(null);
+  const [showAllPresets, setShowAllPresets] = useState(false);
+
+  const [draftPrompt, setDraftPrompt] = useState(null);
+  const [nameError, setNameError] = useState("");
+  const [contentError, setContentError] = useState("");
+
   const detailPanelRef = useRef(null);
+  const nameInputRef = useRef(null);
+  const systemPromptRef = useRef(null);
+  const userPromptRef = useRef(null);
+  const selectionRangesRef = useRef({});
   const prevSelectedSlugRef = useRef("");
-  const addMenuOpen = Boolean(anchorEl);
+  const pendingSlugRef = useRef("");
+  const shouldFocusNameRef = useRef(false);
+
+  const draftRef = useRef(null);
+  const persistedRef = useRef(null);
+  const lastSyncedSnapshotRef = useRef("");
+  const prevUrlSlugRef = useRef(urlPromptSlug);
+  const saveTimerRef = useRef(null);
+  const updatePromptRef = useRef(updatePrompt);
+  const alertRef = useRef(alert);
+  const i18nRef = useRef(i18n);
+
+  useEffect(() => {
+    updatePromptRef.current = updatePrompt;
+    alertRef.current = alert;
+    i18nRef.current = i18n;
+  }, [alert, i18n, updatePrompt]);
 
   const { customPrompts, presetPrompts } = useMemo(() => {
     const custom = [];
@@ -613,6 +305,119 @@ export default function Prompts() {
     return { customPrompts: custom, presetPrompts: preset };
   }, [isPresetPromptSlug, prompts]);
 
+  const setSelectedSlugWithUrl = useCallback(
+    (slug) => {
+      setSelectedPromptSlug(slug);
+      setSearchParams(
+        (prev) => {
+          const current = prev.get("prompt") || "";
+          if (current === (slug || "")) {
+            return prev;
+          }
+          const next = new URLSearchParams(prev);
+          if (slug) {
+            next.set("prompt", slug);
+          } else {
+            next.delete("prompt");
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
+  const commitDraft = useCallback(
+    (candidate) => {
+      if (!candidate || !candidate.slug || isPresetPromptSlug(candidate.slug)) {
+        return;
+      }
+      const normalized = normalizePrompt(candidate);
+      const trimmedName = normalized.name.trim();
+      const showUser = hasUserPromptField(normalized.category);
+      const hasContent = showUser
+        ? Boolean(
+            normalized.systemPrompt.trim() || normalized.userPrompt.trim()
+          )
+        : Boolean(normalized.systemPrompt.trim());
+
+      if (!trimmedName || !hasContent) {
+        return;
+      }
+
+      const payload = {
+        ...normalized,
+        name: trimmedName,
+      };
+      if (payload.category !== PROMPT_CATEGORY_BATCH_SYSTEM) {
+        delete payload.protocol;
+      }
+
+      const prevNormalized = normalizePrompt(persistedRef.current || {});
+      if (JSON.stringify(payload) === JSON.stringify(prevNormalized)) {
+        return;
+      }
+
+      persistedRef.current = payload;
+      Promise.resolve(updatePromptRef.current(payload.slug, payload)).catch(
+        (error) => {
+          kissLog("save prompt", error);
+          alertRef.current.error(i18nRef.current("error_got_some_wrong"));
+        }
+      );
+    },
+    [isPresetPromptSlug]
+  );
+
+  const flushPendingSave = useCallback(() => {
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    commitDraft(draftRef.current);
+  }, [commitDraft]);
+
+  const scheduleDebouncedSave = useCallback(
+    (nextDraft) => {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        commitDraft(nextDraft || draftRef.current);
+      }, AUTO_SAVE_DELAY_MS);
+    },
+    [commitDraft]
+  );
+
+  useEffect(() => () => flushPendingSave(), [flushPendingSave]);
+
+  useEffect(() => {
+    const targetSlug = location.state?.selectPromptSlug;
+    if (targetSlug) {
+      flushPendingSave();
+      pendingSlugRef.current = "";
+      setSelectedSlugWithUrl(targetSlug);
+    }
+  }, [
+    flushPendingSave,
+    location.key,
+    location.state?.selectPromptSlug,
+    setSelectedSlugWithUrl,
+  ]);
+
+  useEffect(() => {
+    if (urlPromptSlug !== prevUrlSlugRef.current) {
+      prevUrlSlugRef.current = urlPromptSlug;
+      if (urlPromptSlug && urlPromptSlug !== selectedPromptSlug) {
+        flushPendingSave();
+        pendingSlugRef.current = "";
+        setSelectedPromptSlug(urlPromptSlug);
+      }
+    }
+  }, [flushPendingSave, selectedPromptSlug, urlPromptSlug]);
+
   useEffect(() => {
     if (prompts.length === 0) {
       setSelectedPromptSlug("");
@@ -622,11 +427,40 @@ export default function Prompts() {
     const selectedExists = prompts.some(
       (prompt) => normalizePrompt(prompt).slug === selectedPromptSlug
     );
-    if (!selectedExists) {
-      const fallback = customPrompts[0] || presetPrompts[0] || prompts[0];
-      setSelectedPromptSlug(normalizePrompt(fallback).slug);
+    if (selectedExists) {
+      if (pendingSlugRef.current === selectedPromptSlug) {
+        pendingSlugRef.current = "";
+      }
+      return;
     }
-  }, [customPrompts, presetPrompts, prompts, selectedPromptSlug]);
+
+    if (
+      pendingSlugRef.current &&
+      pendingSlugRef.current === selectedPromptSlug
+    ) {
+      return;
+    }
+
+    const fallback = customPrompts[0] || presetPrompts[0] || prompts[0];
+    if (fallback) {
+      setSelectedSlugWithUrl(normalizePrompt(fallback).slug);
+    }
+  }, [
+    customPrompts,
+    presetPrompts,
+    prompts,
+    selectedPromptSlug,
+    setSelectedSlugWithUrl,
+  ]);
+
+  useEffect(() => {
+    const presetIndex = presetPrompts.findIndex(
+      (item) => normalizePrompt(item).slug === selectedPromptSlug
+    );
+    if (presetIndex >= PRESET_PREVIEW_LIMIT) {
+      setShowAllPresets(true);
+    }
+  }, [presetPrompts, selectedPromptSlug]);
 
   useLayoutEffect(() => {
     if (
@@ -643,182 +477,579 @@ export default function Prompts() {
     () =>
       prompts.find(
         (prompt) => normalizePrompt(prompt).slug === selectedPromptSlug
-      ),
+      ) || null,
     [prompts, selectedPromptSlug]
   );
 
-  const promptTemplateGroups = useMemo(
+  const selectedSnapshot = useMemo(
     () =>
-      PROMPT_TEMPLATE_CATEGORIES.map((category) => ({
-        category,
-        templates: prompts.filter(
-          (prompt) =>
-            isPresetPromptSlug(normalizePrompt(prompt).slug) &&
-            normalizePrompt(prompt).category === category
-        ),
-      })).filter((group) => group.templates.length > 0),
-    [isPresetPromptSlug, prompts]
+      selectedPrompt ? JSON.stringify(normalizePrompt(selectedPrompt)) : "",
+    [selectedPrompt]
   );
 
-  const handleClick = (event) => {
-    setAnchorEl(event.currentTarget);
+  useEffect(() => {
+    if (!selectedPrompt) {
+      lastSyncedSnapshotRef.current = "";
+      draftRef.current = null;
+      persistedRef.current = null;
+      setDraftPrompt(null);
+      setNameError("");
+      setContentError("");
+      return;
+    }
+    const normalized = normalizePrompt(selectedPrompt);
+    const switchedSlug = draftRef.current?.slug !== normalized.slug;
+    if (
+      switchedSlug ||
+      (selectedSnapshot !== lastSyncedSnapshotRef.current &&
+        !saveTimerRef.current)
+    ) {
+      lastSyncedSnapshotRef.current = selectedSnapshot;
+      draftRef.current = normalized;
+      persistedRef.current = normalized;
+      selectionRangesRef.current = {};
+      setDraftPrompt(normalized);
+      setNameError("");
+      setContentError("");
+    }
+  }, [selectedPrompt, selectedSnapshot]);
+
+  useEffect(() => {
+    if (
+      shouldFocusNameRef.current &&
+      selectedPrompt &&
+      !isPresetPromptSlug(normalizePrompt(selectedPrompt).slug)
+    ) {
+      shouldFocusNameRef.current = false;
+      window.setTimeout(() => {
+        nameInputRef.current?.focus();
+        nameInputRef.current?.select?.();
+      }, 0);
+    }
+  }, [isPresetPromptSlug, selectedPrompt]);
+
+  const activeDraft = useMemo(() => {
+    if (
+      draftPrompt &&
+      selectedPrompt &&
+      draftPrompt.slug === normalizePrompt(selectedPrompt).slug
+    ) {
+      return draftPrompt;
+    }
+    return selectedPrompt ? normalizePrompt(selectedPrompt) : null;
+  }, [draftPrompt, selectedPrompt]);
+
+  const isPreset = Boolean(activeDraft && isPresetPromptSlug(activeDraft.slug));
+  const showUserPrompt = Boolean(
+    activeDraft && hasUserPromptField(activeDraft.category)
+  );
+
+  const categoryOptions = useMemo(
+    () =>
+      PROMPT_TEMPLATE_CATEGORIES.map((category) => ({
+        value: category,
+        label: getPromptCategoryDisplayName(category, i18n),
+      })),
+    [i18n]
+  );
+
+  const applyDraftPatch = (patch, mode = "debounced") => {
+    const base = draftRef.current || activeDraft;
+    if (!base) return;
+    const next = normalizePrompt({ ...base, ...patch });
+    if (next.category !== PROMPT_CATEGORY_BATCH_SYSTEM) {
+      delete next.protocol;
+    }
+    draftRef.current = next;
+    setDraftPrompt(next);
+
+    if (mode === "immediate") {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      commitDraft(next);
+    } else if (mode === "debounced") {
+      scheduleDebouncedSave(next);
+    }
   };
 
-  const handleClose = () => {
-    setAnchorEl(null);
+  const validateContent = (candidate) => {
+    const showUser = hasUserPromptField(candidate.category);
+    const hasContent = showUser
+      ? Boolean(candidate.systemPrompt.trim() || candidate.userPrompt.trim())
+      : Boolean(candidate.systemPrompt.trim());
+    return hasContent ? "" : i18n("error_cant_be_blank");
   };
 
-  const confirmDiscardChanges = async () => {
-    if (!editorDirty) return true;
-    return confirm({
-      message: i18n("discard_prompt_changes_confirm"),
-      confirmText: i18n("discard_changes"),
-      cancelText: i18n("cancel"),
+  const handleNameChange = (event) => {
+    const value = event.target.value;
+    setNameError(value.trim() ? "" : i18n("error_cant_be_blank"));
+    applyDraftPatch({ name: value }, "debounced");
+  };
+
+  const handleNameBlur = () => {
+    const value = String(draftRef.current?.name || "");
+    if (!value.trim()) {
+      setNameError(i18n("error_cant_be_blank"));
+      return;
+    }
+    setNameError("");
+    flushPendingSave();
+  };
+
+  const handleCategoryChange = (nextCategory) => {
+    const base = draftRef.current || activeDraft;
+    if (!base || base.category === nextCategory) return;
+    const next = normalizePrompt({ ...base, category: nextCategory });
+    if (nextCategory !== PROMPT_CATEGORY_BATCH_SYSTEM) {
+      delete next.protocol;
+    }
+    setContentError(validateContent(next));
+    applyDraftPatch({ category: nextCategory }, "immediate");
+  };
+
+  const handlePromptTextChange = (event) => {
+    const { name, value } = event.target;
+    const base = draftRef.current || activeDraft;
+    if (!base) return;
+    const next = { ...base, [name]: value };
+    if (contentError && !validateContent(next)) {
+      setContentError("");
+    }
+    applyDraftPatch({ [name]: value }, "debounced");
+  };
+
+  const handlePromptTextBlur = (name, event) => {
+    captureSelection(name, event);
+    const current = draftRef.current || activeDraft;
+    if (!current) return;
+    const err = validateContent(current);
+    setContentError(err);
+    if (!err) {
+      flushPendingSave();
+    }
+  };
+
+  const captureSelection = (name, event) => {
+    const target = event?.target;
+    if (!target) return;
+    selectionRangesRef.current[name] = {
+      start: target.selectionStart,
+      end: target.selectionEnd,
+    };
+  };
+
+  const handleInsertPlaceholder = (name, inputRef, placeholder) => {
+    if (isPreset || !activeDraft) {
+      return;
+    }
+    const input = inputRef.current;
+    const value = activeDraft[name] || "";
+    const savedRange = selectionRangesRef.current[name];
+    const start =
+      typeof savedRange?.start === "number"
+        ? savedRange.start
+        : (input?.selectionStart ?? value.length);
+    const end =
+      typeof savedRange?.end === "number"
+        ? savedRange.end
+        : (input?.selectionEnd ?? value.length);
+    const nextValue =
+      value.slice(0, start) + placeholder + value.slice(end, value.length);
+    const nextCaret = start + placeholder.length;
+    selectionRangesRef.current[name] = { start: nextCaret, end: nextCaret };
+
+    setContentError("");
+    applyDraftPatch({ [name]: nextValue }, "debounced");
+
+    window.setTimeout(() => {
+      input?.focus();
+      input?.setSelectionRange(nextCaret, nextCaret);
     });
   };
 
-  const handleAddPromptFromTemplate = async (template) => {
-    if (!(await confirmDiscardChanges())) {
-      handleClose();
-      return;
-    }
-    const templateName = getPromptDisplayName(template, i18n);
-    const promptSlug = addPrompt(template, templateName);
-    setEditorDirty(false);
-    setSelectedPromptSlug(promptSlug);
-    handleClose();
-  };
-
-  const handleCopyPrompt = async (prompt, promptDisplayName) => {
-    if (!(await confirmDiscardChanges())) return;
-    const promptSlug = copyPrompt(prompt, promptDisplayName);
-    setEditorDirty(false);
-    setSelectedPromptSlug(promptSlug);
-  };
-
-  const handleSelectPrompt = async (prompt) => {
+  const handleSelectPrompt = (prompt) => {
     const promptSlug = normalizePrompt(prompt).slug;
     if (promptSlug === selectedPromptSlug) return;
-    if (!(await confirmDiscardChanges())) return;
-    setEditorDirty(false);
-    setSelectedPromptSlug(promptSlug);
+    flushPendingSave();
+    pendingSlugRef.current = "";
+    setSelectedSlugWithUrl(promptSlug);
   };
 
+  const handleNewPrompt = () => {
+    flushPendingSave();
+    const defaultTemplate =
+      prompts.find(
+        (item) => normalizePrompt(item).slug === DEFAULT_NOBATCH_PROMPT_SLUG
+      ) || presetPrompts[0];
+    const template = defaultTemplate ? normalizePrompt(defaultTemplate) : {};
+    const newSlug = addPrompt(
+      {
+        category: PROMPT_CATEGORY_USER,
+        systemPrompt: template.systemPrompt || "",
+        userPrompt: template.userPrompt || "",
+      },
+      i18n("new_prompt")
+    );
+    pendingSlugRef.current = newSlug;
+    shouldFocusNameRef.current = true;
+    setSelectedSlugWithUrl(newSlug);
+  };
+
+  const handleCreateFromCurrent = () => {
+    if (!activeDraft) return;
+    flushPendingSave();
+    const baseName = getPromptDisplayName(activeDraft, i18n);
+    const newSlug = copyPrompt(activeDraft, baseName);
+    pendingSlugRef.current = newSlug;
+    shouldFocusNameRef.current = true;
+    setSelectedSlugWithUrl(newSlug);
+  };
+
+  const handleDeletePrompt = async () => {
+    if (!activeDraft || isPreset) return;
+    const displayName = getPromptDisplayName(activeDraft, i18n);
+    const isConfirmed = await confirm({
+      message: i18n("delete_prompt_named_confirm").replace(
+        "{name}",
+        displayName
+      ),
+      confirmText: i18n("delete_prompt"),
+      cancelText: i18n("cancel"),
+      tone: "danger",
+    });
+
+    if (isConfirmed) {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      draftRef.current = null;
+      persistedRef.current = null;
+      pendingSlugRef.current = "";
+      deletePrompt(activeDraft.slug);
+    }
+  };
+
+  const visiblePresets =
+    showAllPresets || presetPrompts.length <= PRESET_PREVIEW_LIMIT
+      ? presetPrompts
+      : presetPrompts.slice(0, PRESET_PREVIEW_LIMIT);
+  const hiddenPresetCount = Math.max(
+    0,
+    presetPrompts.length - PRESET_PREVIEW_LIMIT
+  );
+
+  const promptDisplayName = activeDraft
+    ? getPromptDisplayName(activeDraft, i18n)
+    : "";
+  const categoryDisplayName = activeDraft
+    ? getPromptCategoryDisplayName(activeDraft.category, i18n)
+    : "";
+
   return (
-    <Box>
-      <Box className="kt-toolbar-row">
-        <Box className="kt-toolbar-row__group">
+    <Box className="kt-prompt-editor kt-master-detail">
+      <Box className="kt-master-rail kt-prompt-editor__list-panel">
+        <Box className="kt-master-rail__header">
           <Button
             size="small"
             id="add-prompt-button"
             variant="contained"
-            onClick={handleClick}
-            aria-controls={addMenuOpen ? "add-prompt-menu" : undefined}
-            aria-haspopup="true"
-            aria-expanded={addMenuOpen ? "true" : undefined}
+            fullWidth
+            onClick={handleNewPrompt}
             startIcon={<AddIcon />}
-            endIcon={<KeyboardArrowDownIcon />}
           >
-            {i18n("add_prompt")}
+            {i18n("new_prompt")}
           </Button>
         </Box>
+
+        <List
+          className="kt-master-rail__list kt-prompt-editor__list"
+          disablePadding
+          aria-label={i18n("prompt_management")}
+        >
+          {customPrompts.length > 0 && (
+            <>
+              <li className="kt-master-rail__group">
+                {i18n("custom_prompts")}
+              </li>
+              {customPrompts.map((prompt) => {
+                const slug = normalizePrompt(prompt).slug;
+                return (
+                  <PromptListItem
+                    key={slug}
+                    prompt={slug === activeDraft?.slug ? activeDraft : prompt}
+                    selected={slug === selectedPromptSlug}
+                    isPreset={false}
+                    onSelect={() => handleSelectPrompt(prompt)}
+                  />
+                );
+              })}
+            </>
+          )}
+
+          <li className="kt-master-rail__group">{i18n("preset_prompts")}</li>
+          {visiblePresets.map((prompt) => {
+            const slug = normalizePrompt(prompt).slug;
+            return (
+              <PromptListItem
+                key={slug}
+                prompt={prompt}
+                selected={slug === selectedPromptSlug}
+                isPreset
+                onSelect={() => handleSelectPrompt(prompt)}
+              />
+            );
+          })}
+          {hiddenPresetCount > 0 && (
+            <li className="kt-master-rail__more-item">
+              <Button
+                size="small"
+                variant="text"
+                className="kt-master-rail__more-btn"
+                startIcon={
+                  showAllPresets ? (
+                    <ExpandLessRoundedIcon fontSize="small" />
+                  ) : (
+                    <ExpandMoreRoundedIcon fontSize="small" />
+                  )
+                }
+                aria-expanded={showAllPresets}
+                onClick={() => setShowAllPresets((prev) => !prev)}
+              >
+                {showAllPresets
+                  ? i18n("show_less_items")
+                  : i18n("show_more_items").replace(
+                      "{count}",
+                      String(hiddenPresetCount)
+                    )}
+              </Button>
+            </li>
+          )}
+        </List>
       </Box>
 
-      <Box className="kt-prompt-editor kt-master-detail">
-        <Box className="kt-master-rail kt-prompt-editor__list-panel">
-          <List
-            className="kt-master-rail__list kt-prompt-editor__list"
-            disablePadding
-            aria-label={i18n("prompt_management")}
-          >
-            {customPrompts.length > 0 && (
+      <Box
+        className="kt-master-detail-pane kt-prompt-editor__detail-panel"
+        ref={detailPanelRef}
+      >
+        {activeDraft && (
+          <Stack spacing={2.5}>
+            <div className="kt-detail-header">
+              <div className="kt-detail-header__copy">
+                <h2 className="kt-detail-header__title">{promptDisplayName}</h2>
+                <span className="kt-detail-header__badge">
+                  {categoryDisplayName}
+                </span>
+                {isPreset && (
+                  <p className="kt-detail-header__meta">
+                    {i18n("prompt_preset_readonly_note")}
+                  </p>
+                )}
+              </div>
+              {isPreset && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={handleCreateFromCurrent}
+                  startIcon={<ContentCopyIcon />}
+                >
+                  {i18n("create_from_preset")}
+                </Button>
+              )}
+            </div>
+
+            {isPreset ? (
               <>
-                <li className="kt-master-rail__group">
-                  {i18n("custom_prompts")}
-                </li>
-                {customPrompts.map((prompt) => (
-                  <PromptListItem
-                    key={normalizePrompt(prompt).slug}
-                    prompt={prompt}
-                    selected={
-                      normalizePrompt(prompt).slug === selectedPromptSlug
+                {activeDraft.systemPrompt && (
+                  <Stack spacing={0.75}>
+                    <Box className="kt-prompt-field-header">
+                      <span className="kt-prompt-field-header__label">
+                        {i18n("system_prompt")}
+                      </span>
+                    </Box>
+                    <pre className="kt-prompt-readonly-block">
+                      {activeDraft.systemPrompt}
+                    </pre>
+                  </Stack>
+                )}
+
+                {showUserPrompt && activeDraft.userPrompt && (
+                  <Stack spacing={0.75}>
+                    <Box className="kt-prompt-field-header">
+                      <span className="kt-prompt-field-header__label">
+                        {i18n("user_prompt")}
+                      </span>
+                    </Box>
+                    <pre className="kt-prompt-readonly-block">
+                      {activeDraft.userPrompt}
+                    </pre>
+                  </Stack>
+                )}
+              </>
+            ) : (
+              <>
+                <TextField
+                  inputRef={nameInputRef}
+                  size="small"
+                  label={i18n("prompt_name")}
+                  name="name"
+                  value={activeDraft.name}
+                  error={Boolean(nameError)}
+                  helperText={nameError || undefined}
+                  onChange={handleNameChange}
+                  onBlur={handleNameBlur}
+                />
+
+                <SettingsCard>
+                  <SettingsRow label={i18n("prompt_category")}>
+                    <SettingsSelect
+                      label={i18n("prompt_category")}
+                      value={activeDraft.category}
+                      options={categoryOptions}
+                      onChange={handleCategoryChange}
+                      searchable={false}
+                    />
+                  </SettingsRow>
+                </SettingsCard>
+
+                <Stack spacing={0.75}>
+                  <Box className="kt-prompt-field-header">
+                    <span className="kt-prompt-field-header__label">
+                      {i18n("system_prompt")}
+                    </span>
+                    <PromptVariableMenu
+                      idPrefix="system-prompt"
+                      category={activeDraft.category}
+                      disabled={false}
+                      onInsert={(placeholder) =>
+                        handleInsertPlaceholder(
+                          "systemPrompt",
+                          systemPromptRef,
+                          placeholder
+                        )
+                      }
+                    />
+                  </Box>
+                  <CodeField
+                    className="kt-resizable-text-field"
+                    hiddenLabel
+                    size="small"
+                    name="systemPrompt"
+                    value={activeDraft.systemPrompt}
+                    error={Boolean(!showUserPrompt && contentError)}
+                    helperText={
+                      !showUserPrompt && contentError ? contentError : undefined
                     }
-                    isPreset={false}
-                    onSelect={() => void handleSelectPrompt(prompt)}
+                    onChange={handlePromptTextChange}
+                    onSelect={(event) =>
+                      captureSelection("systemPrompt", event)
+                    }
+                    onKeyUp={(event) => captureSelection("systemPrompt", event)}
+                    onBlur={(event) =>
+                      handlePromptTextBlur("systemPrompt", event)
+                    }
+                    inputRef={systemPromptRef}
+                    minRows={3}
+                    maxRows={14}
+                    inputProps={{
+                      "aria-label": i18n("system_prompt"),
+                      className: "kt-resizable-textarea",
+                      style: { resize: "vertical" },
+                    }}
+                    sx={{
+                      "& .MuiInputBase-root": { overflow: "visible" },
+                      '& textarea:not([aria-hidden="true"])': {
+                        resize: "vertical",
+                      },
+                    }}
                   />
-                ))}
+                </Stack>
+
+                {showUserPrompt && (
+                  <Stack spacing={0.75}>
+                    <Box className="kt-prompt-field-header">
+                      <span className="kt-prompt-field-header__label">
+                        {i18n("user_prompt")}
+                      </span>
+                      <PromptVariableMenu
+                        idPrefix="user-prompt"
+                        category={activeDraft.category}
+                        disabled={false}
+                        onInsert={(placeholder) =>
+                          handleInsertPlaceholder(
+                            "userPrompt",
+                            userPromptRef,
+                            placeholder
+                          )
+                        }
+                      />
+                    </Box>
+                    <CodeField
+                      className="kt-resizable-text-field"
+                      hiddenLabel
+                      size="small"
+                      name="userPrompt"
+                      value={activeDraft.userPrompt}
+                      error={Boolean(contentError)}
+                      helperText={contentError || undefined}
+                      onChange={handlePromptTextChange}
+                      onSelect={(event) =>
+                        captureSelection("userPrompt", event)
+                      }
+                      onKeyUp={(event) => captureSelection("userPrompt", event)}
+                      onBlur={(event) =>
+                        handlePromptTextBlur("userPrompt", event)
+                      }
+                      inputRef={userPromptRef}
+                      minRows={3}
+                      maxRows={14}
+                      inputProps={{
+                        "aria-label": i18n("user_prompt"),
+                        className: "kt-resizable-textarea",
+                        style: { resize: "vertical" },
+                      }}
+                      sx={{
+                        "& .MuiInputBase-root": { overflow: "visible" },
+                        '& textarea:not([aria-hidden="true"])': {
+                          resize: "vertical",
+                        },
+                      }}
+                    />
+                  </Stack>
+                )}
+
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  spacing={1}
+                  useFlexGap
+                  flexWrap="wrap"
+                >
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={handleCreateFromCurrent}
+                    startIcon={<ContentCopyIcon />}
+                  >
+                    {i18n("create_from_preset")}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="text"
+                    color="error"
+                    onClick={handleDeletePrompt}
+                    startIcon={<DeleteIcon />}
+                  >
+                    {i18n("delete_prompt")}
+                  </Button>
+                </Stack>
               </>
             )}
-            <li className="kt-master-rail__group">{i18n("preset_prompts")}</li>
-            {presetPrompts.map((prompt) => (
-              <PromptListItem
-                key={normalizePrompt(prompt).slug}
-                prompt={prompt}
-                selected={normalizePrompt(prompt).slug === selectedPromptSlug}
-                isPreset
-                onSelect={() => void handleSelectPrompt(prompt)}
-              />
-            ))}
-          </List>
-        </Box>
-
-        <Box
-          className="kt-master-detail-pane kt-prompt-editor__detail-panel"
-          ref={detailPanelRef}
-        >
-          {selectedPrompt && (
-            <PromptFields
-              prompt={selectedPrompt}
-              isPreset={isPresetPromptSlug(
-                normalizePrompt(selectedPrompt).slug
-              )}
-              onSave={(updateData) =>
-                updatePrompt(normalizePrompt(selectedPrompt).slug, updateData)
-              }
-              onCopy={handleCopyPrompt}
-              onDelete={deletePrompt}
-              onDirtyChange={setEditorDirty}
-              onCollapse={() => {
-                setEditorDirty(false);
-                setSelectedPromptSlug("");
-              }}
-            />
-          )}
-        </Box>
+          </Stack>
+        )}
       </Box>
-
-      <Menu
-        id="add-prompt-menu"
-        anchorEl={anchorEl}
-        open={addMenuOpen}
-        onClose={handleClose}
-        MenuListProps={{
-          "aria-labelledby": "add-prompt-button",
-        }}
-      >
-        {promptTemplateGroups.map((group) => (
-          <Fragment key={group.category}>
-            <ListSubheader disableSticky>
-              {getPromptCategoryDisplayName(group.category, i18n)}
-            </ListSubheader>
-            {group.templates.map((template) => (
-              <MenuItem
-                key={normalizePrompt(template).slug}
-                onClick={() => void handleAddPromptFromTemplate(template)}
-                sx={{ gap: 1 }}
-              >
-                <DescriptionOutlinedIcon
-                  fontSize="small"
-                  sx={{ color: "var(--kt-onv)" }}
-                />
-                <Box component="span" sx={{ flex: 1 }}>
-                  {getPromptDisplayName(template, i18n)}
-                </Box>
-              </MenuItem>
-            ))}
-          </Fragment>
-        ))}
-      </Menu>
     </Box>
   );
 }

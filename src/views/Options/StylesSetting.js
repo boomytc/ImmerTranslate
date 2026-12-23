@@ -1,19 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
-import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
-import Slider from "@mui/material/Slider";
-import Switch from "@mui/material/Switch";
-import CodeField from "./CodeField";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import AddIcon from "@mui/icons-material/Add";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import DeleteIcon from "@mui/icons-material/Delete";
+import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
-import AddIcon from "@mui/icons-material/Add";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import DeleteIcon from "@mui/icons-material/Delete";
-import SaveIcon from "@mui/icons-material/Save";
-import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import TextField from "@mui/material/TextField";
 import { css } from "@emotion/css";
 import { useI18n } from "../../hooks/I18n";
 import { useAlert } from "../../hooks/Alert";
@@ -32,6 +31,7 @@ import {
   resolveM3Colors,
   resolveM3ThemeMode,
 } from "../../styles/m3";
+import CodeField from "./CodeField";
 import {
   colorToHex,
   hexToRgb,
@@ -41,19 +41,40 @@ import {
 } from "./subtitleStyleUtils";
 import {
   SettingsAdvanced,
-  SettingsSection,
+  SettingsRange,
   SettingsSegmented,
 } from "./SettingsCard";
 
 const FUN_STYLE_SET = new Set(OPT_STYLE_FUN);
-
 const UNDERLINE_OPTIONS = ["none", "solid", "dashed", "dotted", "wavy"];
+const AUTO_SAVE_DELAY_MS = 400;
+const DEFAULT_NEW_STYLE_CODE = "color: #2B82D9;";
 
-function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
+function isValidCssCode(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return true;
+  let depth = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    if (trimmed[i] === "{") depth += 1;
+    else if (trimmed[i] === "}") depth -= 1;
+    if (depth < 0) return false;
+  }
+  if (depth !== 0) return false;
+  if (!trimmed.includes("{") && !trimmed.includes(":")) return false;
+  return true;
+}
+
+function VisualStyleBuilder({
+  styleCode = "",
+  onPreviewCode,
+  onCommitCode,
+  onDebouncedCode,
+  onFlush,
+}) {
   const i18n = useI18n();
   const cssObj = useMemo(() => parseCssToObject(styleCode), [styleCode]);
 
-  const updateProps = (patch) => {
+  const buildPatchedCode = (patch) => {
     const next = { ...cssObj };
     Object.entries(patch).forEach(([key, val]) => {
       if (val === "" || val === null || val === undefined) {
@@ -62,7 +83,7 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
         next[key] = val;
       }
     });
-    onChangeCode(objectToCss(next));
+    return objectToCss(next);
   };
 
   const textColor = cssObj["color"] || "";
@@ -84,9 +105,25 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
   const decoStyle = decoLine.includes("underline")
     ? cssObj["text-decoration-style"] || "solid"
     : "none";
-  const opacityVal = Number.isFinite(parseFloat(cssObj["opacity"]))
-    ? Math.min(1, Math.max(0.4, parseFloat(cssObj["opacity"])))
-    : 1;
+  const opacityPct = Number.isFinite(parseFloat(cssObj["opacity"]))
+    ? Math.round(
+        Math.min(1, Math.max(0.4, parseFloat(cssObj["opacity"]))) * 100
+      )
+    : 100;
+
+  const buildBgPatch = (pct) => {
+    if (pct <= 0) {
+      return { "background-color": "" };
+    }
+    return {
+      "background-color": `rgba(${bgRgba.r}, ${bgRgba.g}, ${bgRgba.b}, ${(pct / 100).toFixed(2)})`,
+      "border-radius": cssObj["border-radius"] || "4px",
+    };
+  };
+
+  const buildOpacityPatch = (pct) => ({
+    opacity: pct >= 100 ? "" : (pct / 100).toFixed(2),
+  });
 
   return (
     <div className="kt-style-builder">
@@ -100,12 +137,15 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
             className="kt-color-swatch"
             aria-label={i18n("style_builder_text_color")}
             value={textColor ? colorToHex(textColor) : "#0f5c9e"}
-            onChange={(event) => updateProps({ color: event.target.value })}
+            onChange={(event) =>
+              onDebouncedCode(buildPatchedCode({ color: event.target.value }))
+            }
+            onBlur={onFlush}
           />
           <Button
             size="small"
             variant={textColor ? "text" : "outlined"}
-            onClick={() => updateProps({ color: "" })}
+            onClick={() => onCommitCode(buildPatchedCode({ color: "" }))}
           >
             {i18n("style_builder_inherit")}
           </Button>
@@ -126,35 +166,29 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
             onChange={(event) => {
               const rgb = hexToRgb(event.target.value);
               const nextAlpha = bgRgba.a > 0 ? bgRgba.a : 0.12;
-              updateProps({
-                "background-color": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${nextAlpha})`,
-                "border-radius": cssObj["border-radius"] || "4px",
-              });
+              onDebouncedCode(
+                buildPatchedCode({
+                  "background-color": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${nextAlpha})`,
+                  "border-radius": cssObj["border-radius"] || "4px",
+                })
+              );
             }}
+            onBlur={onFlush}
           />
-          <Slider
-            size="small"
-            aria-label={i18n("opacity")}
+          <SettingsRange
+            label={i18n("style_builder_bg_tint")}
             value={Math.round(bgRgba.a * 100)}
             min={0}
             max={40}
             step={2}
-            onChange={(_e, val) => {
-              const pct = Number(val);
-              if (pct <= 0) {
-                updateProps({ "background-color": "" });
-              } else {
-                updateProps({
-                  "background-color": `rgba(${bgRgba.r}, ${bgRgba.g}, ${bgRgba.b}, ${(pct / 100).toFixed(2)})`,
-                  "border-radius": cssObj["border-radius"] || "4px",
-                });
-              }
-            }}
-            sx={{ flex: 1, minWidth: 110, maxWidth: 180 }}
+            unit="%"
+            onInput={(pct) =>
+              onPreviewCode(buildPatchedCode(buildBgPatch(pct)))
+            }
+            onChange={(pct) =>
+              onCommitCode(buildPatchedCode(buildBgPatch(pct)))
+            }
           />
-          <output className="kt-subtitle-slider-row__value">
-            {Math.round(bgRgba.a * 100)}%
-          </output>
         </div>
       </div>
 
@@ -169,12 +203,16 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
             inputProps={{ "aria-label": i18n("style_builder_left_border") }}
             onChange={(_event, checked) => {
               if (!checked) {
-                updateProps({ "border-left": "", "padding-left": "" });
+                onCommitCode(
+                  buildPatchedCode({ "border-left": "", "padding-left": "" })
+                );
               } else {
-                updateProps({
-                  "border-left": `2px solid ${borderColor}`,
-                  "padding-left": "8px",
-                });
+                onCommitCode(
+                  buildPatchedCode({
+                    "border-left": `2px solid ${borderColor}`,
+                    "padding-left": "8px",
+                  })
+                );
               }
             }}
           />
@@ -185,11 +223,14 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
               aria-label={i18n("style_builder_left_border")}
               value={borderColor}
               onChange={(event) =>
-                updateProps({
-                  "border-left": `2px solid ${event.target.value}`,
-                  "padding-left": cssObj["padding-left"] || "8px",
-                })
+                onDebouncedCode(
+                  buildPatchedCode({
+                    "border-left": `2px solid ${event.target.value}`,
+                    "padding-left": cssObj["padding-left"] || "8px",
+                  })
+                )
               }
+              onBlur={onFlush}
             />
           )}
         </div>
@@ -205,17 +246,21 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
             label={i18n("style_builder_underline")}
             onChange={(value) => {
               if (value === "none") {
-                updateProps({
-                  "text-decoration-line": "",
-                  "text-decoration-style": "",
-                  "text-underline-offset": "",
-                });
+                onCommitCode(
+                  buildPatchedCode({
+                    "text-decoration-line": "",
+                    "text-decoration-style": "",
+                    "text-underline-offset": "",
+                  })
+                );
               } else {
-                updateProps({
-                  "text-decoration-line": "underline",
-                  "text-decoration-style": value,
-                  "text-underline-offset": "3px",
-                });
+                onCommitCode(
+                  buildPatchedCode({
+                    "text-decoration-line": "underline",
+                    "text-decoration-style": value,
+                    "text-underline-offset": "3px",
+                  })
+                );
               }
             }}
             items={UNDERLINE_OPTIONS.map((opt) => ({
@@ -229,22 +274,20 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
       <div className="kt-style-builder__row">
         <span className="kt-style-builder__label">{i18n("opacity")}</span>
         <div className="kt-style-builder__controls">
-          <Slider
-            size="small"
-            aria-label={i18n("opacity")}
-            value={opacityVal}
-            min={0.4}
-            max={1}
-            step={0.05}
-            onChange={(_e, val) => {
-              const num = Number(val);
-              updateProps({ opacity: num >= 1 ? "" : num.toFixed(2) });
-            }}
-            sx={{ flex: 1, minWidth: 110, maxWidth: 180 }}
+          <SettingsRange
+            label={i18n("opacity")}
+            value={opacityPct}
+            min={40}
+            max={100}
+            step={5}
+            unit="%"
+            onInput={(pct) =>
+              onPreviewCode(buildPatchedCode(buildOpacityPatch(pct)))
+            }
+            onChange={(pct) =>
+              onCommitCode(buildPatchedCode(buildOpacityPatch(pct)))
+            }
           />
-          <output className="kt-subtitle-slider-row__value">
-            {Math.round(opacityVal * 100)}%
-          </output>
         </div>
       </div>
     </div>
@@ -283,178 +326,18 @@ function StyleRailItem({ styleItem, selected, onSelect }) {
 }
 
 /**
- * 单个译文 CSS 样式编辑表单区域
- */
-function StyleEditor({
-  selectedStyle,
-  formData,
-  onFieldChange,
-  onDuplicate,
-  deleteStyle,
-  updateStyle,
-}) {
-  const i18n = useI18n();
-  const alert = useAlert();
-  const confirm = useConfirm();
-  const [saving, setSaving] = useState(false);
-  const isBuiltin = Boolean(selectedStyle?.isBuiltin);
-
-  const isModified = useMemo(
-    () =>
-      !isBuiltin &&
-      JSON.stringify(toPersistedCustomStyle(selectedStyle || {})) !==
-        JSON.stringify(toPersistedCustomStyle(formData || {})),
-    [formData, isBuiltin, selectedStyle]
-  );
-
-  const handleSave = async () => {
-    if (saving || isBuiltin || !selectedStyle) return;
-    setSaving(true);
-    try {
-      await updateStyle(
-        selectedStyle.styleSlug,
-        toPersistedCustomStyle(formData)
-      );
-      alert.success(i18n("save_success"));
-    } catch (error) {
-      kissLog("save custom style", error);
-      alert.error(i18n("error_got_some_wrong"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (isBuiltin || !selectedStyle) return;
-    const displayName =
-      selectedStyle.styleName || formData.styleName || selectedStyle.styleSlug;
-    const isConfirmed = await confirm({
-      message: i18n("delete_style_confirm").replace("{name}", displayName),
-      confirmText: i18n("delete"),
-      cancelText: i18n("cancel"),
-      tone: "danger",
-    });
-
-    if (isConfirmed) {
-      deleteStyle(selectedStyle.styleSlug);
-    }
-  };
-
-  const { styleName = "", styleCode = "" } = formData || {};
-
-  return (
-    <Stack spacing={2.5}>
-      {isBuiltin && (
-        <div className="kt-detail-header">
-          <div className="kt-detail-header__copy">
-            <h3 className="kt-detail-header__title">{styleName}</h3>
-            <p className="kt-detail-header__meta">
-              {i18n("style_builtin_readonly_note")}
-            </p>
-          </div>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<ContentCopyIcon />}
-            onClick={() => onDuplicate?.({ styleName, styleCode })}
-          >
-            {i18n("duplicate_as_custom_style")}
-          </Button>
-        </div>
-      )}
-      <TextField
-        className={isBuiltin ? "kt-readonly-field" : undefined}
-        size="small"
-        label={i18n("style_name")}
-        name="styleName"
-        value={styleName}
-        onChange={onFieldChange}
-        disabled={isBuiltin}
-      />
-      {!isBuiltin && (
-        <VisualStyleBuilder
-          styleCode={styleCode}
-          onChangeCode={(nextCode) =>
-            onFieldChange({ target: { name: "styleCode", value: nextCode } })
-          }
-        />
-      )}
-      <SettingsAdvanced
-        key={selectedStyle?.styleSlug || "custom"}
-        label={i18n("advanced_css")}
-        open={isBuiltin}
-      >
-        <CodeField
-          fullWidth
-          validateMode={isBuiltin ? undefined : "css"}
-          className={
-            isBuiltin ? "kt-readonly-field" : "kt-resizable-text-field"
-          }
-          size="small"
-          label={i18n("style_code")}
-          name="styleCode"
-          value={styleCode}
-          onChange={onFieldChange}
-          minRows={4}
-          maxRows={12}
-          disabled={isBuiltin}
-          inputProps={{
-            className: isBuiltin ? undefined : "kt-resizable-textarea",
-            style: { resize: isBuiltin ? "none" : "vertical" },
-          }}
-          sx={{
-            mt: 1,
-            "& .MuiInputBase-root": {
-              overflow: isBuiltin ? "hidden" : "visible",
-            },
-            '& textarea:not([aria-hidden="true"])': {
-              resize: isBuiltin ? "none" : "vertical",
-            },
-          }}
-        />
-      </SettingsAdvanced>
-
-      {!isBuiltin && (
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={1}
-          useFlexGap
-          flexWrap="wrap"
-        >
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<SaveIcon />}
-            onClick={handleSave}
-            disabled={!isModified || saving}
-          >
-            {i18n("save")}
-          </Button>
-          <Button
-            size="small"
-            variant="text"
-            color="error"
-            startIcon={<DeleteIcon />}
-            onClick={handleDelete}
-          >
-            {i18n("delete")}
-          </Button>
-        </Stack>
-      )}
-    </Stack>
-  );
-}
-
-/**
  * 译文展现样式设置主页面组件 (StylesSetting)
  */
 export default function StylesSetting() {
   const i18n = useI18n();
+  const alert = useAlert();
+  const confirm = useConfirm();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { setting } = useSetting();
   const { addStyle, deleteStyle, updateStyle } = useStyleList();
   const { builtinStyles, customStyles, allTextStyles } = useAllTextStyles();
+
   const recommendedBuiltins = useMemo(
     () => builtinStyles.filter((item) => !FUN_STYLE_SET.has(item.styleSlug)),
     [builtinStyles]
@@ -463,24 +346,145 @@ export default function StylesSetting() {
     () => builtinStyles.filter((item) => FUN_STYLE_SET.has(item.styleSlug)),
     [builtinStyles]
   );
+
   const prefersDark = useSystemDarkPreference();
   const resolvedThemeMode = resolveM3ThemeMode(
     setting.darkMode || "auto",
     prefersDark
   );
+
+  const urlStyleSlug = searchParams.get("style") || "";
   const [selectedSlug, setSelectedSlug] = useState(
-    () => location.state?.selectStyleSlug || ""
+    () => location.state?.selectStyleSlug || urlStyleSlug || ""
   );
-  useEffect(() => {
-    if (location.state?.selectStyleSlug) {
-      setSelectedSlug(location.state.selectStyleSlug);
-    }
-  }, [location.state?.selectStyleSlug]);
+  const [showDecorative, setShowDecorative] = useState(() =>
+    FUN_STYLE_SET.has(location.state?.selectStyleSlug || urlStyleSlug || "")
+  );
   const [previewBgOverride, setPreviewBgOverride] = useState(null);
   const previewBg = previewBgOverride || resolvedThemeMode;
+
   const [draftStyle, setDraftStyle] = useState(null);
+  const [nameError, setNameError] = useState("");
+  const [cssError, setCssError] = useState("");
+
+  const draftRef = useRef(null);
+  const persistedRef = useRef(null);
+  const lastSyncedSnapshotRef = useRef("");
+  const prevUrlSlugRef = useRef(urlStyleSlug);
+  const saveTimerRef = useRef(null);
   const pendingSelectNewRef = useRef(false);
+  const shouldFocusNameRef = useRef(false);
   const prevCustomCountRef = useRef(customStyles.length);
+  const nameInputRef = useRef(null);
+  const updateStyleRef = useRef(updateStyle);
+  const alertRef = useRef(alert);
+  const i18nRef = useRef(i18n);
+
+  useEffect(() => {
+    updateStyleRef.current = updateStyle;
+    alertRef.current = alert;
+    i18nRef.current = i18n;
+  }, [alert, i18n, updateStyle]);
+
+  const setSelectedSlugWithUrl = useCallback(
+    (slug) => {
+      setSelectedSlug(slug);
+      setSearchParams(
+        (prev) => {
+          const current = prev.get("style") || "";
+          if (current === (slug || "")) {
+            return prev;
+          }
+          const next = new URLSearchParams(prev);
+          if (slug) {
+            next.set("style", slug);
+          } else {
+            next.delete("style");
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
+  const commitDraft = useCallback((candidate) => {
+    if (!candidate || candidate.isBuiltin || !candidate.styleSlug) {
+      return;
+    }
+    const trimmedName = String(candidate.styleName || "").trim();
+    if (!trimmedName || !isValidCssCode(candidate.styleCode)) {
+      return;
+    }
+    const nextPersisted = toPersistedCustomStyle({
+      ...candidate,
+      styleName: trimmedName,
+    });
+    const prevPersisted = toPersistedCustomStyle(persistedRef.current || {});
+    if (JSON.stringify(nextPersisted) === JSON.stringify(prevPersisted)) {
+      return;
+    }
+    persistedRef.current = { ...candidate, styleName: trimmedName };
+    Promise.resolve(
+      updateStyleRef.current(candidate.styleSlug, nextPersisted)
+    ).catch((error) => {
+      kissLog("save custom style", error);
+      alertRef.current.error(i18nRef.current("error_got_some_wrong"));
+    });
+  }, []);
+
+  const flushPendingSave = useCallback(() => {
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    commitDraft(draftRef.current);
+  }, [commitDraft]);
+
+  const scheduleDebouncedSave = useCallback(
+    (nextDraft) => {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        commitDraft(nextDraft || draftRef.current);
+      }, AUTO_SAVE_DELAY_MS);
+    },
+    [commitDraft]
+  );
+
+  useEffect(() => () => flushPendingSave(), [flushPendingSave]);
+
+  useEffect(() => {
+    const targetSlug = location.state?.selectStyleSlug;
+    if (targetSlug) {
+      flushPendingSave();
+      setSelectedSlugWithUrl(targetSlug);
+      if (FUN_STYLE_SET.has(targetSlug)) {
+        setShowDecorative(true);
+      }
+    }
+  }, [
+    flushPendingSave,
+    location.key,
+    location.state?.selectStyleSlug,
+    setSelectedSlugWithUrl,
+  ]);
+
+  useEffect(() => {
+    if (urlStyleSlug !== prevUrlSlugRef.current) {
+      prevUrlSlugRef.current = urlStyleSlug;
+      if (urlStyleSlug && urlStyleSlug !== selectedSlug) {
+        flushPendingSave();
+        setSelectedSlug(urlStyleSlug);
+        if (FUN_STYLE_SET.has(urlStyleSlug)) {
+          setShowDecorative(true);
+        }
+      }
+    }
+  }, [flushPendingSave, selectedSlug, urlStyleSlug]);
 
   useEffect(() => {
     if (
@@ -489,16 +493,19 @@ export default function StylesSetting() {
     ) {
       const newest = customStyles[customStyles.length - 1];
       if (newest?.styleSlug) {
-        setSelectedSlug(newest.styleSlug);
+        setSelectedSlugWithUrl(newest.styleSlug);
       }
       pendingSelectNewRef.current = false;
     }
     prevCustomCountRef.current = customStyles.length;
-  }, [customStyles]);
+  }, [customStyles, setSelectedSlugWithUrl]);
 
   useEffect(() => {
     if (allTextStyles.length === 0) {
       setSelectedSlug("");
+      return;
+    }
+    if (pendingSelectNewRef.current) {
       return;
     }
     const exists = allTextStyles.some(
@@ -506,9 +513,17 @@ export default function StylesSetting() {
     );
     if (!exists) {
       const fallback = customStyles[0] || builtinStyles[0] || allTextStyles[0];
-      if (fallback) setSelectedSlug(fallback.styleSlug);
+      if (fallback) {
+        setSelectedSlugWithUrl(fallback.styleSlug);
+      }
     }
-  }, [allTextStyles, builtinStyles, customStyles, selectedSlug]);
+  }, [
+    allTextStyles,
+    builtinStyles,
+    customStyles,
+    selectedSlug,
+    setSelectedSlugWithUrl,
+  ]);
 
   const selectedStyle = useMemo(
     () =>
@@ -524,13 +539,51 @@ export default function StylesSetting() {
   );
 
   useEffect(() => {
-    setDraftStyle(selectedStyle ? { ...selectedStyle } : null);
+    if (!selectedStyle) {
+      lastSyncedSnapshotRef.current = "";
+      draftRef.current = null;
+      persistedRef.current = null;
+      setDraftStyle(null);
+      setNameError("");
+      setCssError("");
+      return;
+    }
+    const switchedSlug =
+      draftRef.current?.styleSlug !== selectedStyle.styleSlug;
+    if (
+      switchedSlug ||
+      (selectedSnapshot !== lastSyncedSnapshotRef.current &&
+        !saveTimerRef.current)
+    ) {
+      lastSyncedSnapshotRef.current = selectedSnapshot;
+      const next = { ...selectedStyle };
+      draftRef.current = next;
+      persistedRef.current = next;
+      setDraftStyle(next);
+      setNameError("");
+      setCssError("");
+    }
   }, [selectedSnapshot, selectedStyle]);
+
+  useEffect(() => {
+    if (
+      shouldFocusNameRef.current &&
+      selectedStyle &&
+      !selectedStyle.isBuiltin
+    ) {
+      shouldFocusNameRef.current = false;
+      window.setTimeout(() => {
+        nameInputRef.current?.focus();
+        nameInputRef.current?.select?.();
+      }, 0);
+    }
+  }, [selectedStyle]);
 
   const activeDraft =
     draftStyle && draftStyle.styleSlug === selectedStyle?.styleSlug
       ? draftStyle
       : selectedStyle || {};
+  const isBuiltin = Boolean(selectedStyle?.isBuiltin);
 
   const stagePreviewClass = useMemo(
     () =>
@@ -542,149 +595,374 @@ export default function StylesSetting() {
     [activeDraft.styleCode]
   );
 
-  const handleFieldChange = (event) => {
-    const { name, value } = event.target;
-    setDraftStyle((prev) => ({
-      ...(prev || selectedStyle || {}),
-      [name]: value,
-    }));
+  const applyDraftPatch = (patch, mode = "debounced") => {
+    const base = draftRef.current || selectedStyle || {};
+    const next = { ...base, ...patch };
+    draftRef.current = next;
+    setDraftStyle(next);
+
+    if (mode === "immediate") {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      commitDraft(next);
+    } else if (mode === "debounced") {
+      scheduleDebouncedSave(next);
+    }
   };
 
-  const handleAddStyle = (event) => {
-    event.preventDefault();
-    pendingSelectNewRef.current = true;
-    addStyle();
+  const handleNameChange = (event) => {
+    const value = event.target.value;
+    setNameError(value.trim() ? "" : i18n("error_cant_be_blank"));
+    applyDraftPatch({ styleName: value }, "debounced");
   };
 
-  const handleDuplicateStyle = (template) => {
+  const handleNameBlur = () => {
+    const value = String(draftRef.current?.styleName || "");
+    if (!value.trim()) {
+      setNameError(i18n("error_cant_be_blank"));
+      return;
+    }
+    setNameError("");
+    flushPendingSave();
+  };
+
+  const handleCodeChange = (event) => {
+    const value = event.target.value;
+    if (cssError && isValidCssCode(value)) {
+      setCssError("");
+    }
+    applyDraftPatch({ styleCode: value }, "debounced");
+  };
+
+  const handleCodeBlur = () => {
+    const value = String(draftRef.current?.styleCode || "");
+    if (!isValidCssCode(value)) {
+      setCssError(i18n("code_invalid_css"));
+      return;
+    }
+    setCssError("");
+    flushPendingSave();
+  };
+
+  const handleSelectStyle = (slug) => {
+    if (slug === selectedStyle?.styleSlug) return;
+    flushPendingSave();
+    setSelectedSlugWithUrl(slug);
+  };
+
+  const handleAddStyle = () => {
+    flushPendingSave();
     pendingSelectNewRef.current = true;
-    addStyle(template);
+    shouldFocusNameRef.current = true;
+    addStyle({
+      styleName: i18n("new_style"),
+      styleCode: DEFAULT_NEW_STYLE_CODE,
+    });
+  };
+
+  const handleDuplicateStyle = () => {
+    if (!selectedStyle) return;
+    flushPendingSave();
+    pendingSelectNewRef.current = true;
+    shouldFocusNameRef.current = true;
+    addStyle({
+      styleName: activeDraft.styleName || selectedStyle.styleName,
+      styleCode: activeDraft.styleCode ?? selectedStyle.styleCode ?? "",
+    });
+  };
+
+  const handleDeleteStyle = async () => {
+    if (isBuiltin || !selectedStyle) return;
+    const displayName =
+      activeDraft.styleName ||
+      selectedStyle.styleName ||
+      selectedStyle.styleSlug;
+    const isConfirmed = await confirm({
+      message: i18n("delete_style_confirm").replace("{name}", displayName),
+      confirmText: i18n("delete_style"),
+      cancelText: i18n("cancel"),
+      tone: "danger",
+    });
+
+    if (isConfirmed) {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      draftRef.current = null;
+      persistedRef.current = null;
+      deleteStyle(selectedStyle.styleSlug);
+    }
   };
 
   const previewColors = resolveM3Colors(previewBg);
 
   return (
-    <Box>
-      <SettingsSection
-        title={i18n("settings_translation_styles")}
-        action={
+    <Box className="kt-master-detail">
+      <Box className="kt-master-rail">
+        <Box className="kt-master-rail__header">
           <Button
             size="small"
             id="add-style-button"
-            variant="outlined"
+            variant="contained"
+            fullWidth
             onClick={handleAddStyle}
             startIcon={<AddIcon />}
           >
-            {i18n("add")}
+            {i18n("new_style")}
           </Button>
-        }
-      >
-        <Box className="kt-preview-stage kt-preview-stage--sticky">
-          <Box className="kt-preview-stage__header">
-            <h3 className="kt-preview-stage__title">
-              {activeDraft.styleName || i18n("settings_style_library")}
-            </h3>
-            <SettingsSegmented
-              className="kt-preview-stage__toggle"
-              value={previewBg}
-              label={i18n("settings_appearance_mode")}
-              onChange={setPreviewBgOverride}
-              items={[
-                { value: "light", label: i18n("preview_bg_light") },
-                { value: "dark", label: i18n("preview_bg_dark") },
-              ]}
-            />
-          </Box>
-          <Box
-            className="kt-style-stage__canvas kt-m3-root"
-            data-theme={previewBg}
-            style={{
-              ...createM3CssVariables(previewColors),
-              colorScheme: previewBg,
-            }}
-          >
-            <p className="kt-style-stage__source">
-              {i18n("style_stage_source")}
-            </p>
-            <p className="kt-style-stage__translation">
-              <span className={stagePreviewClass}>
-                {i18n("style_stage_translation")}
-              </span>
-            </p>
-          </Box>
         </Box>
 
-        <Box className="kt-style-workbench">
-          <Box className="kt-master-rail">
-            <List
-              disablePadding
-              className="kt-master-rail__list"
-              aria-label={i18n("settings_style_library")}
-            >
+        <List
+          disablePadding
+          className="kt-master-rail__list"
+          aria-label={i18n("settings_style_library")}
+        >
+          {customStyles.length > 0 && (
+            <>
               <li className="kt-master-rail__group">{i18n("custom_styles")}</li>
-              {customStyles.length > 0 ? (
-                customStyles.map((item) => (
-                  <StyleRailItem
-                    key={item.styleSlug}
-                    styleItem={
-                      item.styleSlug === activeDraft.styleSlug
-                        ? activeDraft
-                        : item
-                    }
-                    selected={item.styleSlug === selectedStyle?.styleSlug}
-                    onSelect={() => setSelectedSlug(item.styleSlug)}
-                  />
-                ))
-              ) : (
-                <li className="kt-master-rail__empty">
-                  {i18n("custom_styles_empty")}
-                </li>
-              )}
-
-              <li className="kt-master-rail__group">
-                {i18n("style_group_recommended")}
-              </li>
-              {recommendedBuiltins.map((item) => (
+              {customStyles.map((item) => (
                 <StyleRailItem
                   key={item.styleSlug}
-                  styleItem={item}
+                  styleItem={
+                    item.styleSlug === activeDraft.styleSlug
+                      ? activeDraft
+                      : item
+                  }
                   selected={item.styleSlug === selectedStyle?.styleSlug}
-                  onSelect={() => setSelectedSlug(item.styleSlug)}
+                  onSelect={() => handleSelectStyle(item.styleSlug)}
                 />
               ))}
+            </>
+          )}
 
-              {funBuiltins.length > 0 && (
+          <li className="kt-master-rail__group">
+            {i18n("style_group_recommended")}
+          </li>
+          {recommendedBuiltins.map((item) => (
+            <StyleRailItem
+              key={item.styleSlug}
+              styleItem={item}
+              selected={item.styleSlug === selectedStyle?.styleSlug}
+              onSelect={() => handleSelectStyle(item.styleSlug)}
+            />
+          ))}
+
+          {funBuiltins.length > 0 && (
+            <>
+              <li className="kt-master-rail__group">
+                {i18n("style_group_decorative")}
+              </li>
+              {showDecorative ? (
                 <>
-                  <li className="kt-master-rail__group">
-                    {i18n("style_group_fun")}
-                  </li>
                   {funBuiltins.map((item) => (
                     <StyleRailItem
                       key={item.styleSlug}
                       styleItem={item}
                       selected={item.styleSlug === selectedStyle?.styleSlug}
-                      onSelect={() => setSelectedSlug(item.styleSlug)}
+                      onSelect={() => handleSelectStyle(item.styleSlug)}
                     />
                   ))}
+                  <li className="kt-master-rail__more-item">
+                    <Button
+                      size="small"
+                      variant="text"
+                      className="kt-master-rail__more-btn"
+                      startIcon={<ExpandLessRoundedIcon fontSize="small" />}
+                      aria-expanded={true}
+                      onClick={() => setShowDecorative(false)}
+                    >
+                      {i18n("show_less_items")}
+                    </Button>
+                  </li>
                 </>
+              ) : (
+                <li className="kt-master-rail__more-item">
+                  <Button
+                    size="small"
+                    variant="text"
+                    className="kt-master-rail__more-btn"
+                    startIcon={<ExpandMoreRoundedIcon fontSize="small" />}
+                    aria-expanded={false}
+                    onClick={() => setShowDecorative(true)}
+                  >
+                    {i18n("show_more_items").replace(
+                      "{count}",
+                      String(funBuiltins.length)
+                    )}
+                  </Button>
+                </li>
               )}
-            </List>
-          </Box>
+            </>
+          )}
+        </List>
+      </Box>
 
-          <Box className="kt-master-detail-pane">
-            {selectedStyle && (
-              <StyleEditor
-                selectedStyle={selectedStyle}
-                formData={activeDraft}
-                onFieldChange={handleFieldChange}
-                onDuplicate={handleDuplicateStyle}
-                deleteStyle={deleteStyle}
-                updateStyle={updateStyle}
-              />
+      <Box className="kt-master-detail-pane">
+        {selectedStyle && (
+          <Stack spacing={2.5}>
+            <div className="kt-detail-header">
+              <div className="kt-detail-header__copy">
+                <h2 className="kt-detail-header__title">
+                  {activeDraft.styleName}
+                </h2>
+                {isBuiltin && (
+                  <p className="kt-detail-header__meta">
+                    {i18n("style_builtin_readonly_note")}
+                  </p>
+                )}
+              </div>
+              {isBuiltin && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<ContentCopyIcon />}
+                  onClick={handleDuplicateStyle}
+                >
+                  {i18n("create_from_preset")}
+                </Button>
+              )}
+            </div>
+
+            <Box className="kt-style-preview">
+              <Box
+                className="kt-style-preview__stage kt-m3-root"
+                data-theme={previewBg}
+                style={{
+                  ...createM3CssVariables(previewColors),
+                  colorScheme: previewBg,
+                }}
+              >
+                <Box className="kt-style-preview__toolbar">
+                  <SettingsSegmented
+                    className="kt-style-preview__toggle"
+                    value={previewBg}
+                    label={i18n("settings_appearance_mode")}
+                    onChange={setPreviewBgOverride}
+                    items={[
+                      { value: "light", label: i18n("preview_bg_light") },
+                      { value: "dark", label: i18n("preview_bg_dark") },
+                    ]}
+                  />
+                </Box>
+                <p className="kt-style-stage__source">
+                  {i18n("style_stage_source")}
+                </p>
+                <p className="kt-style-stage__translation">
+                  <span className={stagePreviewClass}>
+                    {i18n("style_stage_translation")}
+                  </span>
+                </p>
+              </Box>
+            </Box>
+
+            {isBuiltin ? (
+              activeDraft.styleCode ? (
+                <SettingsAdvanced
+                  key={selectedStyle.styleSlug}
+                  label={i18n("advanced_css")}
+                  open={false}
+                >
+                  <pre className="kt-prompt-readonly-block">
+                    {activeDraft.styleCode}
+                  </pre>
+                </SettingsAdvanced>
+              ) : null
+            ) : (
+              <>
+                <TextField
+                  inputRef={nameInputRef}
+                  size="small"
+                  label={i18n("style_name")}
+                  name="styleName"
+                  value={activeDraft.styleName || ""}
+                  error={Boolean(nameError)}
+                  helperText={nameError || undefined}
+                  onChange={handleNameChange}
+                  onBlur={handleNameBlur}
+                />
+
+                <VisualStyleBuilder
+                  styleCode={activeDraft.styleCode || ""}
+                  onPreviewCode={(nextCode) =>
+                    applyDraftPatch({ styleCode: nextCode }, "preview")
+                  }
+                  onCommitCode={(nextCode) => {
+                    setCssError("");
+                    applyDraftPatch({ styleCode: nextCode }, "immediate");
+                  }}
+                  onDebouncedCode={(nextCode) => {
+                    setCssError("");
+                    applyDraftPatch({ styleCode: nextCode }, "debounced");
+                  }}
+                  onFlush={flushPendingSave}
+                />
+
+                <SettingsAdvanced
+                  key={selectedStyle.styleSlug}
+                  label={i18n("advanced_css")}
+                  open={false}
+                >
+                  <CodeField
+                    fullWidth
+                    validateMode="css"
+                    className="kt-resizable-text-field"
+                    size="small"
+                    label={i18n("style_code")}
+                    name="styleCode"
+                    value={activeDraft.styleCode || ""}
+                    error={Boolean(cssError)}
+                    helperText={cssError || undefined}
+                    onChange={handleCodeChange}
+                    onBlur={handleCodeBlur}
+                    minRows={4}
+                    maxRows={12}
+                    inputProps={{
+                      className: "kt-resizable-textarea",
+                      style: { resize: "vertical" },
+                    }}
+                    sx={{
+                      mt: 1,
+                      "& .MuiInputBase-root": { overflow: "visible" },
+                      '& textarea:not([aria-hidden="true"])': {
+                        resize: "vertical",
+                      },
+                    }}
+                  />
+                </SettingsAdvanced>
+
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  spacing={1}
+                  useFlexGap
+                  flexWrap="wrap"
+                >
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<ContentCopyIcon />}
+                    onClick={handleDuplicateStyle}
+                  >
+                    {i18n("create_from_preset")}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="text"
+                    color="error"
+                    startIcon={<DeleteIcon />}
+                    onClick={handleDeleteStyle}
+                  >
+                    {i18n("delete_style")}
+                  </Button>
+                </Stack>
+              </>
             )}
-          </Box>
-        </Box>
-      </SettingsSection>
+          </Stack>
+        )}
+      </Box>
     </Box>
   );
 }
