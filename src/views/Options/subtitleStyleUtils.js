@@ -3,6 +3,21 @@ import {
   splitCssDeclarations,
 } from "../../libs/cssDeclarations";
 
+const NAMED_COLORS = {
+  white: "#ffffff",
+  black: "#000000",
+  red: "#ff0000",
+  green: "#00ff00",
+  blue: "#0000ff",
+  yellow: "#ffff00",
+  cyan: "#00ffff",
+  magenta: "#ff00ff",
+  gray: "#808080",
+  grey: "#808080",
+  orange: "#ffa500",
+  transparent: "#ffffff",
+};
+
 /**
  * 将 CSS 字符串解析成键值对 JavaScript 对象
  */
@@ -46,7 +61,7 @@ export const parseRgba = (rgbaString) => {
       r: parseInt(commaMatch[1], 10),
       g: parseInt(commaMatch[2], 10),
       b: parseInt(commaMatch[3], 10),
-      a: Number.isFinite(a) ? a : 1,
+      a: Number.isFinite(a) ? Math.min(1, Math.max(0, a)) : 1,
     };
   }
   const spaceMatch = rgbaString?.match(
@@ -64,7 +79,7 @@ export const parseRgba = (rgbaString) => {
       r: parseInt(spaceMatch[1], 10),
       g: parseInt(spaceMatch[2], 10),
       b: parseInt(spaceMatch[3], 10),
-      a: Number.isFinite(a) ? a : 1,
+      a: Number.isFinite(a) ? Math.min(1, Math.max(0, a)) : 1,
     };
   }
   return null;
@@ -88,21 +103,101 @@ export const rgbToHex = (r, g, b) => {
 };
 
 /**
+ * 严格解析 3 位或 6 位 Hex 颜色字符串（允许省略前导 #）
+ */
+export const parseHexColor = (input) => {
+  if (!input) return null;
+  const cleaned = String(input)
+    .replace(/\s*!\s*important\s*$/i, "")
+    .trim()
+    .toLowerCase();
+  const shortMatch = /^#?([a-f\d])([a-f\d])([a-f\d])$/i.exec(cleaned);
+  if (shortMatch) {
+    const r = parseInt(shortMatch[1] + shortMatch[1], 16);
+    const g = parseInt(shortMatch[2] + shortMatch[2], 16);
+    const b = parseInt(shortMatch[3] + shortMatch[3], 16);
+    return { r, g, b, hex: rgbToHex(r, g, b) };
+  }
+  const fullMatch = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(cleaned);
+  if (fullMatch) {
+    const r = parseInt(fullMatch[1], 16);
+    const g = parseInt(fullMatch[2], 16);
+    const b = parseInt(fullMatch[3], 16);
+    return { r, g, b, hex: rgbToHex(r, g, b) };
+  }
+  return null;
+};
+
+/**
  * 将 Hex 十六进制颜色代码转换成 RGB 十进制颜色对象
  */
 export const hexToRgb = (hex) => {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result
-    ? {
-        r: parseInt(result[1], 16),
-        g: parseInt(result[2], 16),
-        b: parseInt(result[3], 16),
-      }
+  const parsed = parseHexColor(hex);
+  return parsed
+    ? { r: parsed.r, g: parsed.g, b: parsed.b }
     : { r: 0, g: 0, b: 0 };
 };
 
 /**
- * 从 CSS 字体大小声明中解析出滑块参数，保留非 cqw/rem 单位避免粗暴截断
+ * 将常见 CSS 颜色值（rgba/rgb/hex/命名色）解析为带透明度的 RGBA 对象
+ */
+export const parseColorToRgba = (
+  colorStr,
+  fallback = { r: 0, g: 0, b: 0, a: 0.5 }
+) => {
+  if (!colorStr) return fallback;
+  const cleaned = String(colorStr)
+    .replace(/\s*!\s*important\s*$/i, "")
+    .trim()
+    .toLowerCase();
+  if (!cleaned) return fallback;
+  if (cleaned === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
+
+  const rgba = parseRgba(cleaned);
+  if (rgba) return rgba;
+
+  const hex = parseHexColor(cleaned);
+  if (hex) return { r: hex.r, g: hex.g, b: hex.b, a: 1 };
+
+  if (NAMED_COLORS[cleaned]) {
+    const rgb = hexToRgb(NAMED_COLORS[cleaned]);
+    return { ...rgb, a: 1 };
+  }
+  return fallback;
+};
+
+/**
+ * 解析背景色输入框内容（支持 Hex 或 rgb/rgba），保留现有透明度并输出标准化 CSS 声明值
+ */
+export const parseBackgroundColorInput = (input, currentAlpha = 0.5) => {
+  if (!input) return null;
+  const trimmed = String(input).trim();
+  if (!trimmed) return null;
+
+  const hex = parseHexColor(trimmed);
+  if (hex) {
+    return {
+      hex: hex.hex,
+      cssValue: `rgba(${hex.r}, ${hex.g}, ${hex.b}, ${currentAlpha})`,
+    };
+  }
+
+  const rgba = parseRgba(trimmed);
+  if (rgba) {
+    const hasExplicitAlpha =
+      trimmed.includes("/") || (trimmed.match(/,/g) || []).length >= 3;
+    const alpha = hasExplicitAlpha ? rgba.a : currentAlpha;
+    return {
+      hex: rgbToHex(rgba.r, rgba.g, rgba.b),
+      cssValue: `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, ${alpha})`,
+    };
+  }
+
+  return null;
+};
+
+/**
+ * 从 CSS 字体大小声明中解析出滑块参数，保留非标准单位避免粗暴截断
  */
 export const parseFontSize = (fontSizeStr) => {
   if (!fontSizeStr) {
@@ -148,7 +243,7 @@ export const parseFontSize = (fontSizeStr) => {
   if (simpleMatch) {
     const value = parseFloat(simpleMatch[1]);
     const unit = simpleMatch[2].toLowerCase();
-    if (unit === "cqw" || unit === "rem") {
+    if (unit === "cqw" || unit === "rem" || unit === "em") {
       return {
         mode: "unit",
         min: value * 0.5,
@@ -159,6 +254,20 @@ export const parseFontSize = (fontSizeStr) => {
         sliderMin: 0.5,
         sliderMax: Math.max(5, value),
         step: 0.1,
+        raw: trimmed,
+      };
+    }
+    if (unit === "%") {
+      return {
+        mode: "unit",
+        min: 50,
+        preferred: value,
+        max: Math.max(300, value),
+        unit,
+        preferredUnit: unit,
+        sliderMin: 50,
+        sliderMax: Math.max(300, value),
+        step: 5,
         raw: trimmed,
       };
     }
@@ -211,7 +320,80 @@ export const formatFontSizeFromSlider = (fontSize, val) => {
   const p = fontSize.preferred || 1;
   const minRatio = fontSize.min / p;
   const maxRatio = fontSize.max / p;
-  return `clamp(${(val * minRatio).toFixed(2)}${fontSize.unit}, ${val}${fontSize.preferredUnit}, ${(val * maxRatio).toFixed(2)}${fontSize.unit})`;
+  const nextMin = Math.max(0.1, val * minRatio);
+  const nextMax = Math.max(nextMin, val * maxRatio);
+  return `clamp(${nextMin.toFixed(2)}${fontSize.unit}, ${val}${fontSize.preferredUnit}, ${nextMax.toFixed(2)}${fontSize.unit})`;
+};
+
+/**
+ * 将解析后的字号转换为面向用户的滑块参数（相对比例 % 或 px），屏蔽 clamp/cqw 等 CSS 术语
+ */
+export const getFontSizeSliderConfig = (fontSize) => {
+  if (!fontSize || fontSize.mode === "custom") {
+    return null;
+  }
+
+  if (
+    (fontSize.mode === "clamp" && fontSize.preferredUnit === "cqw") ||
+    (fontSize.mode === "unit" && fontSize.unit === "cqw")
+  ) {
+    const value = Math.round(fontSize.preferred * 50);
+    return {
+      value,
+      min: Math.round(fontSize.sliderMin * 50),
+      max: Math.max(250, Math.round(fontSize.sliderMax * 50), value),
+      step: 5,
+      unit: "%",
+      toCss: (sliderVal) =>
+        formatFontSizeFromSlider(fontSize, Number((sliderVal / 50).toFixed(2))),
+    };
+  }
+
+  if (
+    (fontSize.mode === "clamp" && fontSize.preferredUnit === "rem") ||
+    (fontSize.mode === "unit" &&
+      (fontSize.unit === "rem" || fontSize.unit === "em"))
+  ) {
+    const value = Math.round(fontSize.preferred * 100);
+    return {
+      value,
+      min: Math.round(fontSize.sliderMin * 100),
+      max: Math.max(300, Math.round(fontSize.sliderMax * 100), value),
+      step: 5,
+      unit: "%",
+      toCss: (sliderVal) =>
+        formatFontSizeFromSlider(
+          fontSize,
+          Number((sliderVal / 100).toFixed(2))
+        ),
+    };
+  }
+
+  if (fontSize.mode === "unit" && fontSize.unit === "%") {
+    const value = Math.round(fontSize.preferred);
+    return {
+      value,
+      min: 50,
+      max: Math.max(300, value),
+      step: 5,
+      unit: "%",
+      toCss: (sliderVal) => `${sliderVal}%`,
+    };
+  }
+
+  if (fontSize.mode === "unit" && fontSize.unit === "px") {
+    const value = Math.round(fontSize.preferred);
+    return {
+      value,
+      min: 10,
+      max: Math.max(64, value),
+      step: 1,
+      unit: " px",
+      toCss: (sliderVal) => `${sliderVal}px`,
+    };
+  }
+
+  return null;
 };
 
 const buildPaddingRange = (vertical, horizontal, unit) => {
@@ -242,7 +424,7 @@ const buildPaddingRange = (vertical, horizontal, unit) => {
     unit: normalizedUnit,
     verticalMax: Math.max(2, vertical),
     horizontalMax: Math.max(3, horizontal),
-    step: 0.1,
+    step: 0.05,
   };
 };
 
@@ -288,25 +470,11 @@ export const parsePadding = (paddingStr) => {
  */
 export const colorToHex = (colorStr) => {
   if (!colorStr) return "#ffffff";
-  const namedColors = {
-    white: "#ffffff",
-    black: "#000000",
-    red: "#ff0000",
-    green: "#00ff00",
-    blue: "#0000ff",
-    yellow: "#ffff00",
-    cyan: "#00ffff",
-    magenta: "#ff00ff",
-    gray: "#808080",
-    grey: "#808080",
-    orange: "#ffa500",
-    transparent: "#ffffff",
-  };
   const lower = String(colorStr)
     .replace(/\s*!\s*important\s*$/i, "")
     .toLowerCase()
     .trim();
-  if (namedColors[lower]) return namedColors[lower];
+  if (NAMED_COLORS[lower]) return NAMED_COLORS[lower];
   if (lower.startsWith("#")) {
     if (/^#[0-9a-f]{3}$/.test(lower) || /^#[0-9a-f]{4}$/.test(lower)) {
       return `#${lower[1]}${lower[1]}${lower[2]}${lower[2]}${lower[3]}${lower[3]}`;

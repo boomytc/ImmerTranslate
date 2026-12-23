@@ -327,6 +327,30 @@ export const SETTINGS_I18N = {
     zh: `基本设置`,
     en: `General`,
   },
+  subtitle_padding_vertical: {
+    zh: `上下内边距`,
+    en: `Vertical padding`,
+  },
+  subtitle_padding_horizontal: {
+    zh: `左右内边距`,
+    en: `Horizontal padding`,
+  },
+  subtitle_css_tab_origin: {
+    zh: `原文`,
+    en: `Original`,
+  },
+  subtitle_css_tab_translation: {
+    zh: `译文`,
+    en: `Translation`,
+  },
+  subtitle_css_tab_container: {
+    zh: `背景容器`,
+    en: `Container`,
+  },
+  subtitle_font_size_custom: {
+    zh: `自定义（见高级 CSS）`,
+    en: `Custom (see Advanced CSS)`,
+  },
   sync_encrypt_key_hint: {
     zh: `同步前请先设置本地加密口令，用于加密云端数据。`,
     en: `Set a local encryption passphrase before syncing data.`,
@@ -664,36 +688,36 @@ export const SETTINGS_I18N = {
     en: `Next`,
   },
   welcome_finish: {
-    zh: `进入设置中心`,
-    en: `Open settings`,
+    zh: `开始使用`,
+    en: `Get started`,
   },
   welcome_step_1_title: {
-    zh: `选一个顺眼的双语阅读样式`,
-    en: `Pick a comfortable reading style`,
+    zh: `选择译文样式`,
+    en: `Choose a translation style`,
   },
   welcome_step_1_desc: {
-    zh: `点击卡片即时预览，默认保留原文排版。`,
-    en: `Click a card to preview. Pure host inheritance is the default.`,
+    zh: `点击卡片预览效果，默认保持网页原有样式。`,
+    en: `Click a card to preview. Matches the page's original styling by default.`,
   },
   welcome_step_2_title: {
-    zh: `试一下划词查词`,
-    en: `Try inline word lookup`,
+    zh: `划词查词预览`,
+    en: `Word lookup preview`,
   },
   welcome_step_2_desc: {
-    zh: `点击下方高亮单词，体验真实查词卡片。`,
-    en: `Click the highlighted word below to open the lookup card.`,
+    zh: `点击下方高亮单词，预览划词面板。`,
+    en: `Click the highlighted word below to preview the selection panel.`,
   },
   welcome_step_3_title: {
     zh: `连接服务与快捷键`,
     en: `Services & shortcuts`,
   },
   welcome_step_3_desc: {
-    zh: `免钥翻译开箱即用，也可在这里快速填入自己的 AI Key。`,
-    en: `Free translation works out of the box, or add your own AI API key below.`,
+    zh: `已启用免密钥翻译服务，也可添加自有 API 密钥。`,
+    en: `Free translation is enabled. You can also add your own API key.`,
   },
   welcome_byok_title: {
-    zh: `快速接入 AI 翻译（可选）`,
-    en: `Quick AI setup (optional)`,
+    zh: `添加自有 API 密钥（可选）`,
+    en: `Add your own API key (optional)`,
   },
   welcome_byok_provider: {
     zh: `服务商`,

@@ -1,14 +1,13 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import Box from "@mui/material/Box";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import EditIcon from "@mui/icons-material/Edit";
-import MenuItem from "@mui/material/MenuItem";
-import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import LoadingButton from "@mui/lab/LoadingButton";
 import { css } from "@emotion/css";
+import ApiProviderIcon from "../../components/ApiProviderIcon";
 import Logo from "../../components/Logo";
 import CopyBtn from "../Selection/CopyBtn";
 import { OPTIONS_STYLES } from "./styles";
@@ -37,8 +36,11 @@ import {
   SettingsCard,
   SettingsRow,
   SettingsSegmented,
+  SettingsSelect,
   ShortcutKeys,
 } from "./SettingsCard";
+
+const TOTAL_STEPS = 3;
 
 const RECOMMENDED_SLUGS = [
   OPT_STYLE_NONE,
@@ -46,7 +48,7 @@ const RECOMMENDED_SLUGS = [
   OPT_STYLE_LEFT_BORDER,
 ];
 
-const QUICK_BYOK_PROVIDERS = [
+const QUICK_PROVIDERS = [
   OPT_TRANS_OPENAI,
   OPT_TRANS_DEEPSEEK,
   OPT_TRANS_GEMINI,
@@ -54,17 +56,24 @@ const QUICK_BYOK_PROVIDERS = [
 
 const SAMPLE_WORD = "serendipity";
 
+function parseStepParam(rawValue) {
+  const parsed = Number.parseInt(rawValue, 10);
+  if (parsed >= 1 && parsed <= TOTAL_STEPS) return parsed;
+  return 1;
+}
+
 /**
  * 首次安装与概览重放共用的 3 步真实交互引导页。
  */
 export default function Welcome() {
   const i18n = useI18n();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { setting, updateSetting } = useSetting();
   const rules = useRules();
   const { allTextStyles = [] } = useAllTextStyles();
 
-  const [step, setStep] = useState(0);
+  const step = parseStepParam(searchParams.get("step"));
   const [lookupOpen, setLookupOpen] = useState(true);
   const [lookupMode, setLookupMode] = useState("word");
   const [providerType, setProviderType] = useState(OPT_TRANS_OPENAI);
@@ -72,6 +81,13 @@ export default function Welcome() {
   const [testing, setTesting] = useState(false);
   const [testFeedback, setTestFeedback] = useState(null);
   const shortcutMap = useOverviewShortcuts(setting);
+
+  const goToStep = (nextStep) => {
+    const clamped = Math.min(TOTAL_STEPS, Math.max(1, nextStep));
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("step", String(clamped));
+    setSearchParams(nextParams);
+  };
 
   const globalRule = useMemo(
     () => (rules.list || []).find((item) => item.pattern === GLOBAL_KEY),
@@ -104,6 +120,16 @@ export default function Welcome() {
     [setting?.transApis]
   );
 
+  const providerOptions = useMemo(
+    () =>
+      QUICK_PROVIDERS.map((type) => ({
+        value: type,
+        label: type,
+        icon: <ApiProviderIcon apiType={type} size={18} imageSize={14} />,
+      })),
+    []
+  );
+
   const handleSelectStyle = async (slug) => {
     try {
       await rules.put(GLOBAL_KEY, { textStyle: slug });
@@ -121,8 +147,6 @@ export default function Welcome() {
       (item) => item.apiType === providerType
     );
     const modelListUrl = (existing?.url || defaultOpt.url || "").trim();
-    const startMs =
-      typeof performance !== "undefined" ? performance.now() : Date.now();
     setTesting(true);
     setTestFeedback(null);
     try {
@@ -132,10 +156,6 @@ export default function Welcome() {
         modelListUrl,
         key: trimmedKey,
       });
-      const latencyMs = Math.round(
-        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
-          startMs
-      );
       if (result?.ok) {
         const targetSlug = existing?.apiSlug || `${providerType}_welcome`;
         await updateSetting((prev) => {
@@ -161,7 +181,11 @@ export default function Welcome() {
         await rules.put(GLOBAL_KEY, { apiSlug: targetSlug });
         setTestFeedback({
           ok: true,
-          text: `${i18n(result.models?.length ? "test_connection_ok" : "test_connection_ok_empty")} · ${latencyMs} ms`,
+          text: i18n(
+            result.models?.length
+              ? "test_connection_ok"
+              : "test_connection_ok_empty"
+          ),
         });
       } else {
         setTestFeedback({
@@ -186,117 +210,128 @@ export default function Welcome() {
             <Logo size={26} />
             <span>{i18n("app_name")}</span>
           </div>
-          <div className="kt-welcome-steps" aria-label={`${step + 1} / 3`}>
-            {[0, 1, 2].map((index) => (
-              <span
-                key={index}
+          <nav
+            className="kt-welcome-steps"
+            aria-label={`${step} / ${TOTAL_STEPS}`}
+          >
+            {[1, 2, 3].map((stepNum) => (
+              <button
+                key={stepNum}
+                type="button"
+                aria-label={`${stepNum} / ${TOTAL_STEPS}`}
+                aria-current={stepNum === step ? "step" : undefined}
                 className={`kt-welcome-step-dot ${
-                  index === step
+                  stepNum === step
                     ? "kt-welcome-step-dot--active"
-                    : index < step
+                    : stepNum < step
                       ? "kt-welcome-step-dot--done"
                       : ""
                 }`.trim()}
+                onClick={() => goToStep(stepNum)}
               />
             ))}
-          </div>
+          </nav>
           <Button size="small" variant="text" onClick={() => navigate("/")}>
             {i18n("welcome_skip")}
           </Button>
         </div>
 
-        <main className="kt-welcome-card">
-          {step === 0 && (
+        <main className="kt-welcome-main">
+          {step === 1 && (
             <>
-              <div>
+              <header className="kt-welcome-header">
                 <h1 className="kt-welcome-title">
                   {i18n("welcome_step_1_title")}
                 </h1>
                 <p className="kt-welcome-desc">{i18n("welcome_step_1_desc")}</p>
+              </header>
+
+              <div className="kt-welcome-surface">
+                <p className="kt-style-stage__source">
+                  {i18n("style_stage_source")}
+                </p>
+                <p className="kt-style-stage__translation">
+                  <span className={previewClass}>
+                    {i18n("style_stage_translation")}
+                  </span>
+                </p>
               </div>
-              <Box className="kt-preview-stage">
-                <div className="kt-style-stage__canvas">
-                  <p className="kt-style-stage__source">
-                    {i18n("style_stage_source")}
-                  </p>
-                  <p className="kt-style-stage__translation">
-                    <span className={previewClass}>
-                      {i18n("style_stage_translation")}
-                    </span>
-                  </p>
-                </div>
-              </Box>
+
               <div className="kt-welcome-style-grid">
-                {recommendedStyles.map((item) => (
-                  <button
-                    key={item.styleSlug}
-                    type="button"
-                    className="kt-welcome-style-btn"
-                    aria-pressed={item.styleSlug === currentStyleSlug}
-                    onClick={() => void handleSelectStyle(item.styleSlug)}
-                  >
-                    <span className="kt-welcome-style-btn__name">
-                      {item.styleName}
-                    </span>
-                    <span className="kt-welcome-style-btn__sample">
-                      <span className={item.sampleClass}>
-                        {i18n("style_preview_translation")}
+                {recommendedStyles.map((item) => {
+                  const selected = item.styleSlug === currentStyleSlug;
+                  return (
+                    <button
+                      key={item.styleSlug}
+                      type="button"
+                      className="kt-welcome-style-btn"
+                      aria-pressed={selected}
+                      onClick={() => void handleSelectStyle(item.styleSlug)}
+                    >
+                      <span className="kt-welcome-style-btn__head">
+                        <span className="kt-welcome-style-btn__name">
+                          {item.styleName}
+                        </span>
+                        <CheckRoundedIcon
+                          className="kt-welcome-style-btn__check"
+                          aria-hidden="true"
+                        />
                       </span>
-                    </span>
-                  </button>
-                ))}
+                      <span className="kt-welcome-style-btn__sample">
+                        <span className={item.sampleClass}>
+                          {i18n("style_preview_translation")}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </>
           )}
 
-          {step === 1 && (
+          {step === 2 && (
             <>
-              <div>
+              <header className="kt-welcome-header">
                 <h1 className="kt-welcome-title">
                   {i18n("welcome_step_2_title")}
                 </h1>
                 <p className="kt-welcome-desc">{i18n("welcome_step_2_desc")}</p>
-              </div>
-              <Box className="kt-preview-stage">
-                <div className="kt-style-stage__canvas">
-                  <p className="kt-style-stage__source">
-                    Finding a great paper by pure{" "}
-                    <button
-                      type="button"
-                      className="kt-welcome-word-trigger"
-                      onClick={() => setLookupOpen((prev) => !prev)}
-                    >
-                      {SAMPLE_WORD}
-                    </button>{" "}
-                    often sparks the most unexpected breakthroughs in research.
-                  </p>
-                </div>
-              </Box>
-              {lookupOpen && (
-                <div className="kt-welcome-dict-card">
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                    gap={1}
+              </header>
+
+              <div className="kt-welcome-surface">
+                <p className="kt-style-stage__source">
+                  Finding a great paper by pure{" "}
+                  <button
+                    type="button"
+                    className="kt-welcome-word-trigger"
+                    aria-expanded={lookupOpen}
+                    onClick={() => setLookupOpen((prev) => !prev)}
                   >
-                    <Stack direction="row" alignItems="baseline" gap={1.25}>
-                      <strong style={{ fontSize: "1rem" }}>
+                    {SAMPLE_WORD}
+                  </button>{" "}
+                  often sparks the most unexpected breakthroughs in research.
+                </p>
+              </div>
+
+              {lookupOpen && (
+                <section
+                  className="kt-welcome-lookup"
+                  aria-label={i18n("options_selection_panel")}
+                >
+                  <div className="kt-welcome-lookup__head">
+                    <div className="kt-welcome-lookup__word-wrap">
+                      <strong className="kt-welcome-lookup__word">
                         {SAMPLE_WORD}
                       </strong>
-                      <span
-                        style={{
-                          fontSize: "0.8125rem",
-                          color: "var(--kt-onv)",
-                        }}
-                      >
+                      <span className="kt-welcome-lookup__phonetic">
                         /ˌser.ənˈdɪp.ə.ti/
                       </span>
-                    </Stack>
-                    <Stack direction="row" alignItems="center" gap={0.75}>
+                    </div>
+                    <div className="kt-welcome-lookup__actions">
                       <SettingsSegmented
+                        className="kt-welcome-lookup__mode"
                         value={lookupMode}
-                        label={i18n("welcome_step_2_title")}
+                        label={i18n("options_selection_panel")}
                         onChange={setLookupMode}
                         items={[
                           { value: "word", label: i18n("dictionary") },
@@ -308,43 +343,32 @@ export default function Welcome() {
                         title={i18n("copy")}
                         copiedLabel={i18n("copy_success")}
                       />
-                    </Stack>
-                  </Stack>
+                    </div>
+                  </div>
                   {lookupMode === "word" ? (
-                    <div style={{ fontSize: "0.9rem", lineHeight: 1.55 }}>
-                      <span
-                        style={{
-                          display: "inline-block",
-                          marginRight: 8,
-                          padding: "1px 6px",
-                          borderRadius: 6,
-                          background: "var(--kt-sf2)",
-                          fontSize: 12,
-                          fontWeight: 600,
-                        }}
-                      >
-                        n.
-                      </span>
+                    <p className="kt-welcome-lookup__body">
+                      <em className="kt-welcome-pos">n.</em>
                       {i18n("welcome_word_definition")}
-                    </div>
+                    </p>
                   ) : (
-                    <div style={{ fontSize: "0.9rem", lineHeight: 1.55 }}>
+                    <p className="kt-welcome-lookup__body">
                       {i18n("welcome_sentence_translation")}
-                    </div>
+                    </p>
                   )}
-                </div>
+                </section>
               )}
             </>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <>
-              <div>
+              <header className="kt-welcome-header">
                 <h1 className="kt-welcome-title">
                   {i18n("welcome_step_3_title")}
                 </h1>
                 <p className="kt-welcome-desc">{i18n("welcome_step_3_desc")}</p>
-              </div>
+              </header>
+
               {usableApis.length === 0 && (
                 <section
                   className="kt-overview-strip kt-overview-strip--warn"
@@ -352,10 +376,6 @@ export default function Welcome() {
                   role="status"
                 >
                   <div className="kt-overview-strip__status">
-                    <span
-                      className="kt-overview-strip__dot"
-                      aria-hidden="true"
-                    />
                     <span className="kt-overview-strip__title">
                       {i18n("overview_setup_needed")}
                     </span>
@@ -365,35 +385,35 @@ export default function Welcome() {
                   </div>
                 </section>
               )}
-              <Stack spacing={1.5}>
-                <strong style={{ fontSize: "0.9rem" }}>
+
+              <section className="kt-welcome-panel">
+                <h2 className="kt-welcome-section__title">
                   {i18n("welcome_byok_title")}
-                </strong>
-                <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap">
-                  <TextField
-                    select
-                    size="small"
-                    label={i18n("welcome_byok_provider")}
+                </h2>
+                <div className="kt-welcome-api-form">
+                  <SettingsSelect
+                    className="kt-welcome-api-select"
                     value={providerType}
-                    onChange={(event) => {
-                      setProviderType(event.target.value);
+                    label={i18n("welcome_byok_provider")}
+                    options={providerOptions}
+                    searchable={false}
+                    onChange={(nextType) => {
+                      setProviderType(nextType);
                       setTestFeedback(null);
                     }}
-                    sx={{ minWidth: 160 }}
-                  >
-                    {QUICK_BYOK_PROVIDERS.map((type) => (
-                      <MenuItem key={type} value={type}>
-                        {type}
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                  />
                   <TextField
                     size="small"
+                    hiddenLabel
                     type="password"
-                    label={i18n("api_key")}
+                    placeholder={i18n("api_key")}
+                    inputProps={{ "aria-label": i18n("api_key") }}
                     value={apiKey}
-                    onChange={(event) => setApiKey(event.target.value)}
-                    sx={{ flex: 1, minWidth: 200 }}
+                    onChange={(event) => {
+                      setApiKey(event.target.value);
+                      if (testFeedback) setTestFeedback(null);
+                    }}
+                    className="kt-welcome-api-input"
                   />
                   <LoadingButton
                     size="small"
@@ -401,30 +421,29 @@ export default function Welcome() {
                     loading={testing}
                     disabled={!apiKey.trim() || testing}
                     onClick={handleTestAndEnable}
-                    sx={{ minHeight: 40, px: 2 }}
+                    className="kt-welcome-api-submit"
                   >
                     {i18n("welcome_byok_test_save")}
                   </LoadingButton>
-                </Stack>
+                </div>
                 {testFeedback && (
-                  <Box
-                    className={`kt-api-diagnostic ${
+                  <div
+                    className={`kt-welcome-diagnostic ${
                       testFeedback.ok
-                        ? "kt-api-diagnostic--ok"
-                        : "kt-api-diagnostic--fail"
+                        ? "kt-welcome-diagnostic--ok"
+                        : "kt-welcome-diagnostic--fail"
                     }`}
                     role="status"
                   >
-                    <span className="kt-api-diagnostic__status">
-                      {testFeedback.text}
-                    </span>
-                  </Box>
+                    {testFeedback.text}
+                  </div>
                 )}
-              </Stack>
-              <Stack spacing={1}>
-                <strong style={{ fontSize: "0.9rem" }}>
+              </section>
+
+              <section className="kt-welcome-section">
+                <h2 className="kt-welcome-section__title">
                   {i18n("options_shortcuts")}
-                </strong>
+                </h2>
                 <SettingsCard>
                   {[
                     {
@@ -454,27 +473,27 @@ export default function Welcome() {
                     );
                   })}
                 </SettingsCard>
-              </Stack>
+              </section>
             </>
           )}
 
-          <div className="kt-welcome-footer">
-            {step > 0 ? (
+          <footer className="kt-welcome-footer">
+            {step > 1 ? (
               <Button
                 size="small"
                 variant="text"
-                onClick={() => setStep((prev) => Math.max(0, prev - 1))}
+                onClick={() => goToStep(step - 1)}
               >
                 {i18n("welcome_back")}
               </Button>
             ) : (
               <span />
             )}
-            {step < 2 ? (
+            {step < TOTAL_STEPS ? (
               <Button
                 size="small"
                 variant="contained"
-                onClick={() => setStep((prev) => Math.min(2, prev + 1))}
+                onClick={() => goToStep(step + 1)}
               >
                 {i18n("welcome_next")}
               </Button>
@@ -487,7 +506,7 @@ export default function Welcome() {
                 {i18n("welcome_finish")}
               </Button>
             )}
-          </div>
+          </footer>
         </main>
       </div>
     </div>
