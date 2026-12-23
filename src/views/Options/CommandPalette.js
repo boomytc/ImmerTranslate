@@ -6,6 +6,7 @@ import CleaningServicesRoundedIcon from "@mui/icons-material/CleaningServicesRou
 import CloudSyncRoundedIcon from "@mui/icons-material/CloudSyncRounded";
 import DarkModeRoundedIcon from "@mui/icons-material/DarkModeRounded";
 import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import ExploreRoundedIcon from "@mui/icons-material/ExploreRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import KeyboardRoundedIcon from "@mui/icons-material/KeyboardRounded";
@@ -16,8 +17,10 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import SegmentRoundedIcon from "@mui/icons-material/SegmentRounded";
 import SelectAllRoundedIcon from "@mui/icons-material/SelectAllRounded";
 import SettingsBrightnessRoundedIcon from "@mui/icons-material/SettingsBrightnessRounded";
+import SmartButtonRoundedIcon from "@mui/icons-material/SmartButtonRounded";
 import SubtitlesRoundedIcon from "@mui/icons-material/SubtitlesRounded";
 import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
+import ApiProviderIcon from "../../components/ApiProviderIcon";
 import { useI18n } from "../../hooks/I18n";
 import { useSetting } from "../../hooks/Setting";
 import { useRules } from "../../hooks/Rules";
@@ -32,6 +35,9 @@ import {
 } from "../../config";
 import { tryClearCaches } from "../../libs/cache";
 
+const INITIAL_GROUP_LIMIT = 4;
+const UNTRUNCATED_GROUP_IDS = new Set(["pages", "actions", "settings"]);
+
 /**
  * 设置中心全局命令面板（Cmd/Ctrl + K）。
  */
@@ -45,6 +51,7 @@ export default function CommandPalette({ open, onClose }) {
   const { prompts = [] } = usePromptList();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [expandedGroups, setExpandedGroups] = useState({});
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
@@ -52,6 +59,7 @@ export default function CommandPalette({ open, onClose }) {
     if (!open) return undefined;
     setQuery("");
     setActiveIndex(0);
+    setExpandedGroups({});
     const frameId = requestAnimationFrame(() => inputRef.current?.focus());
     return () => cancelAnimationFrame(frameId);
   }, [open]);
@@ -59,60 +67,39 @@ export default function CommandPalette({ open, onClose }) {
   const groups = useMemo(() => {
     const pages = [
       {
-        id: "page-overview",
-        label: i18n("options_overview"),
-        keywords: "overview general 概览 通用",
+        id: "page-general",
+        label: i18n("options_general"),
+        keywords: "general overview language theme 常规 通用 概览 语言 外观",
         Icon: TuneRoundedIcon,
         action: () => navigate("/"),
       },
       {
+        id: "page-fab",
+        label: i18n("options_fab"),
+        keywords: "fab float button 悬浮按钮 悬浮球 大小 不透明度 半隐藏",
+        Icon: SmartButtonRoundedIcon,
+        action: () => navigate("/fab"),
+      },
+      {
         id: "page-styles",
-        label: i18n("options_appearance"),
-        keywords: "appearance style theme 外观 样式 主题",
+        label: i18n("text_style"),
+        keywords: "appearance style css 译文样式 外观 样式",
         Icon: PaletteRoundedIcon,
         action: () => navigate("/styles"),
       },
       {
-        id: "page-rules",
-        label: i18n("options_web_translation"),
-        keywords: "rules web 规则 网页翻译",
-        Icon: LanguageRoundedIcon,
-        action: () => navigate("/rules"),
-      },
-      {
-        id: "page-tranbox",
-        label: i18n("selection_translate"),
-        keywords: "selection tranbox dict 划词 词典",
-        Icon: SelectAllRoundedIcon,
-        action: () => navigate("/tranbox"),
-      },
-      {
-        id: "page-hover",
-        label: i18n("paragraph_translate"),
-        keywords: "hover paragraph bubble 段落 悬停 气泡",
-        Icon: SegmentRoundedIcon,
-        action: () => navigate("/mousehover"),
-      },
-      {
-        id: "page-input",
-        label: i18n("input_translate"),
-        keywords: "input typing dot 输入框 连击",
-        Icon: KeyboardRoundedIcon,
-        action: () => navigate("/input"),
-      },
-      {
-        id: "page-subtitle",
-        label: i18n("subtitle_translate"),
-        keywords: "subtitle youtube x twitter video 字幕 双语",
-        Icon: SubtitlesRoundedIcon,
-        action: () => navigate("/subtitle"),
-      },
-      {
         id: "page-apis",
         label: i18n("options_translation_services"),
-        keywords: "api service key model 服务 密钥 模型",
+        keywords: "api service key model 翻译服务 服务 密钥 模型",
         Icon: ApiRoundedIcon,
         action: () => navigate("/apis"),
+      },
+      {
+        id: "page-rules",
+        label: i18n("options_site_rules"),
+        keywords: "rules web site 网站规则 规则 网页翻译",
+        Icon: LanguageRoundedIcon,
+        action: () => navigate("/rules"),
       },
       {
         id: "page-prompts",
@@ -122,9 +109,37 @@ export default function CommandPalette({ open, onClose }) {
         action: () => navigate("/prompts"),
       },
       {
+        id: "page-tranbox",
+        label: i18n("options_selection_panel"),
+        keywords: "selection tranbox panel dict 划词面板 划词 词典",
+        Icon: SelectAllRoundedIcon,
+        action: () => navigate("/tranbox"),
+      },
+      {
+        id: "page-input",
+        label: i18n("input_translate"),
+        keywords: "input typing dot 输入框 连击",
+        Icon: KeyboardRoundedIcon,
+        action: () => navigate("/input"),
+      },
+      {
+        id: "page-hover",
+        label: i18n("paragraph_translate"),
+        keywords: "hover paragraph bubble 段落 悬停 气泡",
+        Icon: SegmentRoundedIcon,
+        action: () => navigate("/mousehover"),
+      },
+      {
+        id: "page-subtitle",
+        label: i18n("subtitle_translate"),
+        keywords: "subtitle youtube x twitter video 字幕 双语",
+        Icon: SubtitlesRoundedIcon,
+        action: () => navigate("/subtitle"),
+      },
+      {
         id: "page-sync",
         label: i18n("options_data_sync"),
-        keywords: "sync backup webdav gist 同步 备份",
+        keywords: "sync backup webdav gist 同步 备份 加密口令",
         Icon: CloudSyncRoundedIcon,
         action: () => navigate("/sync"),
       },
@@ -139,18 +154,10 @@ export default function CommandPalette({ open, onClose }) {
 
     const settingItems = [
       {
-        id: "set-fab",
-        label: i18n("settings_group_fab"),
-        meta: i18n("options_overview"),
-        keywords: "fab float 悬浮球 大小 不透明度 半隐藏",
-        Icon: TuneRoundedIcon,
-        action: () => navigate("/", { state: { highlightSetting: "fab" } }),
-      },
-      {
         id: "set-blacklist",
         label: i18n("settings_group_blacklist_cache"),
-        meta: i18n("options_overview"),
-        keywords: "blacklist cache csp orilist 黑名单 缓存",
+        meta: i18n("options_general"),
+        keywords: "blacklist cache csp orilist 黑名单 缓存 跨域",
         Icon: TuneRoundedIcon,
         action: () =>
           navigate("/", { state: { highlightSetting: "blacklist" } }),
@@ -158,7 +165,7 @@ export default function CommandPalette({ open, onClose }) {
       {
         id: "set-backup",
         label: i18n("backup_and_restore"),
-        meta: i18n("options_overview"),
+        meta: i18n("options_general"),
         keywords: "import export backup json 导入 导出 备份",
         Icon: TuneRoundedIcon,
         action: () => navigate("/", { state: { highlightSetting: "backup" } }),
@@ -166,7 +173,7 @@ export default function CommandPalette({ open, onClose }) {
       {
         id: "set-shortcuts",
         label: i18n("options_shortcuts"),
-        meta: i18n("options_overview"),
+        meta: i18n("options_general"),
         keywords: "shortcut hotkey 快捷键",
         Icon: KeyboardRoundedIcon,
         action: () =>
@@ -181,7 +188,9 @@ export default function CommandPalette({ open, onClose }) {
         label: name,
         meta: api.model || api.apiType,
         keywords: `${name} ${api.apiType} ${api.model || ""} service 服务`,
-        Icon: ApiRoundedIcon,
+        renderIcon: () => (
+          <ApiProviderIcon apiType={api.apiType} size={18} imageSize={14} />
+        ),
         action: () =>
           navigate("/apis", { state: { selectApiSlug: api.apiSlug } }),
       };
@@ -193,7 +202,7 @@ export default function CommandPalette({ open, onClose }) {
         id: `rule-${rule.pattern}`,
         label: rule.pattern,
         meta: i18n("personal_rules"),
-        keywords: `${rule.pattern} rule 规则`,
+        keywords: `${rule.pattern} rule 规则 域名`,
         Icon: LanguageRoundedIcon,
         action: () =>
           navigate("/rules", { state: { selectRulePattern: rule.pattern } }),
@@ -295,15 +304,30 @@ export default function CommandPalette({ open, onClose }) {
   const filteredGroups = useMemo(() => {
     if (!normalizedQuery) {
       return groups
-        .map((group) => ({
-          ...group,
-          items:
-            group.id === "pages" ||
-            group.id === "actions" ||
-            group.id === "settings"
-              ? group.items
-              : group.items.slice(0, 4),
-        }))
+        .map((group) => {
+          const shouldTruncate =
+            !UNTRUNCATED_GROUP_IDS.has(group.id) &&
+            !expandedGroups[group.id] &&
+            group.items.length > INITIAL_GROUP_LIMIT;
+          if (!shouldTruncate) return group;
+          return {
+            ...group,
+            items: [
+              ...group.items.slice(0, INITIAL_GROUP_LIMIT),
+              {
+                id: `expand-${group.id}`,
+                label: i18n("cmdk_show_all").replace(
+                  "{count}",
+                  String(group.items.length)
+                ),
+                Icon: ExpandMoreRoundedIcon,
+                isExpandAction: true,
+                action: () =>
+                  setExpandedGroups((prev) => ({ ...prev, [group.id]: true })),
+              },
+            ],
+          };
+        })
         .filter((group) => group.items.length > 0);
     }
     return groups
@@ -316,7 +340,7 @@ export default function CommandPalette({ open, onClose }) {
         ),
       }))
       .filter((group) => group.items.length > 0);
-  }, [groups, normalizedQuery]);
+  }, [expandedGroups, groups, i18n, normalizedQuery]);
 
   const flatItems = useMemo(
     () => filteredGroups.flatMap((group) => group.items),
@@ -328,6 +352,12 @@ export default function CommandPalette({ open, onClose }) {
   }, [normalizedQuery]);
 
   useEffect(() => {
+    if (flatItems.length > 0 && activeIndex >= flatItems.length) {
+      setActiveIndex(flatItems.length - 1);
+    }
+  }, [activeIndex, flatItems.length]);
+
+  useEffect(() => {
     if (!open) return;
     const node = listRef.current?.querySelector(
       `[data-cmdk-index="${activeIndex}"]`
@@ -337,6 +367,10 @@ export default function CommandPalette({ open, onClose }) {
 
   const runItem = (item) => {
     if (!item) return;
+    if (item.isExpandAction) {
+      item.action();
+      return;
+    }
     onClose();
     void item.action();
   };
@@ -434,11 +468,15 @@ export default function CommandPalette({ open, onClose }) {
                     data-cmdk-index={itemIndex}
                     className={`kt-cmdk-item ${
                       active ? "kt-cmdk-item--active" : ""
-                    }`.trim()}
+                    } ${item.isExpandAction ? "kt-cmdk-item--expand" : ""}`.trim()}
                     onMouseEnter={() => setActiveIndex(itemIndex)}
                     onClick={() => runItem(item)}
                   >
-                    <Icon aria-hidden="true" />
+                    {item.renderIcon ? (
+                      item.renderIcon()
+                    ) : (
+                      <Icon aria-hidden="true" />
+                    )}
                     <span>{item.label}</span>
                     {item.meta && (
                       <span className="kt-cmdk-item__meta">{item.meta}</span>

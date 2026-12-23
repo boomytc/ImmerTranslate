@@ -6,10 +6,11 @@ import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import KeyboardRoundedIcon from "@mui/icons-material/KeyboardRounded";
 import LanguageRoundedIcon from "@mui/icons-material/LanguageRounded";
-import SegmentRoundedIcon from "@mui/icons-material/SegmentRounded";
 import PaletteRoundedIcon from "@mui/icons-material/PaletteRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import SegmentRoundedIcon from "@mui/icons-material/SegmentRounded";
 import SelectAllRoundedIcon from "@mui/icons-material/SelectAllRounded";
+import SmartButtonRoundedIcon from "@mui/icons-material/SmartButtonRounded";
 import SubtitlesRoundedIcon from "@mui/icons-material/SubtitlesRounded";
 import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import { NavLink } from "react-router-dom";
@@ -35,38 +36,41 @@ export default function Navigator({
         id: "general",
         label: i18n("options_group_general"),
         items: [
-          ["overview", i18n("options_overview"), "/", TuneRoundedIcon],
-          [
-            "appearance",
-            i18n("options_appearance"),
-            "/styles",
-            PaletteRoundedIcon,
-          ],
+          ["general", i18n("options_general"), "/", TuneRoundedIcon],
+          ["fab", i18n("options_fab"), "/fab", SmartButtonRoundedIcon],
+          ["styles", i18n("text_style"), "/styles", PaletteRoundedIcon],
         ],
       },
       {
-        id: "scenarios",
-        label: i18n("options_group_scenarios"),
+        id: "translation",
+        label: i18n("options_group_translation"),
         items: [
           [
-            "web",
-            i18n("options_web_translation"),
-            "/rules",
-            LanguageRoundedIcon,
+            "apis",
+            i18n("options_translation_services"),
+            "/apis",
+            ApiRoundedIcon,
+          ],
+          ["rules", i18n("options_site_rules"), "/rules", LanguageRoundedIcon],
+          [
+            "prompts",
+            i18n("prompt_management"),
+            "/prompts",
+            DescriptionRoundedIcon,
           ],
           [
             "selection",
-            i18n("selection_translate"),
+            i18n("options_selection_panel"),
             "/tranbox",
             SelectAllRoundedIcon,
           ],
+          ["input", i18n("input_translate"), "/input", KeyboardRoundedIcon],
           [
             "hover",
             i18n("paragraph_translate"),
             "/mousehover",
             SegmentRoundedIcon,
           ],
-          ["input", i18n("input_translate"), "/input", KeyboardRoundedIcon],
           [
             "subtitle",
             i18n("subtitle_translate"),
@@ -76,28 +80,11 @@ export default function Navigator({
         ],
       },
       {
-        id: "services",
-        label: i18n("options_group_services"),
-        items: [
-          [
-            "apis",
-            i18n("options_translation_services"),
-            "/apis",
-            ApiRoundedIcon,
-          ],
-          [
-            "prompts",
-            i18n("prompt_management"),
-            "/prompts",
-            DescriptionRoundedIcon,
-          ],
-        ],
-      },
-      {
-        id: "data",
-        label: i18n("options_group_data"),
+        id: "system",
+        label: i18n("options_group_system"),
         items: [
           ["sync", i18n("options_data_sync"), "/sync", CloudSyncRoundedIcon],
+          ["about", i18n("about"), "/about", InfoRoundedIcon],
         ],
       },
     ],
@@ -196,21 +183,6 @@ export default function Navigator({
           );
         })}
       </nav>
-      <footer className="kt-options-sidebar__footer">
-        <NavLink
-          className="kt-options-nav__link"
-          to="/about"
-          onClick={compact ? () => onClose?.(false) : undefined}
-        >
-          <InfoRoundedIcon aria-hidden="true" />
-          <span>{i18n("about")}</span>
-        </NavLink>
-        {process.env.REACT_APP_VERSION && (
-          <span className="kt-options-sidebar__version">
-            {`v${process.env.REACT_APP_VERSION}`}
-          </span>
-        )}
-      </footer>
     </aside>
   );
 }

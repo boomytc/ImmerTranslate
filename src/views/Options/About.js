@@ -1,4 +1,6 @@
+import { Link as RouterLink } from "react-router-dom";
 import Button from "@mui/material/Button";
+import ExploreRoundedIcon from "@mui/icons-material/ExploreRounded";
 import GitHubIcon from "@mui/icons-material/GitHub";
 import Logo from "../../components/Logo";
 import { useI18n } from "../../hooks/I18n";
@@ -52,6 +54,14 @@ export default function About() {
           rel="noopener noreferrer"
         >
           {i18n("view_github_repo")}
+        </Button>
+        <Button
+          component={RouterLink}
+          to="/welcome"
+          variant="text"
+          startIcon={<ExploreRoundedIcon fontSize="small" />}
+        >
+          {i18n("cmdk_action_welcome")}
         </Button>
       </div>
     </section>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import TextField from "@mui/material/TextField";
 import { useI18n } from "../../hooks/I18n";
-import { SETTINGS_FONT_SIZE } from "./typography";
+import { M3_TEXT_BODY } from "../../styles/m3";
 
 function validateCodeText(text, mode, i18n) {
   const trimmed = String(text || "").trim();
@@ -114,7 +114,7 @@ export default function CodeField({
         ...InputProps,
         sx: {
           fontFamily: "var(--kt-font-mono)",
-          fontSize: SETTINGS_FONT_SIZE,
+          fontSize: M3_TEXT_BODY,
           ...(InputProps?.sx || {}),
         },
       }}

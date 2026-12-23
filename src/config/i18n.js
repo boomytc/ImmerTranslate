@@ -905,11 +905,11 @@ export const I18N = {
     en: `Toggle translation shortcut`,
   },
   hide_fab_button: {
-    zh: `悬浮球显示`,
-    en: `Floating button`,
+    zh: `显示悬浮按钮`,
+    en: `Show floating button`,
   },
   fab_global_switch: {
-    zh: `全局悬浮球`,
+    zh: `全局悬浮按钮`,
     en: `Global floating button`,
   },
   hide_fab_on_site: {
@@ -921,11 +921,11 @@ export const I18N = {
     en: `Show on this site`,
   },
   fab_shown_on_site_toast: {
-    zh: `已在此网站显示悬浮球`,
+    zh: `已在此网站显示悬浮按钮`,
     en: `Floating button visible on this site`,
   },
   fab_hidden_on_site_toast: {
-    zh: `已在此网站隐藏悬浮球`,
+    zh: `已在此网站隐藏悬浮按钮`,
     en: `Floating button hidden on this site`,
   },
   fab_undo: {
@@ -937,19 +937,19 @@ export const I18N = {
     en: `Site translation policy`,
   },
   fab_hidden_sites: {
-    zh: `全局显示时隐藏的网站`,
-    en: `Sites hidden while the button is shown globally`,
+    zh: `在以下网站隐藏`,
+    en: `Hide on these sites`,
   },
   fab_shown_sites: {
-    zh: `全局隐藏时显示的网站`,
-    en: `Sites shown while the button is hidden globally`,
+    zh: `仅在以下网站显示`,
+    en: `Only show on these sites`,
   },
   input_dot_switch: {
     zh: `输入框翻译图标`,
     en: `Input translation icon`,
   },
   fab_click_action: {
-    zh: `单击悬浮球动作`,
+    zh: `单击悬浮按钮`,
     en: `Single-click floating button`,
   },
   fab_click_menu: {
@@ -985,7 +985,7 @@ export const I18N = {
     en: `Save this site rule`,
   },
   domain: {
-    zh: `网域`,
+    zh: `域名`,
     en: `Domain`,
   },
   global_rule: {
@@ -1085,16 +1085,20 @@ export const I18N = {
     en: `Remove from blacklist`,
   },
   disabled_orilist: {
-    zh: `禁用 Origin 名单`,
-    en: `Disabled Origin list`,
+    zh: `允许跨域请求网站`,
+    en: `Allow cross-origin sites`,
+  },
+  disabled_orilist_helper: {
+    zh: `放宽跨域 Origin 请求限制，解决部分网站翻译请求被拦截的问题。支持 * 通配符，例如 https://example.com/*。`,
+    en: `Relax cross-origin (Origin) restrictions when a site blocks translation requests. Supports * wildcards such as https://example.com/*.`,
   },
   disabled_csplist: {
-    zh: `禁用 CSP 名单`,
-    en: `Disabled CSP list`,
+    zh: `放宽页面安全策略网站`,
+    en: `Relax page security policy sites`,
   },
   disabled_csplist_helper: {
-    zh: `通过调整 CSP 策略，使部分页面能够注入 JS、CSS 或媒体资源。请仅在了解相关风险后使用。`,
-    en: `Adjusts CSP headers so selected pages allow JS, CSS, or media injection. Use with caution if you understand the security trade-offs.`,
+    zh: `放宽页面的内容安全策略（CSP），使扩展能够注入脚本、样式或媒体资源；请仅在了解风险后使用。支持 * 通配符。`,
+    en: `Relax Content Security Policy (CSP) headers so the extension can inject scripts, styles, or media. Use only if you understand the security trade-offs. Supports * wildcards.`,
   },
   skip_langs: {
     zh: `不翻译的语言`,
@@ -1248,41 +1252,41 @@ export const I18N = {
     zh: `翻译此页`,
     en: `Translate this page`,
   },
-  options_overview: {
-    zh: `概览`,
-    en: `Overview`,
+  options_general: {
+    zh: `常规设置`,
+    en: `General`,
   },
-  options_appearance: {
-    zh: `外观与样式`,
-    en: `Appearance & styles`,
+  options_fab: {
+    zh: `悬浮按钮`,
+    en: `Floating button`,
   },
-  options_web_translation: {
-    zh: `网页翻译`,
-    en: `Web translation`,
+  options_site_rules: {
+    zh: `网站规则`,
+    en: `Site rules`,
+  },
+  options_selection_panel: {
+    zh: `划词面板`,
+    en: `Selection panel`,
   },
   options_translation_services: {
     zh: `翻译服务`,
-    en: `Translation services`,
+    en: `Translation service`,
   },
   options_data_sync: {
     zh: `数据同步`,
     en: `Data sync`,
   },
   options_group_general: {
-    zh: `通用`,
-    en: `General`,
+    zh: `常规与界面`,
+    en: `General & appearance`,
   },
-  options_group_scenarios: {
-    zh: `翻译场景`,
-    en: `Translation scenarios`,
+  options_group_translation: {
+    zh: `翻译能力`,
+    en: `Translation`,
   },
-  options_group_services: {
-    zh: `服务与接口`,
-    en: `Services & APIs`,
-  },
-  options_group_data: {
-    zh: `数据`,
-    en: `Data`,
+  options_group_system: {
+    zh: `系统`,
+    en: `System`,
   },
   options_search: {
     zh: `在设置中搜索`,
@@ -1295,10 +1299,6 @@ export const I18N = {
   options_close_navigation: {
     zh: `关闭设置导航`,
     en: `Close settings navigation`,
-  },
-  settings_interface_theme: {
-    zh: `界面主题`,
-    en: `Interface theme`,
   },
   settings_appearance_mode: {
     zh: `外观模式`,

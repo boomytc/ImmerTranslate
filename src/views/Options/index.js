@@ -8,12 +8,12 @@ import {
 import About from "./About";
 import Rules from "./Rules";
 import Setting from "./Setting";
+import FabSetting from "./FabSetting";
 import Layout from "./Layout";
 import SyncSetting from "./SyncSetting";
 import { SettingProvider } from "../../hooks/Setting";
 import { useI18n } from "../../hooks/I18n";
 import M3Theme from "../../hooks/M3Theme";
-import ThemeProvider from "./OptionsTheme";
 import { useEffect, useRef, useState } from "react";
 import { AlertProvider } from "../../hooks/Alert";
 import { ConfirmProvider } from "../../hooks/Confirm";
@@ -218,7 +218,7 @@ export default function Options() {
 
   return (
     <SettingProvider context="options">
-      <ThemeProvider>
+      <M3Theme standaloneRoot>
         <HashRouter>
           <OptionsContent
             pendingKeys={pendingKeys}
@@ -232,6 +232,7 @@ export default function Options() {
                   <Route path="/welcome" element={<Welcome />} />
                   <Route path="/" element={<Layout />}>
                     <Route index element={<Setting />} />
+                    <Route path="fab" element={<FabSetting />} />
                     <Route path="rules" element={<Rules />} />
                     <Route path="styles" element={<StylesSetting />} />
                     <Route path="input" element={<InputSetting />} />
@@ -249,7 +250,7 @@ export default function Options() {
             </AlertProvider>
           </OptionsContent>
         </HashRouter>
-      </ThemeProvider>
+      </M3Theme>
     </SettingProvider>
   );
 }

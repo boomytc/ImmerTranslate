@@ -8,7 +8,7 @@ import { useMediaQueryMatch } from "../../hooks/MediaQuery";
 import { OPTIONS_STYLES } from "./styles";
 import { normalizeOptionsPath } from "./paths";
 
-const WIDE_PAGE_PATHS = new Set(["/apis", "/prompts"]);
+const WIDE_PAGE_PATHS = new Set(["/apis", "/prompts", "/styles", "/subtitle"]);
 
 const isWideOptionsPage = (pathname) =>
   WIDE_PAGE_PATHS.has(normalizeOptionsPath(pathname));
@@ -191,15 +191,16 @@ export default function Layout() {
 
   const pageTitle = useMemo(() => {
     const pages = {
-      "/": i18n("options_overview"),
-      "/styles": i18n("options_appearance"),
-      "/rules": i18n("options_web_translation"),
-      "/tranbox": i18n("selection_translate"),
-      "/mousehover": i18n("paragraph_translate"),
-      "/input": i18n("input_translate"),
-      "/subtitle": i18n("subtitle_translate"),
+      "/": i18n("options_general"),
+      "/fab": i18n("options_fab"),
+      "/styles": i18n("text_style"),
       "/apis": i18n("options_translation_services"),
+      "/rules": i18n("options_site_rules"),
       "/prompts": i18n("prompt_management"),
+      "/tranbox": i18n("options_selection_panel"),
+      "/input": i18n("input_translate"),
+      "/mousehover": i18n("paragraph_translate"),
+      "/subtitle": i18n("subtitle_translate"),
       "/sync": i18n("options_data_sync"),
       "/about": i18n("about"),
     };

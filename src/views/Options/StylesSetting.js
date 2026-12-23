@@ -23,7 +23,6 @@ import {
   useAllTextStyles,
   useStyleList,
 } from "../../hooks/CustomStyles";
-import { normalizeUiLang } from "../../config/i18n";
 import { OPT_STYLE_FUN } from "../../config/styles";
 import { useSetting } from "../../hooks/Setting";
 import { useSystemDarkPreference } from "../../hooks/SystemColorScheme";
@@ -42,8 +41,6 @@ import {
 } from "./subtitleStyleUtils";
 import {
   SettingsAdvanced,
-  SettingsCard,
-  SettingsRow,
   SettingsSection,
   SettingsSegmented,
 } from "./SettingsCard";
@@ -254,11 +251,6 @@ function VisualStyleBuilder({ styleCode = "", onChangeCode }) {
   );
 }
 
-const UI_LANGUAGE_OPTIONS = [
-  { value: "zh", label: "中文" },
-  { value: "en", label: "English" },
-];
-
 function StyleRailItem({ styleItem, selected, onSelect }) {
   const i18n = useI18n();
   const sampleClass = useMemo(
@@ -460,7 +452,7 @@ function StyleEditor({
 export default function StylesSetting() {
   const i18n = useI18n();
   const location = useLocation();
-  const { setting, updateSetting } = useSetting();
+  const { setting } = useSetting();
   const { addStyle, deleteStyle, updateStyle } = useStyleList();
   const { builtinStyles, customStyles, allTextStyles } = useAllTextStyles();
   const recommendedBuiltins = useMemo(
@@ -569,37 +561,10 @@ export default function StylesSetting() {
     addStyle(template);
   };
 
-  const darkMode = setting.darkMode || "auto";
-  const uiLang = normalizeUiLang(setting.uiLang);
   const previewColors = resolveM3Colors(previewBg);
 
   return (
     <Box>
-      <SettingsSection title={i18n("settings_interface_theme")}>
-        <SettingsCard>
-          <SettingsRow label={i18n("ui_lang")}>
-            <SettingsSegmented
-              value={uiLang}
-              label={i18n("ui_lang")}
-              onChange={(value) => updateSetting({ uiLang: value })}
-              items={UI_LANGUAGE_OPTIONS}
-            />
-          </SettingsRow>
-          <SettingsRow label={i18n("settings_appearance_mode")}>
-            <SettingsSegmented
-              value={darkMode}
-              label={i18n("settings_appearance_mode")}
-              onChange={(value) => updateSetting({ darkMode: value })}
-              items={[
-                { value: "light", label: i18n("settings_theme_light") },
-                { value: "dark", label: i18n("settings_theme_dark") },
-                { value: "auto", label: i18n("settings_theme_system") },
-              ]}
-            />
-          </SettingsRow>
-        </SettingsCard>
-      </SettingsSection>
-
       <SettingsSection
         title={i18n("settings_translation_styles")}
         action={

@@ -258,6 +258,8 @@ export default function M3Select({
   placeholder = "",
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
+  multiple = false,
   disabled = false,
   searchable = false,
   searchPlaceholder = "Search…",
@@ -282,9 +284,21 @@ export default function M3Select({
   const [placement, setPlacement] = useState("bottom");
 
   const normalized = useMemo(() => normalizeOptions(options), [options]);
+  const selectedValues = useMemo(
+    () => (multiple ? (Array.isArray(value) ? value : []) : []),
+    [multiple, value]
+  );
   const selectedOption = useMemo(
-    () => normalized.find((item) => item.value === value) || null,
-    [normalized, value]
+    () =>
+      multiple ? null : normalized.find((item) => item.value === value) || null,
+    [multiple, normalized, value]
+  );
+  const selectedOptions = useMemo(
+    () =>
+      multiple
+        ? normalized.filter((item) => selectedValues.includes(item.value))
+        : [],
+    [multiple, normalized, selectedValues]
   );
 
   const filtered = useMemo(() => {
@@ -379,7 +393,9 @@ export default function M3Select({
   useEffect(() => {
     if (!open) return undefined;
     const initialIndex = filtered.findIndex(
-      (item) => !item.disabled && item.value === value
+      (item) =>
+        !item.disabled &&
+        (multiple ? selectedValues.includes(item.value) : item.value === value)
     );
     const firstEnabled = filtered.findIndex((item) => !item.disabled);
     setActiveIndex(initialIndex >= 0 ? initialIndex : firstEnabled);
@@ -434,6 +450,14 @@ export default function M3Select({
 
   const commitOption = (option) => {
     if (!option || option.disabled) return;
+    if (multiple) {
+      const exists = selectedValues.includes(option.value);
+      const nextValues = exists
+        ? selectedValues.filter((item) => item !== option.value)
+        : [...selectedValues, option.value];
+      onChange?.(nextValues);
+      return;
+    }
     onChange?.(option.value);
     closeMenu(true);
   };
@@ -467,9 +491,16 @@ export default function M3Select({
     }
   };
 
+  const hasSelection = multiple
+    ? selectedValues.length > 0
+    : Boolean(selectedOption);
   const displayLabel = renderValue
-    ? renderValue(selectedOption)
-    : selectedOption?.label || placeholder;
+    ? renderValue(multiple ? selectedOptions : selectedOption)
+    : multiple
+      ? selectedOptions.length > 0
+        ? selectedOptions.map((item) => item.label).join(", ")
+        : placeholder
+      : selectedOption?.label || placeholder;
 
   const portalTarget =
     typeof document !== "undefined"
@@ -506,6 +537,7 @@ export default function M3Select({
       <ul
         id={listboxId}
         role="listbox"
+        aria-multiselectable={multiple ? "true" : undefined}
         className="kt-m3-select__list"
         tabIndex={-1}
       >
@@ -523,7 +555,9 @@ export default function M3Select({
                 <div className="kt-m3-select__group">{section.label}</div>
               )}
               {section.items.map(({ option, flatIndex }) => {
-                const selected = option.value === value;
+                const selected = multiple
+                  ? selectedValues.includes(option.value)
+                  : option.value === value;
                 const active = flatIndex === activeIndex;
                 return (
                   <div
@@ -583,20 +617,21 @@ export default function M3Select({
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
         className="kt-m3-select__trigger"
         onClick={() => {
           if (!disabled) setOpen((prev) => !prev);
         }}
         onKeyDown={handleKeyDown}
       >
-        {selectedOption?.icon && (
+        {!multiple && selectedOption?.icon && (
           <span className="kt-m3-select__icon" aria-hidden="true">
             {selectedOption.icon}
           </span>
         )}
         <span
           className={`kt-m3-select__label ${
-            !selectedOption && placeholder
+            !hasSelection && placeholder
               ? "kt-m3-select__label--placeholder"
               : ""
           }`.trim()}

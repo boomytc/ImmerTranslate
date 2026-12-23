@@ -4,26 +4,47 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Box from "@mui/material/Box";
 import ListItem from "@mui/material/ListItem";
-import MenuItem from "@mui/material/MenuItem";
 import Slider from "@mui/material/Slider";
 import Switch from "@mui/material/Switch";
-import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import M3Select from "../../components/M3Select";
 import { useI18n } from "../../hooks/I18n";
 import { formatLanguageOptionName } from "../../libs/language";
 
 const SettingsRowContext = createContext(null);
+
+const INTERACTIVE_TARGET_SELECTOR =
+  'a, button, input, label, select, textarea, [role="switch"], [role="combobox"], .kt-field-help-trigger';
+
+export function FieldHelpTooltip({ title, label }) {
+  if (!title) return null;
+  return (
+    <Tooltip title={title} arrow placement="top" enterTouchDelay={0}>
+      <button
+        type="button"
+        className="kt-field-help-trigger"
+        aria-label={label ? `${label}: ${title}` : title}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <HelpOutlineRoundedIcon aria-hidden="true" />
+      </button>
+    </Tooltip>
+  );
+}
 
 export function SettingsSection({
   title,
@@ -58,6 +79,9 @@ export function SettingsCard({ children, className = "" }) {
 export function SettingsRow({
   label,
   description,
+  tooltip,
+  onClick,
+  actionLabel,
   children,
   stacked = false,
   className = "",
@@ -72,6 +96,33 @@ export function SettingsRow({
   const hasNativeInputControl = Boolean(
     singleChild && singleChild.type === SettingsSwitch
   );
+  const switchDisabled = Boolean(
+    hasNativeInputControl && singleChild.props?.disabled
+  );
+  const isSwitchRowInteractive = hasNativeInputControl && !switchDisabled;
+  const isClickableRow = typeof onClick === "function";
+  const isInteractive = isSwitchRowInteractive || isClickableRow;
+
+  const handleRowClick = (event) => {
+    if (isClickableRow) {
+      if (event.target.closest(INTERACTIVE_TARGET_SELECTOR)) return;
+      onClick(event);
+      return;
+    }
+    if (isSwitchRowInteractive) {
+      if (event.target.closest(INTERACTIVE_TARGET_SELECTOR)) return;
+      singleChild.props?.onChange?.(!Boolean(singleChild.props?.checked));
+    }
+  };
+
+  const handleRowKeyDown = (event) => {
+    if (!isClickableRow) return;
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onClick(event);
+    }
+  };
 
   return (
     <SettingsRowContext.Provider
@@ -84,22 +135,37 @@ export function SettingsRow({
     >
       <ListItem
         disableGutters
-        className={`kt-settings-row ${stacked ? "kt-settings-row--stacked" : ""} ${className}`.trim()}
+        role={isClickableRow ? "button" : undefined}
+        tabIndex={isClickableRow ? 0 : undefined}
+        aria-label={isClickableRow ? actionLabel : undefined}
+        onClick={isInteractive ? handleRowClick : undefined}
+        onKeyDown={isClickableRow ? handleRowKeyDown : undefined}
+        className={`kt-settings-row ${stacked ? "kt-settings-row--stacked" : ""} ${
+          isInteractive ? "kt-settings-row--interactive" : ""
+        } ${className}`.trim()}
       >
         <div className="kt-settings-row__copy">
-          {hasNativeInputControl ? (
-            <label
-              id={labelId}
-              htmlFor={controlId}
-              className="kt-settings-row__label"
-            >
-              {label}
-            </label>
-          ) : (
-            <span id={labelId} className="kt-settings-row__label">
-              {label}
-            </span>
-          )}
+          <div className="kt-settings-row__label-wrap">
+            {hasNativeInputControl ? (
+              <label
+                id={labelId}
+                htmlFor={controlId}
+                className="kt-settings-row__label"
+              >
+                {label}
+              </label>
+            ) : (
+              <span id={labelId} className="kt-settings-row__label">
+                {label}
+              </span>
+            )}
+            {tooltip && (
+              <FieldHelpTooltip
+                title={tooltip}
+                label={typeof label === "string" ? label : undefined}
+              />
+            )}
+          </div>
           {description && (
             <span id={descId} className="kt-settings-row__desc">
               {description}
@@ -238,68 +304,64 @@ export function SettingsSelect({
   multiple = false,
   disabled = false,
   emptyLabel,
+  searchable,
+  placeholder,
+  className = "",
 }) {
   const i18n = useI18n();
   const rowContext = useContext(SettingsRowContext);
-  const normalizedOptions = options.map((option) =>
-    Array.isArray(option)
-      ? {
-          value: option[0],
-          label:
-            option[0] === "auto"
-              ? i18n("auto_detect")
-              : formatLanguageOptionName(option[1]),
-        }
-      : option
+  const normalizedOptions = useMemo(
+    () =>
+      (options || []).map((option) =>
+        Array.isArray(option)
+          ? {
+              value: option[0],
+              label:
+                option[0] === "auto"
+                  ? i18n("auto_detect")
+                  : formatLanguageOptionName(option[1]),
+            }
+          : option
+      ),
+    [i18n, options]
   );
-  const placeholderText = emptyLabel ?? i18n("not_set");
+  const placeholderText = placeholder ?? emptyLabel ?? i18n("not_set");
+  const isSearchable =
+    typeof searchable === "boolean"
+      ? searchable
+      : normalizedOptions.length > 12;
+
+  const renderMultipleValue = useMemo(() => {
+    if (!multiple) return undefined;
+    return () => {
+      const list = Array.isArray(value) ? value : [];
+      if (list.length === 0) return placeholderText;
+      return list
+        .map((item) => {
+          const found = normalizedOptions.find((opt) => opt.value === item);
+          return (found?.label || String(item)).split(" - ")[0];
+        })
+        .join(", ");
+    };
+  }, [multiple, normalizedOptions, placeholderText, value]);
 
   return (
-    <TextField
-      select
-      hiddenLabel
-      size="small"
-      variant="filled"
-      className="kt-settings-select"
+    <M3Select
+      className={`kt-settings-select ${className}`.trim()}
       value={value}
+      onChange={onChange}
+      options={normalizedOptions}
+      multiple={multiple}
       disabled={disabled}
-      SelectProps={{
-        multiple,
-        displayEmpty: multiple,
-        renderValue: multiple
-          ? (selected) => {
-              const list = Array.isArray(selected) ? selected : [];
-              if (list.length === 0) {
-                return (
-                  <span className="kt-settings-select__placeholder">
-                    {placeholderText}
-                  </span>
-                );
-              }
-              return list
-                .map((item) => {
-                  const found = normalizedOptions.find(
-                    (opt) => opt.value === item
-                  );
-                  return (found?.label || String(item)).split(" - ")[0];
-                })
-                .join(", ");
-            }
-          : undefined,
-        SelectDisplayProps: {
-          "aria-labelledby": rowContext?.labelId,
-          "aria-describedby": rowContext?.descId,
-        },
-      }}
-      inputProps={{ "aria-label": rowContext ? undefined : label }}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {normalizedOptions.map((normalized) => (
-        <MenuItem key={normalized.value} value={normalized.value}>
-          {normalized.label}
-        </MenuItem>
-      ))}
-    </TextField>
+      placeholder={placeholderText}
+      searchable={isSearchable}
+      searchPlaceholder={i18n("search_placeholder")}
+      emptyText={i18n("no_options_found")}
+      ariaLabel={rowContext ? undefined : label}
+      ariaLabelledBy={rowContext?.labelId}
+      ariaDescribedBy={rowContext?.descId}
+      renderValue={renderMultipleValue}
+    />
   );
 }
 
@@ -311,6 +373,7 @@ export function SettingsRange({
   unit = "",
   label,
   onChange,
+  onInput,
 }) {
   const rowContext = useContext(SettingsRowContext);
   const [draftValue, setDraftValue] = useState(value);
@@ -329,7 +392,11 @@ export function SettingsRange({
         aria-label={rowContext ? undefined : label}
         aria-labelledby={rowContext?.labelId}
         aria-describedby={rowContext?.descId}
-        onChange={(_event, nextValue) => setDraftValue(Number(nextValue))}
+        onChange={(_event, nextValue) => {
+          const numeric = Number(nextValue);
+          setDraftValue(numeric);
+          onInput?.(numeric);
+        }}
         onChangeCommitted={(_event, nextValue) => onChange(Number(nextValue))}
       />
       <Typography

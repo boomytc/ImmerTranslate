@@ -1,11 +1,15 @@
 export const SETTINGS_I18N = {
   fab_appearance: {
-    zh: `悬浮球外观`,
+    zh: `悬浮按钮外观`,
     en: `Floating button appearance`,
   },
+  fab_behavior: {
+    zh: `交互行为`,
+    en: `Behavior`,
+  },
   fab_half_hide: {
-    zh: `悬浮球半隐藏`,
-    en: `Hide half of the floating button`,
+    zh: `边缘半隐藏`,
+    en: `Half-hide at screen edge`,
   },
   fab_half_hide_helper: {
     zh: `空闲时将按钮的一半收进屏幕边缘，交互时完整显示。`,
@@ -22,10 +26,6 @@ export const SETTINGS_I18N = {
   fab_size: {
     zh: `大小`,
     en: `Size`,
-  },
-  fab_size_helper: {
-    zh: `{min}-{max} px · 默认 {default} px`,
-    en: `{min}-{max} px · Default {default} px`,
   },
   api_actions: {
     zh: `接口操作`,
@@ -59,29 +59,45 @@ export const SETTINGS_I18N = {
     zh: `待配置翻译服务`,
     en: `Translation service needed`,
   },
-  overview_ready_title: {
-    zh: `翻译服务已就绪`,
-    en: `Translation ready`,
-  },
-  overview_ready_count: {
-    zh: `{count} 个可用服务`,
-    en: `{count} active`,
-  },
   overview_configure_services: {
-    zh: `去配置服务`,
-    en: `Configure`,
-  },
-  overview_manage_services: {
-    zh: `管理服务`,
-    en: `Manage services`,
-  },
-  options_lang_pair: {
-    zh: `默认语言`,
-    en: `Languages`,
+    zh: `配置服务`,
+    en: `Configure services`,
   },
   backup_and_restore: {
     zh: `备份与恢复`,
     en: `Backup & restore`,
+  },
+  local_backup_file: {
+    zh: `本地备份文件`,
+    en: `Local backup file`,
+  },
+  import_settings: {
+    zh: `导入配置`,
+    en: `Import settings`,
+  },
+  export_settings: {
+    zh: `导出配置`,
+    en: `Export settings`,
+  },
+  log_level_debug: {
+    zh: `调试`,
+    en: `Debug`,
+  },
+  log_level_info: {
+    zh: `信息`,
+    en: `Info`,
+  },
+  log_level_warn: {
+    zh: `警告`,
+    en: `Warn`,
+  },
+  log_level_error: {
+    zh: `错误`,
+    en: `Error`,
+  },
+  log_level_silent: {
+    zh: `静默`,
+    en: `Silent`,
   },
   usage_guide: {
     zh: `使用说明`,
@@ -154,10 +170,6 @@ export const SETTINGS_I18N = {
   subtitle_preview_translation: {
     zh: `双语字幕在不同画面下依然清晰易读。`,
     en: `双语字幕在不同画面下依然清晰易读。`,
-  },
-  settings_group_fab: {
-    zh: `悬浮球`,
-    en: `Floating button`,
   },
   settings_group_blacklist_cache: {
     zh: `黑名单与缓存`,
@@ -260,20 +272,16 @@ export const SETTINGS_I18N = {
     en: `Auto-detect`,
   },
   fab_hidden_sites_helper: {
-    zh: `全局显示悬浮球时生效，支持 *.example.com 匹配子域名。`,
+    zh: `全局显示悬浮按钮时生效，支持 *.example.com 匹配子域名。`,
     en: `Active while shown globally; *.example.com matches subdomains.`,
   },
   fab_shown_sites_helper: {
-    zh: `仅关闭全局悬浮球时生效，支持 *.example.com 匹配子域名。`,
+    zh: `仅关闭全局悬浮按钮时生效，支持 *.example.com 匹配子域名。`,
     en: `Active only while hidden globally; *.example.com matches subdomains.`,
   },
   clear_cache_action_label: {
     zh: `手动清理缓存`,
     en: `Clear translation cache`,
-  },
-  clear_cache_action_helper: {
-    zh: `立即清空本机已缓存的翻译结果，后续翻译将重新请求接口`,
-    en: `Remove all locally cached translations immediately`,
   },
   rules_personal_empty_title: {
     zh: `还没有个人网站规则`,
@@ -363,9 +371,13 @@ export const SETTINGS_I18N = {
     zh: `移除 {name}`,
     en: `Remove {name}`,
   },
-  domain_chip_count: {
-    zh: `{count} 条`,
-    en: `{count} items`,
+  domain_chip_show_more: {
+    zh: `显示其余 {count} 项`,
+    en: `Show {count} more`,
+  },
+  domain_chip_show_less: {
+    zh: `收起`,
+    en: `Show less`,
   },
   domain_chip_clear_all: {
     zh: `清空`,
@@ -591,13 +603,13 @@ export const SETTINGS_I18N = {
     zh: `打开`,
     en: `Open`,
   },
+  cmdk_show_all: {
+    zh: `显示全部 {count} 项`,
+    en: `Show all {count} items`,
+  },
   cmdk_hint_close: {
     zh: `关闭`,
     en: `Close`,
-  },
-  replay_welcome_guide: {
-    zh: `查看引导`,
-    en: `Guide`,
   },
   prompt_var_text: {
     zh: `待翻译原文`,

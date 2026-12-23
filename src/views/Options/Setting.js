@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
-import EditIcon from "@mui/icons-material/Edit";
-import Stack from "@mui/material/Stack";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import Link from "@mui/material/Link";
 import { useSetting } from "../../hooks/Setting";
 import { useI18n } from "../../hooks/I18n";
@@ -30,15 +28,13 @@ import {
   OPT_LANGS_TO_REVERSED as OPT_LANGS_TO,
   APP_LCNAME,
 } from "../../config";
-import { useFab } from "../../hooks/Fab";
-import { normalizeFabConfig } from "../../config/fab";
+import { normalizeUiLang } from "../../config/i18n";
 import { sendBgMsg } from "../../libs/msg";
 import { tryClearCaches } from "../../libs/cache";
 import { kissLog, LogLevel } from "../../libs/log";
 import UploadButton from "./UploadButton";
 import DownloadButton from "./DownloadButton";
 import OverviewHero from "./OverviewHero";
-import FabAppearanceSetting from "./FabAppearanceSetting";
 import DomainChipInput from "./DomainChipInput";
 import {
   SettingsAdvanced,
@@ -50,6 +46,11 @@ import {
   SettingsSwitch,
   ShortcutKeys,
 } from "./SettingsCard";
+
+const UI_LANGUAGE_OPTIONS = [
+  { value: "zh", label: "中文" },
+  { value: "en", label: "English" },
+];
 
 export function openExtensionsShortcutsPage() {
   let url = "chrome://extensions/shortcuts";
@@ -73,49 +74,72 @@ export function openExtensionsShortcutsPage() {
  * 展示扩展版快捷键的组件 (仅 Extension 模式)
  */
 function ExtCommands() {
+  const hasCommandsApi = Boolean(browser?.commands?.getAll);
   const [commands, setCommands] = useState([]);
+  const [loading, setLoading] = useState(hasCommandsApi);
   const i18n = useI18n();
 
   useEffect(() => {
-    if (browser?.commands?.getAll) {
-      browser.commands
-        .getAll()
-        .then((cmds) => {
-          if (cmds) {
-            setCommands(cmds.filter((c) => c.description));
-          }
-        })
-        .catch((err) => {
-          kissLog("fetch commands", err);
-        });
-    }
-  }, []);
+    if (!hasCommandsApi) return undefined;
+    let active = true;
+    browser.commands
+      .getAll()
+      .then((cmds) => {
+        if (!active) return;
+        if (cmds) {
+          setCommands(cmds.filter((c) => c.description));
+        }
+      })
+      .catch((err) => {
+        kissLog("fetch commands", err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasCommandsApi]);
 
-  if (!commands || commands.length === 0) return null;
+  if (!hasCommandsApi) return null;
+  if (!loading && commands.length === 0) return null;
 
   return (
     <SettingsSection
       title={i18n("options_shortcuts")}
       data-setting-id="shortcuts"
+      aria-busy={loading ? "true" : undefined}
     >
       <SettingsCard>
-        {commands.map((cmd) => {
-          const editLabel = `${i18n("edit")} ${cmd.description}`;
-          const keys = cmd.shortcut ? cmd.shortcut.split("+") : [];
-          return (
-            <SettingsRow key={cmd.name} label={cmd.description}>
-              <ShortcutKeys keys={keys} />
-              <IconButton
-                size="small"
-                onClick={openExtensionsShortcutsPage}
-                aria-label={editLabel}
-                title={editLabel}
+        {loading
+          ? [0, 1].map((idx) => (
+              <li
+                key={idx}
+                className="kt-settings-row kt-settings-row--skeleton"
+                aria-hidden="true"
               >
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </SettingsRow>
-          );
-        })}
+                <span className="kt-settings-skeleton__label" />
+                <span className="kt-settings-skeleton__control" />
+              </li>
+            ))
+          : commands.map((cmd) => {
+              const actionLabel = `${i18n("edit")} ${cmd.description}`;
+              const keys = cmd.shortcut ? cmd.shortcut.split("+") : [];
+              return (
+                <SettingsRow
+                  key={cmd.name}
+                  label={cmd.description}
+                  onClick={openExtensionsShortcutsPage}
+                  actionLabel={actionLabel}
+                >
+                  <ShortcutKeys keys={keys} />
+                  <ChevronRightRoundedIcon
+                    className="kt-settings-row__chevron"
+                    aria-hidden="true"
+                  />
+                </SettingsRow>
+              );
+            })}
       </SettingsCard>
     </SettingsSection>
   );
@@ -170,14 +194,20 @@ function AutoTranslateClipboardSetting({ value, onChange }) {
   return (
     <SettingsRow
       label={i18n("auto_translate_clipboard")}
+      tooltip={i18n("auto_translate_clipboard_helper")}
       description={
         value && hasPermission === false ? (
-          <Link component="button" type="button" onClick={enableAutoTranslate}>
+          <Link
+            component="button"
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              enableAutoTranslate();
+            }}
+          >
             {i18n("clipboard_permission_required")}
           </Link>
-        ) : (
-          i18n("auto_translate_clipboard_helper")
-        )
+        ) : undefined
       }
     >
       <SettingsSwitch
@@ -190,14 +220,13 @@ function AutoTranslateClipboardSetting({ value, onChange }) {
 }
 
 /**
- * 基本查词/运行设置中心页面 (Settings)
+ * 常规设置页 (General Settings)
  */
 export default function Settings() {
   const i18n = useI18n();
   const { setting, updateSetting } = useSetting();
   const alert = useAlert();
   const confirm = useConfirm();
-  const { fab, updateFab } = useFab();
 
   const updateField = (name, value) => {
     switch (name) {
@@ -238,7 +267,7 @@ export default function Settings() {
       }
       const confirmed = await confirm({
         message: i18n("import_setting_confirm"),
-        confirmText: i18n("import"),
+        confirmText: i18n("import_settings"),
         cancelText: i18n("cancel"),
         tone: "danger",
       });
@@ -265,6 +294,8 @@ export default function Settings() {
   };
 
   const {
+    darkMode = "auto",
+    uiLang: rawUiLang,
     clearCache = false,
     contextMenuType = 1,
     blacklist = DEFAULT_BLACKLIST.join(",\n"),
@@ -278,28 +309,40 @@ export default function Settings() {
     autoTranslateClipboard = false,
     popupDefaultView = OPT_POPUP_DEFAULT_VIEW_PAGE,
   } = setting;
+  const uiLang = normalizeUiLang(rawUiLang);
   const normalizedPopupDefaultView = OPT_POPUP_DEFAULT_VIEW_ALL.includes(
     popupDefaultView
   )
     ? popupDefaultView
     : OPT_POPUP_DEFAULT_VIEW_PAGE;
 
-  // 悬浮球显隐：全局开关只改 isHide，两个名单各自保持含义。
-  const {
-    isHide,
-    hiddenSites,
-    shownSites,
-    halfHide,
-    fabClickAction = 0,
-  } = normalizeFabConfig(fab);
-
   return (
     <Box>
       <OverviewHero />
       <Box>
-        {/* 通用设置 */}
+        {/* 常规与界面 */}
         <SettingsSection title={i18n("general")} data-setting-id="general">
           <SettingsCard>
+            <SettingsRow label={i18n("ui_lang")}>
+              <SettingsSegmented
+                value={uiLang}
+                label={i18n("ui_lang")}
+                onChange={(value) => updateSetting({ uiLang: value })}
+                items={UI_LANGUAGE_OPTIONS}
+              />
+            </SettingsRow>
+            <SettingsRow label={i18n("settings_appearance_mode")}>
+              <SettingsSegmented
+                value={darkMode || "auto"}
+                label={i18n("settings_appearance_mode")}
+                onChange={(value) => updateSetting({ darkMode: value })}
+                items={[
+                  { value: "light", label: i18n("settings_theme_light") },
+                  { value: "dark", label: i18n("settings_theme_dark") },
+                  { value: "auto", label: i18n("settings_theme_system") },
+                ]}
+              />
+            </SettingsRow>
             <SettingsRow label={i18n("popup_default_view")}>
               <SettingsSegmented
                 value={normalizedPopupDefaultView}
@@ -353,7 +396,7 @@ export default function Settings() {
             </SettingsRow>
             <SettingsRow
               label={i18n("translate_variants")}
-              description={i18n("translate_variants_helper")}
+              tooltip={i18n("translate_variants_helper")}
             >
               <SettingsSwitch
                 checked={Boolean(translateVariants)}
@@ -365,7 +408,7 @@ export default function Settings() {
             </SettingsRow>
             <SettingsRow
               label={i18n("parse_latex")}
-              description={i18n("parse_latex_helper")}
+              tooltip={i18n("parse_latex_helper")}
             >
               <SettingsSwitch
                 checked={Boolean(parseLatex)}
@@ -375,7 +418,7 @@ export default function Settings() {
             </SettingsRow>
             <SettingsRow
               label={i18n("skip_langs")}
-              description={i18n("skip_langs_helper")}
+              tooltip={i18n("skip_langs_helper")}
             >
               <SettingsSelect
                 multiple
@@ -386,60 +429,6 @@ export default function Settings() {
               />
             </SettingsRow>
           </SettingsCard>
-        </SettingsSection>
-
-        {/* 悬浮球 */}
-        <SettingsSection
-          title={i18n("settings_group_fab")}
-          data-setting-id="fab"
-        >
-          <SettingsCard>
-            <SettingsRow label={i18n("hide_fab_button")}>
-              <SettingsSwitch
-                checked={!isHide}
-                label={i18n("hide_fab_button")}
-                onChange={(checked) => updateFab({ isHide: !checked })}
-              />
-            </SettingsRow>
-            <SettingsRow label={i18n("fab_click_action")}>
-              <SettingsSegmented
-                value={fabClickAction}
-                label={i18n("fab_click_action")}
-                onChange={(value) => updateFab({ fabClickAction: value })}
-                items={[
-                  { value: 0, label: i18n("fab_click_menu") },
-                  { value: 1, label: i18n("fab_click_translate") },
-                ]}
-              />
-            </SettingsRow>
-            <SettingsRow
-              label={i18n("fab_half_hide")}
-              description={i18n("fab_half_hide_helper")}
-            >
-              <SettingsSwitch
-                checked={Boolean(halfHide)}
-                label={i18n("fab_half_hide")}
-                onChange={(checked) => updateFab({ halfHide: checked })}
-              />
-            </SettingsRow>
-          </SettingsCard>
-          <FabAppearanceSetting fab={fab} onChange={updateFab} />
-          <Box sx={{ mt: 2 }}>
-            <DomainChipInput
-              value={isHide ? shownSites : hiddenSites}
-              label={i18n(isHide ? "fab_shown_sites" : "fab_hidden_sites")}
-              helperText={i18n(
-                isHide ? "fab_shown_sites_helper" : "fab_hidden_sites_helper"
-              )}
-              onChange={(nextValue) =>
-                updateFab(
-                  isHide
-                    ? { shownSites: nextValue }
-                    : { hiddenSites: nextValue }
-                )
-              }
-            />
-          </Box>
         </SettingsSection>
 
         {/* 黑名单与缓存 */}
@@ -459,10 +448,7 @@ export default function Settings() {
                 ]}
               />
             </SettingsRow>
-            <SettingsRow
-              label={i18n("clear_cache_action_label")}
-              description={i18n("clear_cache_action_helper")}
-            >
+            <SettingsRow label={i18n("clear_cache_action_label")}>
               <Button
                 size="small"
                 variant="outlined"
@@ -471,43 +457,54 @@ export default function Settings() {
                 {i18n("clear_all_cache_now")}
               </Button>
             </SettingsRow>
-          </SettingsCard>
-          <Box sx={{ mt: 2 }}>
-            <DomainChipInput
+            <SettingsRow
+              stacked
               label={i18n("translate_blacklist")}
-              helperText={i18n("pattern_helper")}
-              value={blacklist}
-              onChange={(nextValue) => updateSetting({ blacklist: nextValue })}
-            />
-          </Box>
-          <SettingsAdvanced label={i18n("settings_detailed_controls")}>
-            <Stack spacing={2} sx={{ pt: 1 }}>
+              tooltip={i18n("pattern_helper")}
+            >
               <DomainChipInput
-                label={i18n("disabled_orilist")}
-                helperText={i18n("pattern_helper")}
+                ariaLabel={i18n("translate_blacklist")}
+                value={blacklist}
+                onChange={(nextValue) =>
+                  updateSetting({ blacklist: nextValue })
+                }
+              />
+            </SettingsRow>
+          </SettingsCard>
+          <SettingsAdvanced rows label={i18n("settings_detailed_controls")}>
+            <SettingsRow
+              stacked
+              label={i18n("disabled_orilist")}
+              tooltip={i18n("disabled_orilist_helper")}
+            >
+              <DomainChipInput
+                ariaLabel={i18n("disabled_orilist")}
                 value={orilist}
                 onChange={(nextValue) => updateField("orilist", nextValue)}
               />
+            </SettingsRow>
+            <SettingsRow
+              stacked
+              label={i18n("disabled_csplist")}
+              tooltip={i18n("disabled_csplist_helper")}
+            >
               <DomainChipInput
-                label={i18n("disabled_csplist")}
-                helperText={`${i18n("pattern_helper")} ${i18n("disabled_csplist_helper")}`}
+                ariaLabel={i18n("disabled_csplist")}
                 value={csplist}
                 onChange={(nextValue) => updateField("csplist", nextValue)}
               />
-              <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
-                <SettingsRow label={i18n("log_level")}>
-                  <SettingsSelect
-                    value={logLevel}
-                    label={i18n("log_level")}
-                    onChange={(value) => updateField("logLevel", value)}
-                    options={Object.values(LogLevel).map(({ value, name }) => ({
-                      value,
-                      label: name,
-                    }))}
-                  />
-                </SettingsRow>
-              </Box>
-            </Stack>
+            </SettingsRow>
+            <SettingsRow label={i18n("log_level")}>
+              <SettingsSelect
+                value={logLevel}
+                label={i18n("log_level")}
+                onChange={(value) => updateField("logLevel", value)}
+                options={Object.values(LogLevel).map(({ value, name }) => ({
+                  value,
+                  label: i18n(`log_level_${name.toLowerCase()}`, name),
+                }))}
+              />
+            </SettingsRow>
           </SettingsAdvanced>
         </SettingsSection>
 
@@ -517,16 +514,16 @@ export default function Settings() {
           data-setting-id="backup"
         >
           <SettingsCard>
-            <SettingsRow label={`${i18n("import")} / ${i18n("export")}`}>
+            <SettingsRow label={i18n("local_backup_file")}>
               <UploadButton
                 variant="outlined"
-                text={i18n("import")}
+                text={i18n("import_settings")}
                 handleImport={handleImport}
               />
               <DownloadButton
                 variant="outlined"
                 handleData={() => JSON.stringify(setting, null, 2)}
-                text={i18n("export")}
+                text={i18n("export_settings")}
                 fileName={`${APP_LCNAME}-setting_${Date.now()}.json`}
               />
             </SettingsRow>

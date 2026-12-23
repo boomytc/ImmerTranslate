@@ -3,6 +3,9 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import Button from "@mui/material/Button";
 import { useI18n } from "../../hooks/I18n";
 import { useAlert } from "../../hooks/Alert";
+import { FieldHelpTooltip } from "./SettingsCard";
+
+const MAX_COLLAPSED_CHIPS = 8;
 
 const parseDomainList = (value = "") => {
   const seen = new Set();
@@ -26,7 +29,7 @@ export default function DomainChipInput({
   value = "",
   onChange,
   label,
-  helperText,
+  tooltip,
   placeholder,
   ariaLabel,
   disabled = false,
@@ -36,7 +39,14 @@ export default function DomainChipInput({
   const alert = useAlert();
   const inputRef = useRef(null);
   const [draft, setDraft] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const tokens = parseDomainList(value);
+  const hasOverflow = tokens.length > MAX_COLLAPSED_CHIPS;
+  const isCollapsed = hasOverflow && !expanded;
+  const visibleTokens = isCollapsed
+    ? tokens.slice(0, MAX_COLLAPSED_CHIPS)
+    : tokens;
+  const hiddenCount = tokens.length - visibleTokens.length;
 
   const emitTokens = (nextTokens) => {
     onChange?.(nextTokens.join(",\n"));
@@ -58,6 +68,9 @@ export default function DomainChipInput({
     });
     setDraft("");
     if (merged.length !== tokens.length) {
+      if (merged.length > MAX_COLLAPSED_CHIPS) {
+        setExpanded(true);
+      }
       emitTokens(merged);
     }
   };
@@ -70,6 +83,7 @@ export default function DomainChipInput({
     if (tokens.length === 0) return;
     const backup = value;
     const count = tokens.length;
+    setExpanded(false);
     emitTokens([]);
     alert.info(i18n("domain_chip_cleared").replace("{count}", String(count)), {
       action: {
@@ -85,7 +99,12 @@ export default function DomainChipInput({
       commitDraft();
       return;
     }
-    if (event.key === "Backspace" && !draft && tokens.length > 0) {
+    if (
+      event.key === "Backspace" &&
+      !draft &&
+      !isCollapsed &&
+      tokens.length > 0
+    ) {
       event.preventDefault();
       removeToken(tokens[tokens.length - 1]);
     }
@@ -100,45 +119,30 @@ export default function DomainChipInput({
   };
 
   const effectiveAriaLabel = ariaLabel || label || i18n("blacklist");
+  const showFooterActions = hasOverflow || (tokens.length > 0 && !disabled);
 
   return (
     <div
       className={`kt-domain-chips ${disabled ? "kt-domain-chips--disabled" : ""} ${className}`.trim()}
     >
-      {(label || tokens.length > 0) && (
+      {label && (
         <div className="kt-domain-chips__header">
-          {label ? (
+          <div className="kt-settings-row__label-wrap">
             <span className="kt-domain-chips__label">{label}</span>
-          ) : (
-            <span />
-          )}
-          {tokens.length > 0 && (
-            <div className="kt-domain-chips__meta">
-              <span className="kt-domain-chips__count">
-                {i18n("domain_chip_count").replace(
-                  "{count}",
-                  String(tokens.length)
-                )}
-              </span>
-              {!disabled && (
-                <Button
-                  size="small"
-                  variant="text"
-                  onClick={handleClearAll}
-                  sx={{ minWidth: "auto", px: 0.75, py: 0, fontSize: 12 }}
-                >
-                  {i18n("domain_chip_clear_all")}
-                </Button>
-              )}
-            </div>
-          )}
+            {tooltip && (
+              <FieldHelpTooltip
+                title={tooltip}
+                label={typeof label === "string" ? label : undefined}
+              />
+            )}
+          </div>
         </div>
       )}
       <div
         className="kt-domain-chips__box"
         onClick={() => inputRef.current?.focus()}
       >
-        {tokens.map((token) => (
+        {visibleTokens.map((token) => (
           <span key={token} className="kt-domain-chip">
             <span className="kt-domain-chip__text">{token}</span>
             {!disabled && (
@@ -173,7 +177,37 @@ export default function DomainChipInput({
           autoCorrect="off"
         />
       </div>
-      {helperText && <p className="kt-domain-chips__helper">{helperText}</p>}
+      {showFooterActions && (
+        <div className="kt-domain-chips__actions">
+          {hasOverflow ? (
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => setExpanded((prev) => !prev)}
+              sx={{ minWidth: "auto", minHeight: 28, px: 0.75, fontSize: 12 }}
+            >
+              {isCollapsed
+                ? i18n("domain_chip_show_more").replace(
+                    "{count}",
+                    String(hiddenCount)
+                  )
+                : i18n("domain_chip_show_less")}
+            </Button>
+          ) : (
+            <span />
+          )}
+          {tokens.length > 0 && !disabled && (
+            <Button
+              size="small"
+              variant="text"
+              onClick={handleClearAll}
+              sx={{ minWidth: "auto", minHeight: 28, px: 0.75, fontSize: 12 }}
+            >
+              {i18n("domain_chip_clear_all")}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
